@@ -290,7 +290,8 @@ private fun CalendarWorkspace(
             Text(saveStatus,fontSize=10.sp,color=if(dirty)Color(0xFFB06B20) else Color(0xFF438354),maxLines=1)
         }
 
-        Box(Modifier.fillMaxSize().background(Color.White)
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxHeight().background(Color.White)
             .onSizeChanged { viewportSize=it }
             .pointerInput(columns,count) {
                 detectTransformGestures { center,pan,zoom,_ ->
@@ -312,7 +313,7 @@ private fun CalendarWorkspace(
                     val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
                     val localY=pt.y-heading
                     val col=floor(pt.x/(mw+gap)).toInt()
-                    val row=floor(localY/(mh+gap)).toInt()
+                    val row=floor(localY/(mh+24f)).toInt()
                     val index = row * columns + col
                     if (index in 0 until count && col in 0 until columns && row >= 0) {
                         val x=pt.x-col*(mw+gap);val y=localY-row*(mh+24f)
@@ -434,6 +435,25 @@ private fun CalendarWorkspace(
                 }
                 c.restore()
             }
+        }
+        Column(Modifier.width(25.dp).fillMaxHeight().background(Color(0xFFF1F1F1)),horizontalAlignment=Alignment.CenterHorizontally) {
+            Text("▲",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x,offset.y+100f)})
+            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical=4.dp).background(Color(0xFFE0E0E0),RoundedCornerShape(5.dp)).clickable {
+                val content=(72f+((count+columns-1)/columns)*(38f*7f+58f)+38f*7f+34f/2f)*scale
+                val range=(content-viewportSize.height).coerceAtLeast(0f)
+                offset=Offset(offset.x,-range*0.5f)
+            },contentAlignment=Alignment.Center) { Box(Modifier.width(7.dp).fillMaxHeight(0.22f).background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
+            Text("▼",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x-100f,offset.y)})
+        }
+        }
+        Row(Modifier.fillMaxWidth().height(24.dp).background(Color(0xFFF1F1F1)),verticalAlignment=Alignment.CenterVertically) {
+            Text("◀",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x+100f,offset.y)}.padding(horizontal=7.dp))
+            Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=5.dp).background(Color(0xFFE0E0E0),RoundedCornerShape(5.dp)).clickable {
+                val content=(columns*(44f*7f+48f)-48f+2f*44f*7f)*scale
+                val range=(content-viewportSize.width).coerceAtLeast(0f)
+                offset=Offset(-range*0.5f,offset.y)
+            },contentAlignment=Alignment.CenterStart) { Box(Modifier.fillMaxWidth(0.22f).fillMaxHeight().background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
+            Text("▶",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x-100f,offset.y)}.padding(horizontal=7.dp))
         }
     }
 
