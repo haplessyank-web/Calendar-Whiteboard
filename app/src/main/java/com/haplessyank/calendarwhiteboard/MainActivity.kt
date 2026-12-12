@@ -378,8 +378,8 @@ private fun CalendarWorkspace(
                         val x = l + (slot % 7) * cw
                         val y = t + 34 + (slot / 7) * ch
                         val activeEvents = events.filter { date >= it.start && date <= it.end }.sortedBy { it.id }
-                        val laneGap = (3.6f / scale.coerceAtLeast(1f).pow(0.28f)).coerceAtLeast(1.15f)
-                        val stroke = (3.0f / scale.coerceAtLeast(1f).pow(0.42f)).coerceAtLeast(0.65f)
+                        val laneGap = (3.6f / scale.coerceAtLeast(1f))
+                        val stroke = (3.0f / scale.coerceAtLeast(1f).pow(1.15f))
                         activeEvents.forEachIndexed { lane, event ->
                             val yy = y + ch - 3.2f - lane * laneGap
                             eventPaint.color = event.color
