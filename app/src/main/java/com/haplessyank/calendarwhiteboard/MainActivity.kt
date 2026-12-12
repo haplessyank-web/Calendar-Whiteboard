@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -466,7 +467,7 @@ private fun CalendarWorkspace(
                     val range=(content-viewportSize.height).coerceAtLeast(0f)
                     offset=Offset(offset.x,-range*(tap.y/size.height).coerceIn(0f,1f))
                 }
-            },contentAlignment=Alignment.Center) { Box(Modifier.width(7.dp).fillMaxHeight(verticalThumb).offset(y=with(density){(verticalThumbPos*viewportSize.height*(1f-verticalThumb)).toDp()}).background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
+            },contentAlignment=Alignment.Center) { Box(Modifier.width(7.dp).fillMaxHeight(verticalThumb).offset(y=with(density){(verticalThumbPos*viewportSize.height*(1f-verticalThumb)).toDp()}).pointerInput(verticalRange,verticalThumb){detectDragGestures{change,drag->change.consume();val track=(viewportSize.height*(1f-verticalThumb)).coerceAtLeast(1f);offset=Offset(offset.x,(offset.y-drag.y/track*verticalRange).coerceIn(-verticalRange,0f))}}.background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
             Text("▼",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(0f,-100f)})
         }
         }
@@ -478,7 +479,7 @@ private fun CalendarWorkspace(
                     val range=(content-viewportSize.width).coerceAtLeast(0f)
                     offset=Offset(-range*(tap.x/size.width).coerceIn(0f,1f),offset.y)
                 }
-            },contentAlignment=Alignment.CenterStart) { Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*viewportSize.width*(1f-horizontalThumb)).toDp()}).background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
+            },contentAlignment=Alignment.CenterStart) { Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*viewportSize.width*(1f-horizontalThumb)).toDp()}).pointerInput(horizontalRange,horizontalThumb){detectDragGestures{change,drag->change.consume();val track=(viewportSize.width*(1f-horizontalThumb)).coerceAtLeast(1f);offset=Offset((offset.x-drag.x/track*horizontalRange).coerceIn(-horizontalRange,0f),offset.y)}}.background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
             Text("▶",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(-100f,0f)}.padding(horizontal=7.dp))
         }
     }
