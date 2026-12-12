@@ -361,7 +361,7 @@ private fun CalendarWorkspace(
                             val maxLines=((ch-18f)/lineHeight).toInt().coerceIn(1,18)
                             val wrapped=mutableListOf<String>()
                             entries.forEachIndexed { ei,entry ->
-                                entry.replace("\\r","").split("\\n").forEach { paragraph ->
+                                entry.replace("\r","").split("\n").forEach { paragraph ->
                                     var current=""
                                     paragraph.split(Regex("\\s+")).forEach { word ->
                                         if(word.isNotBlank()){
