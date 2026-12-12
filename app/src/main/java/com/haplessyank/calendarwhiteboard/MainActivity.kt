@@ -163,7 +163,6 @@ private fun TimelineHome(
                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                     Text("+",fontSize=26.sp,fontWeight=FontWeight.Light,color=Color(0xFF555555))
                     Text("Create New Timeline",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFF333333))
-                    Text("Timeline",fontSize=13.sp,color=Color(0xFF555555))
                 }
             }
         }
