@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,7 +37,7 @@ import kotlin.math.floor
 import kotlin.math.pow
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
-private data class Timeline(val id: String, val name: String, val first: String, val last: String, val columns: Int)
+private data class Timeline(val id: String, val name: String, val first: String, val last: String, val columns: Int, val color: Int = 0xFF7350B4.toInt(), val lastEdited: Long = System.currentTimeMillis())
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,6 +74,10 @@ private fun AppRoot() {
             onOpenLast = {
                 val last = timelines.firstOrNull { it.id == homePrefs.getString("last_timeline", null) }
                 if (last != null) active = last
+            },
+            onUpdate = { changed ->
+                timelines = timelines.map { if (it.id == changed.id) changed else it }
+                saveTimelines(homePrefs, timelines)
             }
         )
     } else {
@@ -83,13 +88,22 @@ private fun AppRoot() {
                 val updated = timelines.map { if (it.id == active!!.id) it.copy(name = newName) else it }
                 timelines = updated
                 saveTimelines(homePrefs, updated)
-                active = active!!.copy(name = newName)
+                active = active!!.copy(name = newName, lastEdited = System.currentTimeMillis())
+                timelines = timelines.map { if (it.id == active!!.id) active!! else it }
+                saveTimelines(homePrefs, timelines)
+            },
+            onTouched = {
+                val updated = timelines.map { if (it.id == active!!.id) it.copy(lastEdited = System.currentTimeMillis()) else it }
+                timelines = updated; saveTimelines(homePrefs, updated)
+                active = active!!.copy(lastEdited = System.currentTimeMillis())
             },
             onColumnsChanged = { newColumns ->
                 val updated = timelines.map { if (it.id == active!!.id) it.copy(columns = newColumns) else it }
                 timelines = updated
                 saveTimelines(homePrefs, updated)
-                active = active!!.copy(columns = newColumns)
+                active = active!!.copy(columns = newColumns, lastEdited = System.currentTimeMillis())
+                timelines = timelines.map { if (it.id == active!!.id) active!! else it }
+                saveTimelines(homePrefs, timelines)
             }
         )
     }
@@ -97,108 +111,108 @@ private fun AppRoot() {
 
 @Composable
 private fun TimelineHome(
-    timelines: List<Timeline>,
-    lastId: String?,
-    onOpen: (Timeline) -> Unit,
-    onCreate: (String, YearMonth, YearMonth, Int) -> Unit,
-    onOpenLast: () -> Unit
+    timelines: List<Timeline>, lastId: String?, onOpen: (Timeline) -> Unit,
+    onCreate: (String, YearMonth, YearMonth, Int) -> Unit, onOpenLast: () -> Unit,
+    onUpdate: (Timeline) -> Unit
 ) {
     var showCreate by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var editTarget by remember { mutableStateOf<Timeline?>(null) }
     var name by remember { mutableStateOf("") }
     var first by remember { mutableStateOf("2026-01") }
     var last by remember { mutableStateOf("2026-12") }
     var columns by remember { mutableIntStateOf(3) }
     var error by remember { mutableStateOf("") }
+    var editName by remember { mutableStateOf("") }
+    var editColor by remember { mutableIntStateOf(0xFF7350B4.toInt()) }
+    val palette = listOf(0xFF7350B4.toInt(),0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt())
+    val lastTimeline = timelines.firstOrNull { it.id == lastId }
 
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFFFAFAFA)).verticalScroll(rememberScrollState()).padding(horizontal = 26.dp, vertical = 30.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(22.dp))
-        Text("CALENDAR", fontSize = 15.sp, color = Color(0xFF777777), letterSpacing = 4.sp)
-        Text("Whiteboard", fontSize = 38.sp, fontWeight = FontWeight.Light, color = Color(0xFF202020))
-        Spacer(Modifier.height(8.dp))
-        Text("Your timelines, all in one place", fontSize = 14.sp, color = Color.Gray)
-        Spacer(Modifier.height(34.dp))
-        val lastTimeline = timelines.firstOrNull { it.id == lastId }
-        if (lastTimeline != null) {
-            Button(onClick = onOpenLast, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(8.dp)) {
-                Text("Open Last Timeline", fontSize = 16.sp)
+    Column(Modifier.fillMaxSize().background(Color(0xFFFAFAFA)).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=18.dp), horizontalAlignment=Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(104.dp), contentAlignment=Alignment.Center) {
+            Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                Text("CALENDAR",fontSize=13.sp,color=Color(0xFF777777),letterSpacing=4.sp)
+                Text("Whiteboard",fontSize=39.sp,fontWeight=FontWeight.Light,color=Color(0xFF202020))
             }
-            Spacer(Modifier.height(24.dp))
+            Box(Modifier.align(Alignment.TopEnd).size(42.dp).background(Color.White,RoundedCornerShape(50)).clickable { showSettings=true },contentAlignment=Alignment.Center) {
+                Text("⚙",fontSize=23.sp,color=Color(0xFF444444))
+            }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Your timelines", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            TextButton(onClick = { showSettings = true }) { Text("Settings") }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
+            if(lastTimeline!=null) {
+                Box(Modifier.size(126.dp).background(Color(0xFF7350B4),RoundedCornerShape(18.dp)).clickable { onOpenLast() },contentAlignment=Alignment.Center) {
+                    Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                        Text("↗",fontSize=25.sp,color=Color.White)
+                        Text("Open Last",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=Color.White)
+                        Text(lastTimeline.name,fontSize=11.sp,color=Color.White,maxLines=2)
+                    }
+                }
+                Spacer(Modifier.width(16.dp))
+            }
+            Surface(Modifier.size(126.dp).clickable { name="";first="2026-01";last="2026-12";columns=3;error="";showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,Color(0xFF777777))) {
+                Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                    Text("+",fontSize=38.sp,fontWeight=FontWeight.Light,color=Color(0xFF555555))
+                    Text("Create New",fontSize=14.sp,fontWeight=FontWeight.Medium,color=Color(0xFF333333))
+                    Text("Timeline",fontSize=13.sp,color=Color(0xFF555555))
+                }
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        if (timelines.isEmpty()) {
-            Text("No timelines yet. Create one to get started.", color = Color.Gray, modifier = Modifier.padding(vertical = 24.dp))
-        } else {
-            timelines.forEach { item ->
-                Card(
-                    Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { onOpen(item) },
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(9.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(item.name, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = Color(0xFF222222))
-                            Text("${item.first}  —  ${item.last}   ·   ${item.columns} columns", fontSize = 12.sp, color = Color.Gray)
+        Spacer(Modifier.height(27.dp))
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Text("YOUR TIMELINES",fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFF777777),letterSpacing=1.6.sp)
+            Spacer(Modifier.weight(1f)); Text("${timelines.size}",fontSize=12.sp,color=Color.Gray)
+        }
+        Spacer(Modifier.height(12.dp))
+        if(timelines.isEmpty()) Text("Your created timelines will appear here.",color=Color.Gray,modifier=Modifier.padding(vertical=28.dp))
+        else timelines.chunked(3).forEach { items ->
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                items.forEach { item ->
+                    Box(Modifier.weight(1f).aspectRatio(1f).background(Color(item.color),RoundedCornerShape(15.dp))
+                        .pointerInput(item.id) { detectTapGestures(onTap={onOpen(item)},onLongPress={editTarget=item;editName=item.name;editColor=item.color}) }
+                        .padding(10.dp),contentAlignment=Alignment.Center) {
+                        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                            Text(item.name,fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=3)
+                            Spacer(Modifier.height(7.dp))
+                            Text("${YearMonth.parse(item.first).format(DateTimeFormatter.ofPattern("MMM yyyy"))}\n– ${YearMonth.parse(item.last).format(DateTimeFormatter.ofPattern("MMM yyyy"))}",fontSize=10.sp,color=Color.White.copy(alpha=.92f),lineHeight=12.sp)
+                            Spacer(Modifier.height(7.dp))
+                            Text(formatEdited(item.lastEdited),fontSize=9.sp,color=Color.White.copy(alpha=.88f),maxLines=2)
                         }
-                        Text("Open  ›", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
                     }
                 }
+                repeat(3-items.size) { Spacer(Modifier.weight(1f)) }
             }
+            Spacer(Modifier.height(10.dp))
         }
-        Spacer(Modifier.height(18.dp))
-        OutlinedButton(onClick = { name = ""; first = "2026-01"; last = "2026-12"; columns = 3; error = ""; showCreate = true },
-            modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(8.dp)) {
-            Text("+   Create New Timeline", fontSize = 16.sp)
-        }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
     }
-
-    if (showCreate) AlertDialog(
-        onDismissRequest = { showCreate = false },
-        title = { Text("Create New Timeline") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Timeline name") }, singleLine = true)
-                OutlinedTextField(first, { first = it }, label = { Text("First month (YYYY-MM)") }, singleLine = true)
-                OutlinedTextField(last, { last = it }, label = { Text("Last month (YYYY-MM)") }, singleLine = true)
-                Text("Months per row", fontSize = 13.sp, color = Color.Gray)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    (1..6).forEach { n ->
-                        FilterChip(selected = columns == n, onClick = { columns = n }, label = { Text(n.toString()) }, modifier = Modifier.padding(end = 3.dp))
-                    }
-                }
-                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val a = runCatching { YearMonth.parse(first.trim()) }.getOrNull()
-                val b = runCatching { YearMonth.parse(last.trim()) }.getOrNull()
-                val count = if (a != null && b != null) (b.year - a.year) * 12 + b.monthValue - a.monthValue + 1 else 0
-                when {
-                    name.isBlank() -> error = "Please give this timeline a name."
-                    a == null || b == null || b.isBefore(a) -> error = "Enter a valid date range using YYYY-MM."
-                    count > 240 -> error = "A timeline can contain up to 240 months (20 years)."
-                    else -> { onCreate(name.trim(), a, b, columns); showCreate = false }
-                }
-            }) { Text("Create") }
-        },
-        dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
-    )
-    if (showSettings) AlertDialog(
-        onDismissRequest = { showSettings = false },
-        title = { Text("Settings") },
-        text = { Text("More app settings will be added in a future update.") },
-        confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } }
-    )
+    if(showCreate) AlertDialog(onDismissRequest={showCreate=false},title={Text("Create New Timeline")},text={
+        Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+            OutlinedTextField(name,{name=it},label={Text("Timeline name")},singleLine=true)
+            OutlinedTextField(first,{first=it},label={Text("First month (YYYY-MM)")},singleLine=true)
+            OutlinedTextField(last,{last=it},label={Text("Last month (YYYY-MM)")},singleLine=true)
+            Text("Months per row",fontSize=13.sp,color=Color.Gray)
+            Row(verticalAlignment=Alignment.CenterVertically) {(1..6).forEach { n->FilterChip(selected=columns==n,onClick={columns=n},label={Text(n.toString())},modifier=Modifier.padding(end=3.dp))}}
+            if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
+        }
+    },confirmButton={TextButton(onClick={
+        val a=runCatching{YearMonth.parse(first.trim())}.getOrNull();val b=runCatching{YearMonth.parse(last.trim())}.getOrNull()
+        val count=if(a!=null&&b!=null)(b.year-a.year)*12+b.monthValue-a.monthValue+1 else 0
+        when {name.isBlank()->error="Please give this timeline a name.";a==null||b==null||b.isBefore(a)->error="Enter a valid date range using YYYY-MM.";count>240->error="A timeline can contain up to 240 months (20 years).";else->{onCreate(name.trim(),a,b,columns);showCreate=false}}
+    }){Text("Create")}},dismissButton={TextButton(onClick={showCreate=false}){Text("Cancel")}})
+    if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},title={Text("Edit Timeline")},text={
+        Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true)
+            Text("Tile color",fontSize=13.sp,color=Color.Gray)
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {palette.forEach { color->Box(Modifier.size(31.dp).background(Color(color),RoundedCornerShape(50)).clickable{editColor=color},contentAlignment=Alignment.Center){if(editColor==color)Text("✓",color=Color.White)}}}
+        }
+    },confirmButton={TextButton(onClick={val target=editTarget;if(target!=null&&editName.isNotBlank())onUpdate(target.copy(name=editName.trim(),color=editColor,lastEdited=System.currentTimeMillis()));editTarget=null}){Text("Save")}},dismissButton={TextButton(onClick={editTarget=null}){Text("Cancel")}})
+    if(showSettings) AlertDialog(onDismissRequest={showSettings=false},title={Text("Settings")},text={Text("More app settings will be added in a future update.")},confirmButton={TextButton(onClick={showSettings=false}){Text("Done")}})
+}
+private fun formatEdited(millis: Long): String {
+    val d=java.text.SimpleDateFormat("MMM d, yyyy",Locale.getDefault()).format(java.util.Date(millis))
+    val t=java.text.SimpleDateFormat("h:mm a",Locale.getDefault()).format(java.util.Date(millis))
+    return "Edited $d\n$t"
 }
 
 @Composable
@@ -206,6 +220,7 @@ private fun CalendarWorkspace(
     timeline: Timeline,
     onBack: () -> Unit,
     onRename: (String) -> Unit,
+    onTouched: () -> Unit,
     onColumnsChanged: (Int) -> Unit
 ) {
     val context = LocalContext.current
@@ -236,18 +251,10 @@ private fun CalendarWorkspace(
     var eventColor by remember { mutableIntStateOf(0) }
     val colors = listOf(0xFF7350B4.toInt(), 0xFF237DBE.toInt(), 0xFF28915A.toInt(), 0xFFD27D23.toInt(), 0xFFC3414B.toInt())
 
+    var viewportSize by remember(timeline.id) { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     Column(Modifier.fillMaxSize().background(Color.White)) {
-        Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) {
-            Text(
-                timeline.name,
-                Modifier.align(Alignment.Center).padding(horizontal = 56.dp).pointerInput(timeline.name) {
-                    detectTapGestures(onLongPress = { renameDraft = timeline.name; showRename = true })
-                },
-                fontSize = 23.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
-            )
-            TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart), contentPadding = PaddingValues(horizontal = 10.dp)) { Text("‹  Timelines") }
-        }
         Row(Modifier.fillMaxWidth().height(38.dp).background(Color(0xFFFAFAFA)).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick=onBack,contentPadding=PaddingValues(horizontal=7.dp)){Text("‹")}
             val label = selectedDate?.format(DateTimeFormatter.ofPattern("MMM d, yyyy")) ?: selectedMonth?.let { it.month.getDisplayName(TextStyle.FULL,Locale.getDefault())+" "+it.year } ?: "Calendar Whiteboard"
             Text(label, Modifier.weight(1f), fontSize = 11.sp, maxLines = 1)
             if (selectedDate != null) {
@@ -262,22 +269,31 @@ private fun CalendarWorkspace(
         }
 
         Box(Modifier.fillMaxSize().background(Color.White)
-            .pointerInput(Unit) {
-                detectTransformGestures { center, pan, zoom, _ ->
-                    val s = (scale * zoom).coerceIn(0.75f, 72f)
-                    offset = center - (center - offset) * (s / scale) + pan
-                    scale = s
+            .onSizeChanged { viewportSize=it }
+            .pointerInput(columns,count) {
+                detectTransformGestures { center,pan,zoom,_ ->
+                    val s=(scale*zoom).coerceIn(0.75f,72f)
+                    var next=center-(center-offset)*(s/scale)+pan
+                    val mw=44f*7f;val mh=38f*7f+34f;val gap=24f;val margin=maxOf(mw,mh);val heading=72f
+                    val rows=(count+columns-1)/columns
+                    val bw=columns*(mw+gap)-gap+2f*margin;val bh=heading+rows*(mh+gap)-gap+2f*margin
+                    val sw=bw*s;val sh=bh*s;val vw=viewportSize.width.toFloat();val vh=viewportSize.height.toFloat()
+                    next=Offset(if(sw<=vw)(vw-sw)/2f else next.x.coerceIn(vw-sw,0f),if(sh<=vh)(vh-sh)/2f else next.y.coerceIn(vh-sh,0f))
+                    offset=next;scale=s
                 }
             }
             .pointerInput(scale, offset, columns) {
                 detectTapGestures { tap ->
-                    val pt = (tap - offset) / scale
-                    val cw = 44f; val ch = 38f; val mw = cw * 7; val mh = ch * 7 + 34f; val gap = 24f
-                    val col = floor(pt.x / (mw + gap)).toInt()
-                    val row = floor(pt.y / (mh + gap)).toInt()
+                    val margin=maxOf(44f*7f,38f*7f+34f); val heading=72f
+                    val pt=(tap-offset)/scale-Offset(margin,margin)
+                    if(pt.y in 0f..heading){renameDraft=timeline.name;showRename=true;return@detectTapGestures}
+                    val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=24f
+                    val localY=pt.y-heading
+                    val col=floor(pt.x/(mw+gap)).toInt()
+                    val row=floor(localY/(mh+gap)).toInt()
                     val index = row * columns + col
                     if (index in 0 until count && col in 0 until columns && row >= 0) {
-                        val x = pt.x - col * (mw + gap); val y = pt.y - row * (mh + gap)
+                        val x=pt.x-col*(mw+gap);val y=localY-row*(mh+gap)
                         val month = first.plusMonths(index.toLong())
                         if (x >= 0 && x < mw && y >= 0 && y < 34f) { selectedMonth = month; selectedDate = null }
                         else {
@@ -314,19 +330,15 @@ private fun CalendarWorkspace(
                     textSize = 7.5f
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 }
-                val detailLines = when {
-                    scale < 2.0f -> 0
-                    scale < 3.5f -> 1
-                    scale < 5.5f -> 2
-                    scale < 8.0f -> 3
-                    scale < 12.0f -> 4
-                    else -> 5
-                }
-                c.save(); c.translate(offset.x, offset.y); c.scale(scale, scale)
-                val cw = 44f; val ch = 38f; val mw = cw * 7; val mh = ch * 7 + 34f; val gap = 24f
+                val margin=maxOf(44f*7f,38f*7f+34f);val heading=72f
+                c.save();c.translate(offset.x,offset.y);c.scale(scale,scale);c.translate(margin,margin)
+                val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=24f
+                val boardWidth=columns*(mw+gap)-gap
+                val headingPaint=android.graphics.Paint(3).apply{color=android.graphics.Color.rgb(35,35,35);textSize=30f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL)}
+                c.drawText(timeline.name,boardWidth/2f,42f,headingPaint)
                 for (i in 0 until count) {
                     val m = first.plusMonths(i.toLong()); val col = i % columns; val row = i / columns
-                    val l = col * (mw + gap); val t = row * (mh + gap)
+                    val l=col*(mw+gap);val t=heading+row*(mh+gap)
                     if (selectedMonth == m) { c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldFill); c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldBorder) }
                     txt.textSize = 17f; c.drawText(m.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + m.year,l,t+20,txt)
                     txt.textSize = 10f
@@ -339,35 +351,34 @@ private fun CalendarWorkspace(
                         // Date numbers remain fixed in the upper-left corner at every zoom level.
                         c.drawText(d.toString(),x+4,y+13,small)
 
-                        // Progressive detail: diary text appears only once a day cell is large enough.
-                        val entryText = noteContent[date]
-                        if (detailLines > 0 && !entryText.isNullOrBlank()) {
-                            val availableWidth = cw - 7f
-                            val lineHeight = 8.4f
-                            val maxLines = detailLines.coerceAtMost(5)
-                            val lines = mutableListOf<String>()
-                            entryText.replace("\\n", " ").split(Regex("\\s+")).forEach { word ->
-                                if (word.isNotBlank()) {
-                                    val current = lines.lastOrNull() ?: ""
-                                    val candidate = if (current.isEmpty()) word else "$current $word"
-                                    if (notePaint.measureText(candidate) <= availableWidth) {
-                                        if (lines.isEmpty()) lines.add(candidate) else lines[lines.lastIndex] = candidate
-                                    } else if (lines.size < maxLines) {
-                                        lines.add(word)
+                        // Diary text is confined to the large right-hand quadrant; the left strip remains reserved for photos.
+                        val entries=noteContent[date].orEmpty()
+                        if(entries.isNotEmpty()&&scale>=1.25f){
+                            val base=when{entries.size>=4->3.0f;entries.size>=2->3.6f;else->4.5f}
+                            notePaint.textSize=(base/scale.coerceAtLeast(1f).pow(0.20f)).coerceAtLeast(1.25f)
+                            val availableWidth=cw-17f
+                            val lineHeight=notePaint.textSize*1.32f
+                            val maxLines=((ch-18f)/lineHeight).toInt().coerceIn(1,18)
+                            val wrapped=mutableListOf<String>()
+                            entries.forEachIndexed { ei,entry ->
+                                entry.replace("\\r","").split("\\n").forEach { paragraph ->
+                                    var current=""
+                                    paragraph.split(Regex("\\s+")).forEach { word ->
+                                        if(word.isNotBlank()){
+                                            val candidate=if(current.isEmpty())word else "$current $word"
+                                            if(notePaint.measureText(candidate)<=availableWidth)current=candidate
+                                            else {if(current.isNotEmpty())wrapped.add(current);current=android.text.TextUtils.ellipsize(word,notePaint,availableWidth,android.text.TextUtils.TruncateAt.END).toString()}
+                                        }
                                     }
+                                    if(current.isNotEmpty())wrapped.add(current)
                                 }
+                                if(ei<entries.lastIndex)wrapped.add("")
                             }
-                            val baselineStart = y + 22f
-                            lines.take(maxLines).forEachIndexed { lineIndex, line ->
-                                val isLastVisible = lineIndex == maxLines - 1
-                                val shown = if (isLastVisible && entryText.length > lines.joinToString(" ").length) {
-                                    android.text.TextUtils.ellipsize(line, notePaint, availableWidth, android.text.TextUtils.TruncateAt.END).toString()
-                                } else line
-                                c.drawText(shown, x + 3f, baselineStart + lineIndex * lineHeight, notePaint)
-                            }
-                        } else if (date in noteDates) {
-                            c.drawCircle(x+cw-6,y+7,2.5f,marker)
-                        }
+                            c.save();c.clipRect(x+14f,y+15f,x+cw-2f,y+ch-3f)
+                            var baseline=y+15f+notePaint.textSize
+                            wrapped.take(maxLines).forEach { line->if(line.isNotEmpty())c.drawText(line,x+14f,baseline,notePaint);baseline+=lineHeight}
+                            c.restore()
+                        } else if(date in noteDates) c.drawCircle(x+cw-6,y+7,2.5f,marker)
                     }
 
                     // Draw event tracks after the date cells so they cross the cell borders cleanly.
@@ -378,8 +389,8 @@ private fun CalendarWorkspace(
                         val x = l + (slot % 7) * cw
                         val y = t + 34 + (slot / 7) * ch
                         val activeEvents = events.filter { date >= it.start && date <= it.end }.sortedBy { it.id }
-                        val laneGap = (3.6f / scale.coerceAtLeast(1f))
-                        val stroke = (3.0f / scale.coerceAtLeast(1f).pow(1.15f))
+                        val stroke=4.2f/scale.coerceAtLeast(1f).pow(0.30f)
+                        val laneGap=maxOf(stroke*1.35f,3.8f/scale.coerceAtLeast(1f).pow(0.15f))
                         activeEvents.forEachIndexed { lane, event ->
                             val yy = y + ch - 3.2f - lane * laneGap
                             eventPaint.color = event.color
@@ -437,7 +448,7 @@ private fun CalendarWorkspace(
             notes.forEachIndexed { i,n ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { draft = n; editIndex = i }, modifier = Modifier.weight(1f)) { Text(n.replace("\n"," ").take(70), maxLines = 2) }
-                    TextButton(onClick = { notes = notes.filterIndexed { j, _ -> j != i }; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs) }) { Text("Delete") }
+                    TextButton(onClick = { notes = notes.filterIndexed { j, _ -> j != i }; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs); onTouched() }) { Text("Delete") }
                 }
             }
             OutlinedTextField(draft, { draft = it }, label = { Text(if (editIndex >= 0) "Edit entry" else "New entry") }, minLines = 3)
@@ -446,7 +457,7 @@ private fun CalendarWorkspace(
                     if (draft.isNotBlank()) {
                         val updated = notes.toMutableList()
                         if (editIndex in updated.indices) updated[editIndex] = draft.trim() else updated.add(draft.trim())
-                        notes = updated; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs); draft = ""; editIndex = -1
+                        notes = updated; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs); onTouched(); draft = ""; editIndex = -1
                     }
                 }) { Text(if (editIndex >= 0) "Update" else "Add entry") }
                 TextButton(onClick = { draft = ""; editIndex = -1 }) { Text("Clear") }
@@ -466,7 +477,7 @@ private fun CalendarWorkspace(
         val b = runCatching { LocalDate.parse(eventEnd.trim()) }.getOrNull()
         if (eventName.isNotBlank() && a != null && b != null && !b.isBefore(a)) {
             events = events + Event(System.currentTimeMillis(), eventName.trim(), a, b, colors[eventColor])
-            prefs.edit().putString("events", writeEvents(events)).apply(); showEvent = false
+            prefs.edit().putString("events", writeEvents(events)).apply(); onTouched(); showEvent = false
         }
     }) { Text("Save event") } }, dismissButton = { TextButton(onClick = { showEvent = false }) { Text("Cancel") } })
 }
@@ -478,7 +489,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
         val a = JSONArray(saved)
         (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
-            Timeline(o.getString("id"), o.getString("name"), o.getString("first"), o.getString("last"), o.optInt("columns", 3).coerceIn(1, 6))
+            Timeline(o.getString("id"),o.getString("name"),o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis()))
         }
     }.getOrDefault(emptyList())
 
@@ -507,7 +518,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
 
 private fun saveTimelines(prefs: android.content.SharedPreferences, items: List<Timeline>) {
     val a = JSONArray()
-    items.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("first", it.first).put("last", it.last).put("columns", it.columns)) }
+    items.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("first", it.first).put("last", it.last).put("columns",it.columns).put("color",it.color).put("lastEdited",it.lastEdited)) }
     prefs.edit().putString("timelines", a.toString()).apply()
 }
 
@@ -516,15 +527,16 @@ private fun noteDateSet(p: android.content.SharedPreferences): Set<LocalDate> =
         runCatching { LocalDate.parse(it.removePrefix("notes_").removePrefix("note_")) }.getOrNull()
     }.toSet()
 
-private fun loadNoteContent(p: android.content.SharedPreferences): Map<LocalDate, String> {
-    val result = mutableMapOf<LocalDate, String>()
-    p.all.forEach { (key, value) ->
-        if (key.startsWith("notes_") || key.startsWith("note_")) {
-            val date = runCatching { LocalDate.parse(key.removePrefix("notes_").removePrefix("note_")) }.getOrNull()
-            val raw = value as? String
-            if (date != null && !raw.isNullOrBlank()) {
-                val combined = raw.split("\\u001e").filter { it.isNotBlank() }.joinToString(" · ")
-                if (combined.isNotBlank()) result[date] = combined
+private fun loadNoteContent(p: android.content.SharedPreferences): Map<LocalDate,List<String>> {
+    val result=mutableMapOf<LocalDate,List<String>>()
+    p.all.forEach { (key,value)->
+        if(key.startsWith("notes_")||key.startsWith("note_")){
+            val multi=key.startsWith("notes_")
+            val date=runCatching{LocalDate.parse(key.removePrefix(if(multi)"notes_" else "note_"))}.getOrNull()
+            val raw=value as? String
+            if(date!=null&&!raw.isNullOrBlank()){
+                val entries=if(multi)raw.split('\u001e').filter{it.isNotBlank()} else listOf(raw)
+                if(entries.isNotEmpty())result[date]=entries
             }
         }
     }
