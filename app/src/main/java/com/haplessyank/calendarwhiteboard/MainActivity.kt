@@ -3,6 +3,7 @@ package com.haplessyank.calendarwhiteboard
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -265,9 +266,15 @@ private fun CalendarWorkspace(
     val colors = listOf(0xFF7350B4.toInt(), 0xFF237DBE.toInt(), 0xFF28915A.toInt(), 0xFFD27D23.toInt(), 0xFFC3414B.toInt())
 
     var viewportSize by remember(timeline.id) { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    var dirty by remember(timeline.id) { mutableStateOf(false) }
+    var showLeavePrompt by remember { mutableStateOf(false) }
+    var saveStatus by remember { mutableStateOf("All edits saved") }
+    fun saveNow() { prefs.edit().commit(); dirty=false; saveStatus="All edits saved" }
+    fun requestLeave() { if(dirty) showLeavePrompt=true else onBack() }
+    BackHandler { requestLeave() }
     Column(Modifier.fillMaxSize().background(Color.White)) {
         Row(Modifier.fillMaxWidth().height(38.dp).background(Color(0xFFFAFAFA)).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick=onBack,contentPadding=PaddingValues(horizontal=7.dp)){Text("‹")}
+            TextButton(onClick={requestLeave()},contentPadding=PaddingValues(horizontal=7.dp)){Text("‹")}
             val label = selectedDate?.format(DateTimeFormatter.ofPattern("MMM d, yyyy")) ?: selectedMonth?.let { it.month.getDisplayName(TextStyle.FULL,Locale.getDefault())+" "+it.year } ?: "Calendar Whiteboard"
             Text(label, Modifier.weight(1f), fontSize = 11.sp, maxLines = 1)
             if (selectedDate != null) {
@@ -278,7 +285,9 @@ private fun CalendarWorkspace(
                 }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Notes", fontSize = 11.sp) }
                 TextButton(onClick = { eventName = ""; eventStart = selectedDate.toString(); eventEnd = selectedDate.toString(); eventColor = 0; showEvent = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Event", fontSize = 11.sp) }
             }
-            TextButton(onClick = { cfgCols = columns.toString(); showSettings = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Settings", fontSize = 11.sp) }
+            TextButton(onClick = { cfgCols = columns.toString(); showSettings = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("⚙", fontSize = 20.sp) }
+            TextButton(onClick={saveNow()},contentPadding=PaddingValues(horizontal=5.dp)){Text("Save",fontSize=11.sp)}
+            Text(saveStatus,fontSize=10.sp,color=if(dirty)Color(0xFFB06B20) else Color(0xFF438354),maxLines=1)
         }
 
         Box(Modifier.fillMaxSize().background(Color.White)
@@ -428,6 +437,8 @@ private fun CalendarWorkspace(
         }
     }
 
+    if(showLeavePrompt) AlertDialog(onDismissRequest={showLeavePrompt=false},title={Text("Leave timeline?")},text={Text("Would you like to save before leaving?")},confirmButton={TextButton(onClick={saveNow();showLeavePrompt=false;onBack()}){Text("Save and leave")}},dismissButton={TextButton(onClick={showLeavePrompt=false;onBack()}){Text("Leave anyway")}})
+
     if (showRename) AlertDialog(
         onDismissRequest = { showRename = false },
         title = { Text("Rename Timeline") },
@@ -467,7 +478,7 @@ private fun CalendarWorkspace(
             notes.forEachIndexed { i,n ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { draft = n; editIndex = i }, modifier = Modifier.weight(1f)) { Text(n.replace("\n"," ").take(70), maxLines = 2) }
-                    TextButton(onClick = { notes = notes.filterIndexed { j, _ -> j != i }; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs); onTouched() }) { Text("Delete") }
+                    TextButton(onClick = { notes = notes.filterIndexed { j, _ -> j != i }; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs); dirty=true;saveStatus="Unsaved changes";onTouched() }) { Text("Delete") }
                 }
             }
             OutlinedTextField(draft, { draft = it }, label = { Text(if (editIndex >= 0) "Edit entry" else "New entry") }, minLines = 3)
@@ -476,7 +487,7 @@ private fun CalendarWorkspace(
                     if (draft.isNotBlank()) {
                         val updated = notes.toMutableList()
                         if (editIndex in updated.indices) updated[editIndex] = draft.trim() else updated.add(draft.trim())
-                        notes = updated; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs); onTouched(); draft = ""; editIndex = -1
+                        notes = updated; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs); dirty=true;saveStatus="Unsaved changes";onTouched();draft="";editIndex=-1
                     }
                 }) { Text(if (editIndex >= 0) "Update" else "Add entry") }
                 TextButton(onClick = { draft = ""; editIndex = -1 }) { Text("Clear") }
@@ -496,7 +507,7 @@ private fun CalendarWorkspace(
         val b = runCatching { LocalDate.parse(eventEnd.trim()) }.getOrNull()
         if (eventName.isNotBlank() && a != null && b != null && !b.isBefore(a)) {
             events = events + Event(System.currentTimeMillis(), eventName.trim(), a, b, colors[eventColor])
-            prefs.edit().putString("events", writeEvents(events)).apply(); onTouched(); showEvent = false
+            prefs.edit().putString("events",writeEvents(events)).apply();dirty=true;saveStatus="Unsaved changes";onTouched();showEvent=false
         }
     }) { Text("Save event") } }, dismissButton = { TextButton(onClick = { showEvent = false }) { Text("Cancel") } })
 }
