@@ -78,6 +78,12 @@ private fun AppRoot() {
             onUpdate = { changed ->
                 timelines = timelines.map { if (it.id == changed.id) changed else it }
                 saveTimelines(homePrefs, timelines)
+            },
+            onDelete = { target ->
+                timelines = timelines.filterNot { it.id == target.id }
+                saveTimelines(homePrefs, timelines)
+                if(homePrefs.getString("last_timeline",null)==target.id) homePrefs.edit().remove("last_timeline").apply()
+                context.getSharedPreferences("timeline_data_${target.id}",Context.MODE_PRIVATE).edit().clear().apply()
             }
         )
     } else {
@@ -113,7 +119,7 @@ private fun AppRoot() {
 private fun TimelineHome(
     timelines: List<Timeline>, lastId: String?, onOpen: (Timeline) -> Unit,
     onCreate: (String, YearMonth, YearMonth, Int) -> Unit, onOpenLast: () -> Unit,
-    onUpdate: (Timeline) -> Unit
+    onUpdate: (Timeline) -> Unit, onDelete: (Timeline) -> Unit
 ) {
     var showCreate by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -125,6 +131,7 @@ private fun TimelineHome(
     var error by remember { mutableStateOf("") }
     var editName by remember { mutableStateOf("") }
     var editColor by remember { mutableIntStateOf(0xFF7350B4.toInt()) }
+    var confirmDelete by remember { mutableStateOf<Timeline?>(null) }
     val palette = listOf(0xFF7350B4.toInt(),0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt())
     val lastTimeline = timelines.firstOrNull { it.id == lastId }
 
@@ -141,7 +148,7 @@ private fun TimelineHome(
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
             if(lastTimeline!=null) {
-                Box(Modifier.size(126.dp).background(Color(0xFF7350B4),RoundedCornerShape(18.dp)).clickable { onOpenLast() },contentAlignment=Alignment.Center) {
+                Box(Modifier.size(width=126.dp,height=63.dp).background(Color(0xFF7350B4),RoundedCornerShape(14.dp)).clickable { onOpenLast() },contentAlignment=Alignment.Center) {
                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
                         Text("↗",fontSize=25.sp,color=Color.White)
                         Text("Open Last",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=Color.White)
@@ -150,10 +157,10 @@ private fun TimelineHome(
                 }
                 Spacer(Modifier.width(16.dp))
             }
-            Surface(Modifier.size(126.dp).clickable { name="";first="2026-01";last="2026-12";columns=3;error="";showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,Color(0xFF777777))) {
+            Surface(Modifier.size(width=126.dp,height=63.dp).clickable { name="";first="2026-01";last="2026-12";columns=3;error="";showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,Color(0xFF777777))) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                    Text("+",fontSize=38.sp,fontWeight=FontWeight.Light,color=Color(0xFF555555))
-                    Text("Create New",fontSize=14.sp,fontWeight=FontWeight.Medium,color=Color(0xFF333333))
+                    Text("+",fontSize=26.sp,fontWeight=FontWeight.Light,color=Color(0xFF555555))
+                    Text("Create New Timeline",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFF333333))
                     Text("Timeline",fontSize=13.sp,color=Color(0xFF555555))
                 }
             }
@@ -204,9 +211,15 @@ private fun TimelineHome(
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true)
             Text("Tile color",fontSize=13.sp,color=Color.Gray)
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {palette.forEach { color->Box(Modifier.size(31.dp).background(Color(color),RoundedCornerShape(50)).clickable{editColor=color},contentAlignment=Alignment.Center){if(editColor==color)Text("✓",color=Color.White)}}}
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {palette.forEach { color->Box(Modifier.size(31.dp).background(Color(color),RoundedCornerShape(50.dp)).clickable{editColor=color},contentAlignment=Alignment.Center){if(editColor==color)Text("✓",color=Color.White)}}}
+            TextButton(onClick={confirmDelete=editTarget;editTarget=null}) { Text("🗑 Delete timeline",color=MaterialTheme.colorScheme.error) }
         }
     },confirmButton={TextButton(onClick={val target=editTarget;if(target!=null&&editName.isNotBlank())onUpdate(target.copy(name=editName.trim(),color=editColor,lastEdited=System.currentTimeMillis()));editTarget=null}){Text("Save")}},dismissButton={TextButton(onClick={editTarget=null}){Text("Cancel")}})
+    if(confirmDelete!=null) AlertDialog(onDismissRequest={confirmDelete=null},title={Text("Delete timeline?")},text={Text("Delete “${confirmDelete?.name}” and all its diary entries and events? This cannot be undone.")},confirmButton={TextButton(onClick={
+        val target=confirmDelete
+        if(target!=null){onDelete(target)}
+        confirmDelete=null
+    }){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={confirmDelete=null}){Text("Cancel")}})
     if(showSettings) AlertDialog(onDismissRequest={showSettings=false},title={Text("Settings")},text={Text("More app settings will be added in a future update.")},confirmButton={TextButton(onClick={showSettings=false}){Text("Done")}})
 }
 private fun formatEdited(millis: Long): String {
@@ -355,7 +368,7 @@ private fun CalendarWorkspace(
                         val entries=noteContent[date].orEmpty()
                         if(entries.isNotEmpty()&&scale>=1.25f){
                             val base=when{entries.size>=4->3.0f;entries.size>=2->3.6f;else->4.5f}
-                            notePaint.textSize=base
+                            notePaint.textSize=(base/scale.coerceAtLeast(1f).pow(0.55f)).coerceAtLeast(0.75f)
                             notePaint.letterSpacing=0f
                             notePaint.textScaleX=1f
                             val availableWidth=cw-17f
@@ -391,8 +404,8 @@ private fun CalendarWorkspace(
                         val x = l + (slot % 7) * cw
                         val y = t + 34 + (slot / 7) * ch
                         val activeEvents = events.filter { date >= it.start && date <= it.end }.sortedBy { it.id }
-                        val stroke=6.0f/scale.coerceAtLeast(1f).pow(0.18f)
-                        val laneGap=maxOf(stroke*1.55f,5.0f/scale.coerceAtLeast(1f).pow(0.08f))
+                        val stroke=6.0f/scale.coerceAtLeast(1f).pow(0.35f)
+                        val laneGap=maxOf(stroke*1.55f,5.0f/scale.coerceAtLeast(1f).pow(0.15f))
                         activeEvents.forEachIndexed { lane, event ->
                             val yy = y + ch - 3.2f - lane * laneGap
                             eventPaint.color = event.color
