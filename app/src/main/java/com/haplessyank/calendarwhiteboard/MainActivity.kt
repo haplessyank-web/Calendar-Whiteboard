@@ -266,6 +266,17 @@ private fun CalendarWorkspace(
     val colors = listOf(0xFF7350B4.toInt(), 0xFF237DBE.toInt(), 0xFF28915A.toInt(), 0xFFD27D23.toInt(), 0xFFC3414B.toInt())
 
     var viewportSize by remember(timeline.id) { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val density=androidx.compose.ui.platform.LocalDensity.current
+    val barMonthHeight=38f*7f+34f
+    val barRows=(count+columns-1)/columns
+    val verticalContent=(72f+barRows*(barMonthHeight+24f)-24f+barMonthHeight)*scale
+    val horizontalContent=(columns*(44f*7f+48f)-48f+2f*44f*7f)*scale
+    val verticalRange=(verticalContent-viewportSize.height).coerceAtLeast(0f)
+    val horizontalRange=(horizontalContent-viewportSize.width).coerceAtLeast(0f)
+    val verticalThumb=(viewportSize.height/verticalContent.coerceAtLeast(1f)).coerceIn(0.12f,1f)
+    val horizontalThumb=(viewportSize.width/horizontalContent.coerceAtLeast(1f)).coerceIn(0.12f,1f)
+    val verticalThumbPos=if(verticalRange>0f)(-offset.y/verticalRange).coerceIn(0f,1f) else 0f
+    val horizontalThumbPos=if(horizontalRange>0f)(-offset.x/horizontalRange).coerceIn(0f,1f) else 0f
     var dirty by remember(timeline.id) { mutableStateOf(false) }
     var showLeavePrompt by remember { mutableStateOf(false) }
     var saveStatus by remember { mutableStateOf("All edits saved") }
@@ -455,7 +466,7 @@ private fun CalendarWorkspace(
                     val range=(content-viewportSize.height).coerceAtLeast(0f)
                     offset=Offset(offset.x,-range*(tap.y/size.height).coerceIn(0f,1f))
                 }
-            },contentAlignment=Alignment.Center) { Box(Modifier.width(7.dp).fillMaxHeight(0.22f).background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
+            },contentAlignment=Alignment.Center) { Box(Modifier.width(7.dp).fillMaxHeight(verticalThumb).offset(y=with(density){(verticalThumbPos*viewportSize.height*(1f-verticalThumb)).toDp()}).background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
             Text("▼",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(0f,-100f)})
         }
         }
@@ -467,7 +478,7 @@ private fun CalendarWorkspace(
                     val range=(content-viewportSize.width).coerceAtLeast(0f)
                     offset=Offset(-range*(tap.x/size.width).coerceIn(0f,1f),offset.y)
                 }
-            },contentAlignment=Alignment.CenterStart) { Box(Modifier.fillMaxWidth(0.22f).fillMaxHeight().background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
+            },contentAlignment=Alignment.CenterStart) { Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*viewportSize.width*(1f-horizontalThumb)).toDp()}).background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
             Text("▶",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(-100f,0f)}.padding(horizontal=7.dp))
         }
     }
