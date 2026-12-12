@@ -162,8 +162,8 @@ private fun CalendarWorkspace() {
         val a=runCatching{YearMonth.parse(cfgFirst.trim())}.getOrNull()
         val b=runCatching{YearMonth.parse(cfgLast.trim())}.getOrNull()
         val n=cfgCols.toIntOrNull()
-        if(a!=null&&b!=null&&!b.isBefore(a)&&n in 1..6&&((b.year-a.year)*12+b.monthValue-a.monthValue+1)<=240){
-            firstText=a.toString();lastText=b.toString();columns=n!!
+        if(a!=null&&b!=null&&!b.isBefore(a)&&n!=null&&n in 1..6&&((b.year-a.year)*12+b.monthValue-a.monthValue+1)<=240){
+            firstText=a.toString();lastText=b.toString();columns=n
             prefs.edit().putString("first_month",firstText).putString("last_month",lastText).putInt("months_per_row",columns).apply()
             selectedDate=null;selectedMonth=null;offset=Offset.Zero;scale=1f;showSettings=false
         }
