@@ -422,7 +422,7 @@ private fun CalendarWorkspace(
                             eventPaint.strokeWidth = stroke
                             c.drawLine(x, yy, x + cw, yy, eventPaint)
                             if(scale>=2.8f && event.title.isNotBlank()) {
-                                val titleSize=6.5f
+                                val titleSize=6.5f/scale.coerceAtLeast(1f).pow(0.55f)
                                 eventTitlePaint.textSize=titleSize
                                 eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER
                                 val outline=android.graphics.Paint(eventTitlePaint).apply{color=android.graphics.Color.BLACK;style=android.graphics.Paint.Style.STROKE;strokeWidth=2.2f;strokeJoin=android.graphics.Paint.Join.ROUND}
@@ -438,20 +438,25 @@ private fun CalendarWorkspace(
         }
         Column(Modifier.width(25.dp).fillMaxHeight().background(Color(0xFFF1F1F1)),horizontalAlignment=Alignment.CenterHorizontally) {
             Text("▲",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x,offset.y+100f)})
-            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical=4.dp).background(Color(0xFFE0E0E0),RoundedCornerShape(5.dp)).clickable {
-                val content=(72f+((count+columns-1)/columns)*(38f*7f+58f)+38f*7f+34f/2f)*scale
-                val range=(content-viewportSize.height).coerceAtLeast(0f)
-                offset=Offset(offset.x,-range*0.5f)
+            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical=4.dp).background(Color(0xFFE0E0E0),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize) {
+                detectTapGestures { tap ->
+                    val mh=38f*7f+34f;val rows=(count+columns-1)/columns
+                    val content=(72f+rows*(mh+24f)-24f+mh/2f*2f)*scale
+                    val range=(content-viewportSize.height).coerceAtLeast(0f)
+                    offset=Offset(offset.x,-range*(tap.y/size.height).coerceIn(0f,1f))
+                }
             },contentAlignment=Alignment.Center) { Box(Modifier.width(7.dp).fillMaxHeight(0.22f).background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
-            Text("▼",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x-100f,offset.y)})
+            Text("▼",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x,offset.y-100f)})
         }
         }
         Row(Modifier.fillMaxWidth().height(24.dp).background(Color(0xFFF1F1F1)),verticalAlignment=Alignment.CenterVertically) {
             Text("◀",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x+100f,offset.y)}.padding(horizontal=7.dp))
-            Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=5.dp).background(Color(0xFFE0E0E0),RoundedCornerShape(5.dp)).clickable {
-                val content=(columns*(44f*7f+48f)-48f+2f*44f*7f)*scale
-                val range=(content-viewportSize.width).coerceAtLeast(0f)
-                offset=Offset(-range*0.5f,offset.y)
+            Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=5.dp).background(Color(0xFFE0E0E0),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize) {
+                detectTapGestures { tap ->
+                    val content=(columns*(44f*7f+48f)-48f+2f*44f*7f)*scale
+                    val range=(content-viewportSize.width).coerceAtLeast(0f)
+                    offset=Offset(-range*(tap.x/size.width).coerceIn(0f,1f),offset.y)
+                }
             },contentAlignment=Alignment.CenterStart) { Box(Modifier.fillMaxWidth(0.22f).fillMaxHeight().background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
             Text("▶",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x-100f,offset.y)}.padding(horizontal=7.dp))
         }
