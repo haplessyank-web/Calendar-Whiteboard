@@ -271,6 +271,13 @@ private fun CalendarWorkspace(
     var saveStatus by remember { mutableStateOf("All edits saved") }
     fun saveNow() { prefs.edit().commit(); dirty=false; saveStatus="All edits saved" }
     fun requestLeave() { if(dirty) showLeavePrompt=true else onBack() }
+    fun shiftBoard(dx:Float,dy:Float) {
+        val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val rows=(count+columns-1)/columns
+        val contentW=(columns*(mw+gap)-gap+2f*mw)*scale
+        val contentH=(72f+rows*(mh+24f)-24f+mh)*scale
+        val maxX=(contentW-viewportSize.width).coerceAtLeast(0f);val maxY=(contentH-viewportSize.height).coerceAtLeast(0f)
+        offset=Offset(if(maxX==0f)(viewportSize.width-contentW)/2f else (offset.x+dx).coerceIn(-maxX,0f),if(maxY==0f)(viewportSize.height-contentH)/2f else (offset.y+dy).coerceIn(-maxY,0f))
+    }
     BackHandler { requestLeave() }
     Column(Modifier.fillMaxSize().background(Color.White)) {
         Row(Modifier.fillMaxWidth().height(38.dp).background(Color(0xFFFAFAFA)).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -427,8 +434,11 @@ private fun CalendarWorkspace(
                                 eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER
                                 val outline=android.graphics.Paint(eventTitlePaint).apply{color=android.graphics.Color.BLACK;style=android.graphics.Paint.Style.STROKE;strokeWidth=2.2f;strokeJoin=android.graphics.Paint.Join.ROUND}
                                 eventTitlePaint.color=android.graphics.Color.WHITE;eventTitlePaint.style=android.graphics.Paint.Style.FILL
-                                c.drawText(event.title,x+cw/2f,yy+titleSize*0.34f,outline)
-                                c.drawText(event.title,x+cw/2f,yy+titleSize*0.34f,eventTitlePaint)
+                                val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),cw-4f,android.text.TextUtils.TruncateAt.END).toString()
+                                c.save();c.clipRect(x+1f,yy-stroke,x+cw-1f,yy+stroke)
+                                c.drawText(label,x+cw/2f,yy+titleSize*0.34f,outline)
+                                c.drawText(label,x+cw/2f,yy+titleSize*0.34f,eventTitlePaint)
+                                c.restore()
                             }
                         }
                     }
@@ -437,7 +447,7 @@ private fun CalendarWorkspace(
             }
         }
         Column(Modifier.width(25.dp).fillMaxHeight().background(Color(0xFFF1F1F1)),horizontalAlignment=Alignment.CenterHorizontally) {
-            Text("▲",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x,offset.y+100f)})
+            Text("▲",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(0f,100f)})
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical=4.dp).background(Color(0xFFE0E0E0),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize) {
                 detectTapGestures { tap ->
                     val mh=38f*7f+34f;val rows=(count+columns-1)/columns
@@ -446,11 +456,11 @@ private fun CalendarWorkspace(
                     offset=Offset(offset.x,-range*(tap.y/size.height).coerceIn(0f,1f))
                 }
             },contentAlignment=Alignment.Center) { Box(Modifier.width(7.dp).fillMaxHeight(0.22f).background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
-            Text("▼",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x,offset.y-100f)})
+            Text("▼",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(0f,-100f)})
         }
         }
         Row(Modifier.fillMaxWidth().height(24.dp).background(Color(0xFFF1F1F1)),verticalAlignment=Alignment.CenterVertically) {
-            Text("◀",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x+100f,offset.y)}.padding(horizontal=7.dp))
+            Text("◀",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(100f,0f)}.padding(horizontal=7.dp))
             Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=5.dp).background(Color(0xFFE0E0E0),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize) {
                 detectTapGestures { tap ->
                     val content=(columns*(44f*7f+48f)-48f+2f*44f*7f)*scale
@@ -458,7 +468,7 @@ private fun CalendarWorkspace(
                     offset=Offset(-range*(tap.x/size.width).coerceIn(0f,1f),offset.y)
                 }
             },contentAlignment=Alignment.CenterStart) { Box(Modifier.fillMaxWidth(0.22f).fillMaxHeight().background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
-            Text("▶",fontSize=10.sp,modifier=Modifier.clickable{offset=Offset(offset.x-100f,offset.y)}.padding(horizontal=7.dp))
+            Text("▶",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(-100f,0f)}.padding(horizontal=7.dp))
         }
     }
 
