@@ -32,7 +32,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlin.math.floor
+import kotlin.math.floor\nimport kotlin.math.pow
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
 private data class Timeline(val id: String, val name: String, val first: String, val last: String, val columns: Int)
@@ -218,6 +218,7 @@ private fun CalendarWorkspace(
     val last = YearMonth.parse(timeline.last)
     val count = (((last.year - first.year) * 12) + last.monthValue - first.monthValue + 1).coerceIn(1, 240)
     var noteDates by remember(timeline.id) { mutableStateOf(noteDateSet(prefs)) }
+    var noteContent by remember(timeline.id) { mutableStateOf(loadNoteContent(prefs)) }
     var notes by remember { mutableStateOf(listOf<String>()) }
     var draft by remember { mutableStateOf("") }
     var editIndex by remember { mutableIntStateOf(-1) }
@@ -298,6 +299,28 @@ private fun CalendarWorkspace(
                 val goldFill = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(255,248,225) }
                 val goldBorder = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(190,125,25); style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f }
                 val marker = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(40,145,90) }
+                val notePaint = android.graphics.Paint(3).apply {
+                    color = android.graphics.Color.rgb(45, 55, 65)
+                    textSize = 7.2f
+                    typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+                }
+                val eventPaint = android.graphics.Paint(3).apply {
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                }
+                val eventTitlePaint = android.graphics.Paint(3).apply {
+                    style = android.graphics.Paint.Style.FILL
+                    textSize = 7.5f
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                }
+                val detailLines = when {
+                    scale < 2.0f -> 0
+                    scale < 3.5f -> 1
+                    scale < 5.5f -> 2
+                    scale < 8.0f -> 3
+                    scale < 12.0f -> 4
+                    else -> 5
+                }
                 c.save(); c.translate(offset.x, offset.y); c.scale(scale, scale)
                 val cw = 44f; val ch = 38f; val mw = cw * 7; val mh = ch * 7 + 34f; val gap = 24f
                 for (i in 0 until count) {
@@ -312,14 +335,62 @@ private fun CalendarWorkspace(
                     for (d in 1..m.lengthOfMonth()) {
                         val date=m.atDay(d); val slot=off+d-1; val x=l+(slot%7)*cw; val y=t+34+(slot/7)*ch
                         if (selectedDate==date) { c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueFill); c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueBorder) }
+                        // Date numbers remain fixed in the upper-left corner at every zoom level.
                         c.drawText(d.toString(),x+4,y+13,small)
-                        if (date in noteDates) c.drawCircle(x+cw-6,y+7,2.5f,marker)
-                        events.filter { date >= it.start && date <= it.end }.take(3).forEachIndexed { track,e ->
-                            val p=android.graphics.Paint(3).apply { color=e.color; style=android.graphics.Paint.Style.STROKE; strokeWidth=3.2f }
-                            val yy=y+ch-4-track*4
-                            c.drawLine(x+2,yy,x+cw-2,yy,p)
-                            if (date==e.start) { p.style=android.graphics.Paint.Style.FILL; p.textSize=7.5f; c.drawText(e.title.take(12),x+3,yy-3,p) }
+
+                        // Progressive detail: diary text appears only once a day cell is large enough.
+                        val entryText = noteContent[date]
+                        if (detailLines > 0 && !entryText.isNullOrBlank()) {
+                            val availableWidth = cw - 7f
+                            val lineHeight = 8.4f
+                            val maxLines = detailLines.coerceAtMost(5)
+                            val lines = mutableListOf<String>()
+                            entryText.replace("\\n", " ").split(Regex("\\s+")).forEach { word ->
+                                if (word.isNotBlank()) {
+                                    val current = lines.lastOrNull() ?: ""
+                                    val candidate = if (current.isEmpty()) word else "$current $word"
+                                    if (notePaint.measureText(candidate) <= availableWidth) {
+                                        if (lines.isEmpty()) lines.add(candidate) else lines[lines.lastIndex] = candidate
+                                    } else if (lines.size < maxLines) {
+                                        lines.add(word)
+                                    }
+                                }
+                            }
+                            val baselineStart = y + 22f
+                            lines.take(maxLines).forEachIndexed { lineIndex, line ->
+                                val isLastVisible = lineIndex == maxLines - 1
+                                val shown = if (isLastVisible && entryText.length > lines.joinToString(" ").length) {
+                                    android.text.TextUtils.ellipsize(line, notePaint, availableWidth, android.text.TextUtils.TruncateAt.END).toString()
+                                } else line
+                                c.drawText(shown, x + 3f, baselineStart + lineIndex * lineHeight, notePaint)
+                            }
+                        } else if (date in noteDates) {
+                            c.drawCircle(x+cw-6,y+7,2.5f,marker)
                         }
+                    }
+
+                    // Draw event tracks after the date cells so they cross the cell borders cleanly.
+                    // Lane order is stable, and stroke width reduces as the user zooms in.
+                    for (d in 1..m.lengthOfMonth()) {
+                        val date = m.atDay(d)
+                        val slot = off + d - 1
+                        val x = l + (slot % 7) * cw
+                        val y = t + 34 + (slot / 7) * ch
+                        val activeEvents = events.filter { date >= it.start && date <= it.end }.sortedBy { it.id }
+                        val laneGap = (3.6f / scale.coerceAtLeast(1f).pow(0.28f)).coerceAtLeast(1.15f)
+                        val stroke = (3.0f / scale.coerceAtLeast(1f).pow(0.42f)).coerceAtLeast(0.65f)
+                        activeEvents.forEachIndexed { lane, event ->
+                            val yy = y + ch - 3.2f - lane * laneGap
+                            eventPaint.color = event.color
+                            eventPaint.strokeWidth = stroke
+                            c.drawLine(x, yy, x + cw, yy, eventPaint)
+                            if (date == event.start && scale >= 2.8f) {
+                                eventTitlePaint.color = event.color
+                                eventTitlePaint.textSize = (7.5f / scale.coerceAtLeast(1f).pow(0.15f)).coerceAtLeast(4.5f)
+                                c.drawText(event.title.take(18), x + 3f, yy - 2f, eventTitlePaint)
+                            }
+                        }
+                    }
                     }
                 }
                 c.restore()
@@ -366,7 +437,7 @@ private fun CalendarWorkspace(
             notes.forEachIndexed { i,n ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { draft = n; editIndex = i }, modifier = Modifier.weight(1f)) { Text(n.replace("\n"," ").take(70), maxLines = 2) }
-                    TextButton(onClick = { notes = notes.filterIndexed { j, _ -> j != i }; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs) }) { Text("Delete") }
+                    TextButton(onClick = { notes = notes.filterIndexed { j, _ -> j != i }; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs) }) { Text("Delete") }
                 }
             }
             OutlinedTextField(draft, { draft = it }, label = { Text(if (editIndex >= 0) "Edit entry" else "New entry") }, minLines = 3)
@@ -375,7 +446,7 @@ private fun CalendarWorkspace(
                     if (draft.isNotBlank()) {
                         val updated = notes.toMutableList()
                         if (editIndex in updated.indices) updated[editIndex] = draft.trim() else updated.add(draft.trim())
-                        notes = updated; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); draft = ""; editIndex = -1
+                        notes = updated; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs); draft = ""; editIndex = -1
                     }
                 }) { Text(if (editIndex >= 0) "Update" else "Add entry") }
                 TextButton(onClick = { draft = ""; editIndex = -1 }) { Text("Clear") }
@@ -444,6 +515,21 @@ private fun noteDateSet(p: android.content.SharedPreferences): Set<LocalDate> =
     p.all.keys.filter { it.startsWith("notes_") || it.startsWith("note_") }.mapNotNull {
         runCatching { LocalDate.parse(it.removePrefix("notes_").removePrefix("note_")) }.getOrNull()
     }.toSet()
+
+private fun loadNoteContent(p: android.content.SharedPreferences): Map<LocalDate, String> {
+    val result = mutableMapOf<LocalDate, String>()
+    p.all.forEach { (key, value) ->
+        if (key.startsWith("notes_") || key.startsWith("note_")) {
+            val date = runCatching { LocalDate.parse(key.removePrefix("notes_").removePrefix("note_")) }.getOrNull()
+            val raw = value as? String
+            if (date != null && !raw.isNullOrBlank()) {
+                val combined = raw.split("\\u001e").filter { it.isNotBlank() }.joinToString(" · ")
+                if (combined.isNotBlank()) result[date] = combined
+            }
+        }
+    }
+    return result
+}
 
 private fun storeNotes(p: android.content.SharedPreferences, d: LocalDate, items: List<String>) {
     val e = p.edit()
