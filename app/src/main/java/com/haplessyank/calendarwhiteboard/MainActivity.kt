@@ -274,9 +274,9 @@ private fun CalendarWorkspace(
                 detectTransformGestures { center,pan,zoom,_ ->
                     val s=(scale*zoom).coerceIn(0.75f,72f)
                     var next=center-(center-offset)*(s/scale)+pan
-                    val mw=44f*7f;val mh=38f*7f+34f;val gap=24f;val margin=maxOf(mw,mh);val heading=72f
+                    val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val xMargin=mw;val yMargin=mh/2f;val heading=72f
                     val rows=(count+columns-1)/columns
-                    val bw=columns*(mw+gap)-gap+2f*margin;val bh=heading+rows*(mh+gap)-gap+2f*margin
+                    val bw=columns*(mw+gap)-gap+2f*xMargin;val bh=heading+rows*(mh+24f)-24f+2f*yMargin
                     val sw=bw*s;val sh=bh*s;val vw=viewportSize.width.toFloat();val vh=viewportSize.height.toFloat()
                     next=Offset(if(sw<=vw)(vw-sw)/2f else next.x.coerceIn(vw-sw,0f),if(sh<=vh)(vh-sh)/2f else next.y.coerceIn(vh-sh,0f))
                     offset=next;scale=s
@@ -284,16 +284,16 @@ private fun CalendarWorkspace(
             }
             .pointerInput(scale, offset, columns) {
                 detectTapGestures { tap ->
-                    val margin=maxOf(44f*7f,38f*7f+34f); val heading=72f
-                    val pt=(tap-offset)/scale-Offset(margin,margin)
+                    val xMargin=44f*7f;val yMargin=(38f*7f+34f)/2f;val heading=72f
+                    val pt=(tap-offset)/scale-Offset(xMargin,yMargin)
                     if(pt.y in 0f..heading){renameDraft=timeline.name;showRename=true;return@detectTapGestures}
-                    val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=24f
+                    val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
                     val localY=pt.y-heading
                     val col=floor(pt.x/(mw+gap)).toInt()
                     val row=floor(localY/(mh+gap)).toInt()
                     val index = row * columns + col
                     if (index in 0 until count && col in 0 until columns && row >= 0) {
-                        val x=pt.x-col*(mw+gap);val y=localY-row*(mh+gap)
+                        val x=pt.x-col*(mw+gap);val y=localY-row*(mh+24f)
                         val month = first.plusMonths(index.toLong())
                         if (x >= 0 && x < mw && y >= 0 && y < 34f) { selectedMonth = month; selectedDate = null }
                         else {
@@ -330,15 +330,15 @@ private fun CalendarWorkspace(
                     textSize = 7.5f
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 }
-                val margin=maxOf(44f*7f,38f*7f+34f);val heading=72f
-                c.save();c.translate(offset.x,offset.y);c.scale(scale,scale);c.translate(margin,margin)
-                val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=24f
+                val xMargin=44f*7f;val yMargin=(38f*7f+34f)/2f;val heading=72f
+                c.save();c.translate(offset.x,offset.y);c.scale(scale,scale);c.translate(xMargin,yMargin)
+                val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
                 val boardWidth=columns*(mw+gap)-gap
                 val headingPaint=android.graphics.Paint(3).apply{color=android.graphics.Color.rgb(35,35,35);textSize=30f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL)}
                 c.drawText(timeline.name,boardWidth/2f,42f,headingPaint)
                 for (i in 0 until count) {
                     val m = first.plusMonths(i.toLong()); val col = i % columns; val row = i / columns
-                    val l=col*(mw+gap);val t=heading+row*(mh+gap)
+                    val l=col*(mw+gap);val t=heading+row*(mh+24f)
                     if (selectedMonth == m) { c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldFill); c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldBorder) }
                     txt.textSize = 17f; c.drawText(m.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + m.year,l,t+20,txt)
                     txt.textSize = 10f
@@ -355,7 +355,9 @@ private fun CalendarWorkspace(
                         val entries=noteContent[date].orEmpty()
                         if(entries.isNotEmpty()&&scale>=1.25f){
                             val base=when{entries.size>=4->3.0f;entries.size>=2->3.6f;else->4.5f}
-                            notePaint.textSize=(base/scale.coerceAtLeast(1f).pow(0.20f)).coerceAtLeast(1.25f)
+                            notePaint.textSize=base
+                            notePaint.letterSpacing=0f
+                            notePaint.textScaleX=1f
                             val availableWidth=cw-17f
                             val lineHeight=notePaint.textSize*1.32f
                             val maxLines=((ch-18f)/lineHeight).toInt().coerceIn(1,18)
@@ -389,17 +391,21 @@ private fun CalendarWorkspace(
                         val x = l + (slot % 7) * cw
                         val y = t + 34 + (slot / 7) * ch
                         val activeEvents = events.filter { date >= it.start && date <= it.end }.sortedBy { it.id }
-                        val stroke=4.2f/scale.coerceAtLeast(1f).pow(0.30f)
-                        val laneGap=maxOf(stroke*1.35f,3.8f/scale.coerceAtLeast(1f).pow(0.15f))
+                        val stroke=6.0f/scale.coerceAtLeast(1f).pow(0.18f)
+                        val laneGap=maxOf(stroke*1.55f,5.0f/scale.coerceAtLeast(1f).pow(0.08f))
                         activeEvents.forEachIndexed { lane, event ->
                             val yy = y + ch - 3.2f - lane * laneGap
                             eventPaint.color = event.color
                             eventPaint.strokeWidth = stroke
                             c.drawLine(x, yy, x + cw, yy, eventPaint)
-                            if (date == event.start && scale >= 2.8f) {
-                                eventTitlePaint.color = event.color
-                                eventTitlePaint.textSize = (7.5f / scale.coerceAtLeast(1f).pow(0.15f)).coerceAtLeast(4.5f)
-                                c.drawText(event.title.take(18), x + 3f, yy - 2f, eventTitlePaint)
+                            if(scale>=2.8f && event.title.isNotBlank()) {
+                                val titleSize=6.5f
+                                eventTitlePaint.textSize=titleSize
+                                eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER
+                                val outline=android.graphics.Paint(eventTitlePaint).apply{color=android.graphics.Color.BLACK;style=android.graphics.Paint.Style.STROKE;strokeWidth=2.2f;strokeJoin=android.graphics.Paint.Join.ROUND}
+                                eventTitlePaint.color=android.graphics.Color.WHITE;eventTitlePaint.style=android.graphics.Paint.Style.FILL
+                                c.drawText(event.title,x+cw/2f,yy+titleSize*0.34f,outline)
+                                c.drawText(event.title,x+cw/2f,yy+titleSize*0.34f,eventTitlePaint)
                             }
                         }
                     }
