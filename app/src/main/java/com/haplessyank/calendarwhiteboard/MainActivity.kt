@@ -299,7 +299,7 @@ private fun CalendarWorkspace(
                 val goldFill = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(255,248,225) }
                 val goldBorder = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(190,125,25); style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f }
                 val marker = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(40,145,90) }
-                val notePaint = android.graphics.Paint(3).apply {
+                val notePaint = android.text.TextPaint(3).apply {
                     color = android.graphics.Color.rgb(45, 55, 65)
                     textSize = 7.2f
                     typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
@@ -390,7 +390,6 @@ private fun CalendarWorkspace(
                                 c.drawText(event.title.take(18), x + 3f, yy - 2f, eventTitlePaint)
                             }
                         }
-                    }
                     }
                 }
                 c.restore()
