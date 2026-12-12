@@ -32,7 +32,8 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlin.math.floor\nimport kotlin.math.pow
+import kotlin.math.floor
+import kotlin.math.pow
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
 private data class Timeline(val id: String, val name: String, val first: String, val last: String, val columns: Int)
