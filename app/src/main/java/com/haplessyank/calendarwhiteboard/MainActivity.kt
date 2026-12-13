@@ -186,11 +186,11 @@ private fun TimelineHome(
                         .pointerInput(item.id) { detectTapGestures(onTap={onOpen(item)},onLongPress={editTarget=item;editName=item.name;editColor=item.color}) }
                         .padding(10.dp),contentAlignment=Alignment.Center) {
                         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                            Text(item.name,fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=3)
+                            Text(item.name,fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1)
                             Spacer(Modifier.height(7.dp))
-                            Text("${YearMonth.parse(item.first).format(DateTimeFormatter.ofPattern("MMM yyyy"))}\n– ${YearMonth.parse(item.last).format(DateTimeFormatter.ofPattern("MMM yyyy"))}",fontSize=10.sp,color=Color.White.copy(alpha=.92f),lineHeight=12.sp)
+                            Text("${YearMonth.parse(item.first).format(DateTimeFormatter.ofPattern("MMM yyyy"))} – ${YearMonth.parse(item.last).format(DateTimeFormatter.ofPattern("MMM yyyy"))}",fontSize=9.sp,color=Color.White.copy(alpha=.92f),maxLines=1)
                             Spacer(Modifier.height(7.dp))
-                            Text(formatEdited(item.lastEdited),fontSize=9.sp,color=Color.White.copy(alpha=.88f),maxLines=2)
+                            Text(formatEdited(item.lastEdited).replace("Edited ",""),fontSize=8.sp,color=Color.White.copy(alpha=.88f),maxLines=1)
                         }
                     }
                 }
@@ -429,7 +429,7 @@ private fun CalendarWorkspace(
                             val band=(bottom-top)/entries.size
                             c.save();c.clipRect(left,top,right,bottom)
                             entries.forEachIndexed{ei,entry->
-                                val words=entry.replace("\r"," ").replace("\n"," ").split(Regex("\\s+")).filter{it.isNotBlank()}
+                                val words=("• "+entry.replace("\r"," ").replace("\n"," ")).split(Regex("\\s+")).filter{it.isNotBlank()}
                                 var size=4.6f;notePaint.textSize=size;notePaint.textScaleX=1f;notePaint.textAlign=android.graphics.Paint.Align.CENTER
                                 val maxW=right-left-4f;val lines=mutableListOf<String>();var current=""
                                 words.forEach{word->val cand=if(current.isEmpty())word else "$current $word"
