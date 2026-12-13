@@ -290,9 +290,6 @@ private fun CalendarWorkspace(
     var dateShape by remember { mutableStateOf("none") }
     var dateShapeColor by remember { mutableIntStateOf(0xFFD63B35.toInt()) }
     var dateShapeFill by remember { mutableStateOf(false) }
-    var dateShape by remember { mutableStateOf("none") }
-    var dateShapeColor by remember { mutableIntStateOf(0xFFD63B35.toInt()) }
-    var dateShapeFill by remember { mutableStateOf(false) }
     var cfgCols by remember { mutableStateOf(columns.toString()) }
     var showRename by remember { mutableStateOf(false) }
     var renameDraft by remember { mutableStateOf(timeline.name) }
