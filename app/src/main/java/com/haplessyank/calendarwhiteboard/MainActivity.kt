@@ -128,6 +128,7 @@ private fun TimelineHome(
     onCreate: (String, YearMonth, YearMonth, Int) -> Unit, onOpenLast: () -> Unit,
     onUpdate: (Timeline) -> Unit, onDelete: (Timeline) -> Unit
 ) {
+    val context = LocalContext.current
     var showCreate by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<Timeline?>(null) }
