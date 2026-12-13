@@ -150,7 +150,7 @@ private fun TimelineHome(
             }
             Row(Modifier.align(Alignment.TopEnd),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.size(42.dp).background(Color.White,RoundedCornerShape(50)).clickable{showSettings=true},contentAlignment=Alignment.Center){Text("⚙",fontSize=23.sp,color=Color(0xFF444444))}
-                Box(Modifier.height(42.dp).background(Color(0xFFB3261E),RoundedCornerShape(10.dp)).clickable{(context as? android.app.Activity)?.finish()}.padding(horizontal=12.dp),contentAlignment=Alignment.Center){Text("EXIT APP",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Color.White)}
+                Box(Modifier.height(42.dp).background(Color(0xFFB3261E),RoundedCornerShape(10.dp)).clickable{context.findActivity()?.finish()}.padding(horizontal=12.dp),contentAlignment=Alignment.Center){Text("EXIT APP",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Color.White)}
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -229,6 +229,15 @@ private fun TimelineHome(
     }){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={confirmDelete=null}){Text("Cancel")}})
     if(showSettings) AlertDialog(onDismissRequest={showSettings=false},title={Text("Settings")},text={Text("More app settings will be added in a future update.")},confirmButton={TextButton(onClick={showSettings=false}){Text("Done")}})
 }
+private fun Context.findActivity(): android.app.Activity? {
+    var current: Context = this
+    while (current is android.content.ContextWrapper) {
+        if (current is android.app.Activity) return current
+        current = current.baseContext
+    }
+    return current as? android.app.Activity
+}
+
 private fun formatEdited(millis: Long): String {
     val d=java.text.SimpleDateFormat("MMM d, yyyy",Locale.getDefault()).format(java.util.Date(millis))
     val t=java.text.SimpleDateFormat("h:mm a",Locale.getDefault()).format(java.util.Date(millis))
