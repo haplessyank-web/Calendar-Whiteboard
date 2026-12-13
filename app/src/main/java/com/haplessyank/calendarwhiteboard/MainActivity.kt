@@ -23,6 +23,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -253,6 +258,9 @@ private fun CalendarWorkspace(
     var draft by remember { mutableStateOf("") }
     var editIndex by remember { mutableIntStateOf(-1) }
     var showNotes by remember { mutableStateOf(false) }
+    var showDayOptions by remember { mutableStateOf(false) }
+    var editingEventId by remember { mutableStateOf<Long?>(null) }
+    var confirmDeleteEvent by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var cfgCols by remember { mutableStateOf(columns.toString()) }
     var showRename by remember { mutableStateOf(false) }
@@ -291,21 +299,11 @@ private fun CalendarWorkspace(
     }
     BackHandler { requestLeave() }
     Column(Modifier.fillMaxSize().background(Color.White)) {
-        Row(Modifier.fillMaxWidth().height(38.dp).background(Color(0xFFFAFAFA)).padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick={requestLeave()},contentPadding=PaddingValues(horizontal=7.dp)){Text("‹")}
-            val label = selectedDate?.format(DateTimeFormatter.ofPattern("MMM d, yyyy")) ?: selectedMonth?.let { it.month.getDisplayName(TextStyle.FULL,Locale.getDefault())+" "+it.year } ?: "Calendar Whiteboard"
-            Text(label, Modifier.weight(1f), fontSize = 11.sp, maxLines = 1)
-            if (selectedDate != null) {
-                TextButton(onClick = {
-                    val d = selectedDate!!; val raw = prefs.getString("notes_$d", null)
-                    notes = raw?.split("\u001e")?.filter { it.isNotBlank() } ?: listOfNotNull(prefs.getString("note_$d", null)?.takeIf { it.isNotBlank() })
-                    draft = ""; editIndex = -1; showNotes = true
-                }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Notes", fontSize = 11.sp) }
-                TextButton(onClick = { eventName = ""; eventStart = selectedDate.toString(); eventEnd = selectedDate.toString(); eventColor = 0; showEvent = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Event", fontSize = 11.sp) }
-            }
-            TextButton(onClick = { cfgCols = columns.toString(); showSettings = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("⚙", fontSize = 20.sp) }
-            TextButton(onClick={saveNow()},contentPadding=PaddingValues(horizontal=5.dp)){Text("Save",fontSize=11.sp)}
-            Text(saveStatus,fontSize=10.sp,color=if(dirty)Color(0xFFB06B20) else Color(0xFF438354),maxLines=1)
+        Row(Modifier.fillMaxWidth().height(54.dp).background(Color(0xFF34495E)).padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick={requestLeave()},contentPadding=PaddingValues(horizontal=8.dp)){Text("‹ Back",fontSize=17.sp,color=Color.White)}
+            Text("CALENDAR WHITEBOARD",Modifier.weight(1f),fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1)
+            TextButton(onClick={eventName="";eventStart=(selectedDate?:first.atDay(1)).toString();eventEnd=eventStart;eventColor=0;editingEventId=null;showEvent=true},contentPadding=PaddingValues(horizontal=8.dp)){Text("+ Event",fontSize=16.sp,color=Color.White)}
+            TextButton(onClick={cfgCols=columns.toString();showSettings=true},contentPadding=PaddingValues(horizontal=6.dp)){Text("⚙",fontSize=22.sp,color=Color.White)}
         }
 
         Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -323,29 +321,48 @@ private fun CalendarWorkspace(
                     offset=next;scale=s
                 }
             }
-            .pointerInput(scale, offset, columns) {
-                detectTapGestures { tap ->
-                    val xMargin=44f*7f;val yMargin=(38f*7f+34f)/2f;val heading=72f
-                    val pt=(tap-offset)/scale-Offset(xMargin,yMargin)
+            .pointerInput(scale,offset,columns,selectedDate,events){
+                detectTapGestures(onTap={tap->
+                    val xm=44f*7f;val ym=(38f*7f+34f)/2f;val heading=72f;val pt=(tap-offset)/scale-Offset(xm,ym)
                     if(pt.y in 0f..heading){renameDraft=timeline.name;showRename=true;return@detectTapGestures}
                     val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
-                    val localY=pt.y-heading
-                    val col=floor(pt.x/(mw+gap)).toInt()
-                    val row=floor(localY/(mh+24f)).toInt()
-                    val index = row * columns + col
-                    if (index in 0 until count && col in 0 until columns && row >= 0) {
-                        val x=pt.x-col*(mw+gap);val y=localY-row*(mh+24f)
-                        val month = first.plusMonths(index.toLong())
-                        if (x >= 0 && x < mw && y >= 0 && y < 34f) { selectedMonth = month; selectedDate = null }
-                        else {
-                            val gy = y - 34f
-                            val day = floor(gy / ch).toInt() * 7 + floor(x / cw).toInt() - (month.atDay(1).dayOfWeek.value % 7) + 1
-                            if (x >= 0 && x < mw && gy >= 0 && gy < ch * 6 && day in 1..month.lengthOfMonth()) {
-                                selectedDate = month.atDay(day); selectedMonth = null
+                    val ly=pt.y-heading;val col=floor(pt.x/(mw+gap)).toInt();val row=floor(ly/(mh+24f)).toInt();val idx=row*columns+col
+                    if(idx in 0 until count&&col in 0 until columns&&row>=0){
+                        val x=pt.x-col*(mw+gap);val y=ly-row*(mh+24f);val month=first.plusMonths(idx.toLong())
+                        if(x>=0&&x<mw&&y>=0&&y<34f){selectedMonth=month;selectedDate=null}
+                        else{val gy=y-34f;val day=floor(gy/ch).toInt()*7+floor(x/cw).toInt()-(month.atDay(1).dayOfWeek.value%7)+1
+                            if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
+                                val date=month.atDay(day)
+                                if(selectedDate==date&&x%cw>14f&&gy%ch>14f){
+                                    val raw=prefs.getString("notes_$date",null)
+                                    notes=raw?.split("\u001e")?.filter{it.isNotBlank()}?:listOfNotNull(prefs.getString("note_$date",null)?.takeIf{it.isNotBlank()})
+                                    draft=notes.joinToString("\n"){"• $it"};editIndex=-1;showNotes=true
+                                }else{selectedDate=date;selectedMonth=null}
                             }
                         }
                     }
-                }
+                },onLongPress={press->
+                    val xm=44f*7f;val ym=(38f*7f+34f)/2f;val heading=72f;val pt=(press-offset)/scale-Offset(xm,ym)
+                    val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
+                    val ly=pt.y-heading;val col=floor(pt.x/(mw+gap)).toInt();val row=floor(ly/(mh+24f)).toInt();val idx=row*columns+col
+                    if(idx in 0 until count&&col in 0 until columns&&row>=0){
+                        val x=pt.x-col*(mw+gap);val y=ly-row*(mh+24f);val month=first.plusMonths(idx.toLong());val gy=y-34f
+                        val day=floor(gy/ch).toInt()*7+floor(x/cw).toInt()-(month.atDay(1).dayOfWeek.value%7)+1
+                        if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
+                            val date=month.atDay(day)
+                            if(gy%ch<=15f){selectedDate=date;selectedMonth=null;showDayOptions=true}
+                            else{
+                                val active=events.filter{date>=it.start&&date<=it.end}.sortedBy{it.id}
+                                if(active.isNotEmpty()){
+                                    val stroke=6f/scale.coerceAtLeast(1f).pow(.35f);val gapY=maxOf(stroke*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
+                                    val lane=((ch-3.2f-gy%ch)/gapY).toInt().coerceIn(0,active.lastIndex);val ev=active[lane]
+                                    editingEventId=ev.id;eventName=ev.title;eventStart=ev.start.toString();eventEnd=ev.end.toString()
+                                    eventColor=colors.indexOf(ev.color).takeIf{it>=0}?:0;selectedDate=date;showEvent=true
+                                }
+                            }
+                        }
+                    }
+                })
             }) {
             Canvas(Modifier.fillMaxSize()) {
                 val c = drawContext.canvas.nativeCanvas
@@ -392,36 +409,29 @@ private fun CalendarWorkspace(
                         // Date numbers remain fixed in the upper-left corner at every zoom level.
                         c.drawText(d.toString(),x+4,y+13,small)
 
-                        // Diary text is confined to the large right-hand quadrant; the left strip remains reserved for photos.
-                        val entries=noteContent[date].orEmpty()
-                        if(entries.isNotEmpty()&&scale>=1.25f){
-                            val base=when{entries.size>=4->3.0f;entries.size>=2->3.6f;else->4.5f}
-                            notePaint.textSize=(base/scale.coerceAtLeast(1f).pow(0.55f)).coerceAtLeast(0.75f)
-                            notePaint.letterSpacing=0f
-                            notePaint.textScaleX=1f
-                            val availableWidth=cw-17f
-                            val lineHeight=notePaint.textSize*1.32f
-                            val maxLines=((ch-18f)/lineHeight).toInt().coerceIn(1,18)
-                            val wrapped=mutableListOf<String>()
-                            entries.forEachIndexed { ei,entry ->
-                                entry.replace("\r","").split("\n").forEach { paragraph ->
-                                    var current=""
-                                    paragraph.split(Regex("\\s+")).forEach { word ->
-                                        if(word.isNotBlank()){
-                                            val candidate=if(current.isEmpty())word else "$current $word"
-                                            if(notePaint.measureText(candidate)<=availableWidth)current=candidate
-                                            else {if(current.isNotEmpty())wrapped.add(current);current=android.text.TextUtils.ellipsize(word,notePaint,availableWidth,android.text.TextUtils.TruncateAt.END).toString()}
-                                        }
-                                    }
-                                    if(current.isNotEmpty())wrapped.add(current)
-                                }
-                                if(ei<entries.lastIndex)wrapped.add("")
+                        // Keep diary entries centered in the remaining cell area above event tracks.
+                        val entries=noteContent[date].orEmpty().take(3)
+                        val activeCount=events.count{date>=it.start&&date<=it.end}
+                        val es=6f/scale.coerceAtLeast(1f).pow(.35f);val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
+                        val diaryBottom=(ch-3.2f-activeCount*eg-es*.8f).coerceAtLeast(17f)
+                        if(entries.isNotEmpty()&&scale>=1.25f&&diaryBottom>17f){
+                            val left=x+14f;val right=x+cw-2f;val top=y+15f;val bottom=y+diaryBottom
+                            val band=(bottom-top)/entries.size
+                            c.save();c.clipRect(left,top,right,bottom)
+                            entries.forEachIndexed{ei,entry->
+                                val words=entry.replace("\r"," ").replace("\n"," ").split(Regex("\\s+")).filter{it.isNotBlank()}
+                                var size=4.6f;notePaint.textSize=size;notePaint.textScaleX=1f;notePaint.textAlign=android.graphics.Paint.Align.CENTER
+                                val maxW=right-left-4f;val lines=mutableListOf<String>();var current=""
+                                words.forEach{word->val cand=if(current.isEmpty())word else "$current $word"
+                                    if(notePaint.measureText(cand)<=maxW)current=cand else{if(current.isNotEmpty())lines.add(current);current=android.text.TextUtils.ellipsize(word,notePaint,maxW,android.text.TextUtils.TruncateAt.END).toString()}}
+                                if(current.isNotEmpty())lines.add(current)
+                                if(lines.isEmpty())return@forEachIndexed
+                                size=minOf(size,((band-2f)/(lines.size*1.18f)).coerceAtLeast(1.8f));notePaint.textSize=size
+                                val lh=size*1.18f;var base=y+15f+ei*band+(band-lines.size*lh)/2f+size
+                                lines.forEach{c.drawText(it,(left+right)/2f,base,notePaint);base+=lh}
                             }
-                            c.save();c.clipRect(x+14f,y+15f,x+cw-2f,y+ch-3f)
-                            var baseline=y+15f+notePaint.textSize
-                            wrapped.take(maxLines).forEach { line->if(line.isNotEmpty())c.drawText(line,x+14f,baseline,notePaint);baseline+=lineHeight}
                             c.restore()
-                        } else if(date in noteDates) c.drawCircle(x+cw-6,y+7,2.5f,marker)
+                        }else if(date in noteDates)c.drawCircle(x+cw-6,y+7,2.5f,marker)
                     }
 
                     // Draw event tracks after the date cells so they cross the cell borders cleanly.
@@ -443,7 +453,7 @@ private fun CalendarWorkspace(
                                 val titleSize=6.5f/scale.coerceAtLeast(1f).pow(0.55f)
                                 eventTitlePaint.textSize=titleSize
                                 eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER
-                                val outline=android.graphics.Paint(eventTitlePaint).apply{color=android.graphics.Color.BLACK;style=android.graphics.Paint.Style.STROKE;strokeWidth=2.2f;strokeJoin=android.graphics.Paint.Join.ROUND}
+                                val outline=android.graphics.Paint(eventTitlePaint).apply{color=android.graphics.Color.BLACK;style=android.graphics.Paint.Style.STROKE;strokeWidth=0.32f;strokeJoin=android.graphics.Paint.Join.ROUND}
                                 eventTitlePaint.color=android.graphics.Color.WHITE;eventTitlePaint.style=android.graphics.Paint.Style.FILL
                                 val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),cw-4f,android.text.TextUtils.TruncateAt.END).toString()
                                 c.save();c.clipRect(x+1f,yy-stroke,x+cw-1f,yy+stroke)
@@ -518,44 +528,40 @@ private fun CalendarWorkspace(
         dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Cancel") } }
     )
 
-    if (showNotes && selectedDate != null) AlertDialog(onDismissRequest = { showNotes = false }, title = { Text("Diary entries — $selectedDate") }, text = {
-        Column(Modifier.heightIn(max = 370.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (notes.isEmpty()) Text("No entries yet.")
-            notes.forEachIndexed { i,n ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { draft = n; editIndex = i }, modifier = Modifier.weight(1f)) { Text(n.replace("\n"," ").take(70), maxLines = 2) }
-                    TextButton(onClick = { notes = notes.filterIndexed { j, _ -> j != i }; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs); dirty=true;saveStatus="Unsaved changes";onTouched() }) { Text("Delete") }
-                }
-            }
-            OutlinedTextField(draft, { draft = it }, label = { Text(if (editIndex >= 0) "Edit entry" else "New entry") }, minLines = 3)
-            Row {
-                TextButton(onClick = {
-                    if (draft.isNotBlank()) {
-                        val updated = notes.toMutableList()
-                        if (editIndex in updated.indices) updated[editIndex] = draft.trim() else updated.add(draft.trim())
-                        notes = updated; storeNotes(prefs, selectedDate!!, notes); noteDates = noteDateSet(prefs); noteContent = loadNoteContent(prefs); dirty=true;saveStatus="Unsaved changes";onTouched();draft="";editIndex=-1
-                    }
-                }) { Text(if (editIndex >= 0) "Update" else "Add entry") }
-                TextButton(onClick = { draft = ""; editIndex = -1 }) { Text("Clear") }
-            }
+    if(showNotes&&selectedDate!=null)AlertDialog(onDismissRequest={showNotes=false},title={Text("Diary — $selectedDate")},text={
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text("Up to three bullet entries. Press Enter to start another bullet.",fontSize=13.sp,color=Color.Gray)
+            OutlinedTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth().heightIn(min=150.dp).onKeyEvent{e->
+                if(e.type==KeyEventType.KeyDown&&e.key==Key.Enter){if(draft.lines().count{it.trim().startsWith("•")}<3)draft=draft.trimEnd()+"\n• ";true}else false
+            },label={Text("Diary text")},minLines=5)
         }
-    }, confirmButton = { TextButton(onClick = { showNotes = false }) { Text("Done") } })
+    },confirmButton={TextButton(onClick={
+        val cleaned=draft.lines().map{it.trim().removePrefix("•").trim()}.filter{it.isNotBlank()}.take(3)
+        notes=cleaned;storeNotes(prefs,selectedDate!!,notes);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs)
+        dirty=true;saveStatus="Unsaved changes";onTouched();showNotes=false
+    }){Text("Save")}},dismissButton={TextButton(onClick={showNotes=false}){Text("Cancel")}})
 
-    if (showEvent && selectedDate != null) AlertDialog(onDismissRequest = { showEvent = false }, title = { Text("Multi-day event") }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            OutlinedTextField(eventName, { eventName = it }, label = { Text("Event name") }, singleLine = true)
-            OutlinedTextField(eventStart, { eventStart = it }, label = { Text("Start (YYYY-MM-DD)") }, singleLine = true)
-            OutlinedTextField(eventEnd, { eventEnd = it }, label = { Text("End (YYYY-MM-DD)") }, singleLine = true)
-            TextButton(onClick = { eventColor = (eventColor + 1) % colors.size }) { Text("Change line color", color = Color(colors[eventColor])) }
+    if(showEvent)AlertDialog(onDismissRequest={showEvent=false;editingEventId=null},title={Text(if(editingEventId==null)"Create event" else "Edit event")},text={
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            OutlinedTextField(eventName,{eventName=it},label={Text("Event title")},singleLine=true)
+            OutlinedTextField(eventStart,{eventStart=it},label={Text("Start date (YYYY-MM-DD)")},singleLine=true)
+            OutlinedTextField(eventEnd,{eventEnd=it},label={Text("End date (YYYY-MM-DD)")},singleLine=true)
+            Text("Line color",fontSize=13.sp,color=Color.Gray)
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){colors.forEachIndexed{i,c->Box(Modifier.size(34.dp).background(Color(c),RoundedCornerShape(50.dp)).clickable{eventColor=i},contentAlignment=Alignment.Center){if(eventColor==i)Text("✓",color=Color.White)}}}
+            if(editingEventId!=null)TextButton(onClick={confirmDeleteEvent=true}){Text("🗑 Delete event",color=MaterialTheme.colorScheme.error)}
         }
-    }, confirmButton = { TextButton(onClick = {
-        val a = runCatching { LocalDate.parse(eventStart.trim()) }.getOrNull()
-        val b = runCatching { LocalDate.parse(eventEnd.trim()) }.getOrNull()
-        if (eventName.isNotBlank() && a != null && b != null && !b.isBefore(a)) {
-            events = events + Event(System.currentTimeMillis(), eventName.trim(), a, b, colors[eventColor])
-            prefs.edit().putString("events",writeEvents(events)).apply();dirty=true;saveStatus="Unsaved changes";onTouched();showEvent=false
+    },confirmButton={TextButton(onClick={
+        val a=runCatching{LocalDate.parse(eventStart.trim())}.getOrNull();val b=runCatching{LocalDate.parse(eventEnd.trim())}.getOrNull()
+        if(eventName.isNotBlank()&&a!=null&&b!=null&&!b.isBefore(a)){
+            val id=editingEventId
+            events=if(id==null)events+Event(System.currentTimeMillis(),eventName.trim(),a,b,colors[eventColor]) else events.map{if(it.id==id)it.copy(title=eventName.trim(),start=a,end=b,color=colors[eventColor])else it}
+            prefs.edit().putString("events",writeEvents(events)).apply();dirty=true;saveStatus="Unsaved changes";onTouched();showEvent=false;editingEventId=null
         }
-    }) { Text("Save event") } }, dismissButton = { TextButton(onClick = { showEvent = false }) { Text("Cancel") } })
+    }){Text("Save event")}},dismissButton={TextButton(onClick={showEvent=false;editingEventId=null}){Text("Cancel")}})
+    if(confirmDeleteEvent)AlertDialog(onDismissRequest={confirmDeleteEvent=false},title={Text("Delete event?")},text={Text("This will permanently remove the event from this timeline.")},confirmButton={TextButton(onClick={
+        events=events.filterNot{it.id==editingEventId};prefs.edit().putString("events",writeEvents(events)).apply();dirty=true;saveStatus="Unsaved changes";onTouched();confirmDeleteEvent=false;showEvent=false;editingEventId=null
+    }){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={confirmDeleteEvent=false}){Text("Cancel")}})
+    if(showDayOptions)AlertDialog(onDismissRequest={showDayOptions=false},title={Text("Day options — $selectedDate")},text={Text("Additional date, attachment, highlight and information options will be added here.")},confirmButton={TextButton(onClick={showDayOptions=false}){Text("Done")}})
 }
 
 private fun loadTimelines(context: Context): List<Timeline> {
