@@ -329,8 +329,8 @@ private fun CalendarWorkspace(
     var dirty by remember(timeline.id) { mutableStateOf(false) }
     var showLeavePrompt by remember { mutableStateOf(false) }
     var saveStatus by remember { mutableStateOf("All edits saved") }
-    fun saveNow() { prefs.edit().commit(); dirty=false; saveStatus="All edits saved" }
     fun commitDiary() { val d=selectedDate ?: return; val cleaned=draft.lines().map{it.trim().removePrefix("•").trim()}.filter{it.isNotBlank()}.take(3); notes=cleaned;storeNotes(prefs,d,cleaned);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched() }
+    fun saveNow() { if(showNotes){commitDiary();showNotes=false;keyboard?.hide()}; prefs.edit().commit(); dirty=false; saveStatus="All edits saved" }
     LaunchedEffect(showNotes, selectedDate) { if(showNotes){diaryFocus.requestFocus();keyboard?.show()} }
     fun requestLeave() { if(showNotes){commitDiary();showNotes=false;keyboard?.hide()}; if(dirty) showLeavePrompt=true else onBack() }
     fun shiftBoard(dx:Float,dy:Float) {
