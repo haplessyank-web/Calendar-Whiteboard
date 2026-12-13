@@ -148,14 +148,15 @@ private fun TimelineHome(
                 Text("CALENDAR",fontSize=13.sp,color=Color(0xFF777777),letterSpacing=4.sp)
                 Text("Whiteboard",fontSize=39.sp,fontWeight=FontWeight.Light,color=Color(0xFF202020))
             }
-            Box(Modifier.align(Alignment.TopEnd).size(42.dp).background(Color.White,RoundedCornerShape(50)).clickable { showSettings=true },contentAlignment=Alignment.Center) {
-                Text("⚙",fontSize=23.sp,color=Color(0xFF444444))
+            Row(Modifier.align(Alignment.TopEnd),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                Box(Modifier.size(42.dp).background(Color.White,RoundedCornerShape(50)).clickable{showSettings=true},contentAlignment=Alignment.Center){Text("⚙",fontSize=23.sp,color=Color(0xFF444444))}
+                Box(Modifier.height(42.dp).background(Color(0xFFB3261E),RoundedCornerShape(10.dp)).clickable{(context as? android.app.Activity)?.finish()}.padding(horizontal=12.dp),contentAlignment=Alignment.Center){Text("EXIT APP",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Color.White)}
             }
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
             if(lastTimeline!=null) {
-                Box(Modifier.size(width=126.dp,height=63.dp).background(Color(0xFF7350B4),RoundedCornerShape(14.dp)).clickable { onOpenLast() },contentAlignment=Alignment.Center) {
+                Box(Modifier.size(width=126.dp,height=96.dp).background(Color(0xFF7350B4),RoundedCornerShape(14.dp)).clickable { onOpenLast() },contentAlignment=Alignment.Center) {
                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
                         Text("↗",fontSize=25.sp,color=Color.White)
                         Text("Open Last",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=Color.White)
@@ -164,7 +165,7 @@ private fun TimelineHome(
                 }
                 Spacer(Modifier.width(16.dp))
             }
-            Surface(Modifier.size(width=126.dp,height=63.dp).clickable { name="";first="2026-01";last="2026-12";columns=3;error="";showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,Color(0xFF777777))) {
+            Surface(Modifier.size(width=126.dp,height=96.dp).clickable { name="";first="2026-01";last="2026-12";columns=3;error="";showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,Color(0xFF777777))) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                     Text("+",fontSize=26.sp,fontWeight=FontWeight.Light,color=Color(0xFF555555))
                     Text("Create New Timeline",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFF333333))
@@ -181,7 +182,7 @@ private fun TimelineHome(
         else timelines.chunked(3).forEach { items ->
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 items.forEach { item ->
-                    Box(Modifier.weight(1f).aspectRatio(1f).background(Color(item.color),RoundedCornerShape(15.dp))
+                    Box(Modifier.weight(1f).height(82.dp).background(Color(item.color),RoundedCornerShape(12.dp))
                         .pointerInput(item.id) { detectTapGestures(onTap={onOpen(item)},onLongPress={editTarget=item;editName=item.name;editColor=item.color}) }
                         .padding(10.dp),contentAlignment=Alignment.Center) {
                         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
@@ -480,16 +481,22 @@ private fun CalendarWorkspace(
             Text("▼",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(0f,-100f)})
         }
         }
-        Row(Modifier.fillMaxWidth().height(24.dp).background(Color(0xFFF1F1F1)),verticalAlignment=Alignment.CenterVertically) {
-            Text("◀",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(100f,0f)}.padding(horizontal=7.dp))
-            Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=5.dp).background(Color(0xFFE0E0E0),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize) {
-                detectTapGestures { tap ->
-                    val content=(columns*(44f*7f+48f)-48f+2f*44f*7f)*scale
-                    val range=(content-viewportSize.width).coerceAtLeast(0f)
-                    offset=Offset(-range*(tap.x/size.width).coerceIn(0f,1f),offset.y)
+        Row(Modifier.fillMaxWidth().height(44.dp).background(Color(0xFF34495E)).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+            val coord=selectedDate?.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))?:selectedMonth?.let{it.month.getDisplayName(TextStyle.SHORT,Locale.getDefault())+" "+it.year}?:"No date selected"
+            Text(coord,Modifier.width(116.dp),fontSize=14.sp,color=Color.White,maxLines=1)
+            Text("◀",fontSize=15.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(100f,0f)}.padding(horizontal=5.dp))
+            Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=9.dp).background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize){
+                detectTapGestures{tap->val content=(columns*(44f*7f+48f)-48f+2f*44f*7f)*scale;val range=(content-viewportSize.width).coerceAtLeast(0f);offset=Offset(-range*(tap.x/size.width).coerceIn(0f,1f),offset.y)}
+            },contentAlignment=Alignment.CenterStart){
+                Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*viewportSize.width*(1f-horizontalThumb)).toDp()}).pointerInput(horizontalRange,horizontalThumb){detectDragGestures{change,drag->change.consume();val track=(viewportSize.width*(1f-horizontalThumb)).coerceAtLeast(1f);offset=Offset((offset.x-drag.x/track*horizontalRange).coerceIn(-horizontalRange,0f),offset.y)}}.background(Color.White,RoundedCornerShape(5.dp)))
+            }
+            Text("▶",fontSize=15.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(-100f,0f)}.padding(horizontal=5.dp))
+            Column(Modifier.width(150.dp),horizontalAlignment=Alignment.End){
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    TextButton(onClick={saveNow()},contentPadding=PaddingValues(horizontal=5.dp)){Text("Save",fontSize=15.sp,color=Color.White)}
+                    Text(saveStatus,fontSize=11.sp,color=if(dirty)Color(0xFFFFD180)else Color(0xFFB8E6C1),maxLines=1)
                 }
-            },contentAlignment=Alignment.CenterStart) { Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*viewportSize.width*(1f-horizontalThumb)).toDp()}).pointerInput(horizontalRange,horizontalThumb){detectDragGestures{change,drag->change.consume();val track=(viewportSize.width*(1f-horizontalThumb)).coerceAtLeast(1f);offset=Offset((offset.x-drag.x/track*horizontalRange).coerceIn(-horizontalRange,0f),offset.y)}}.background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
-            Text("▶",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(-100f,0f)}.padding(horizontal=7.dp))
+            }
         }
     }
 
