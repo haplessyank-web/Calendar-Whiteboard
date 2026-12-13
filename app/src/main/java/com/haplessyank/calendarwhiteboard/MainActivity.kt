@@ -6,6 +6,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -277,6 +288,8 @@ private fun CalendarWorkspace(
     var noteContent by remember(timeline.id) { mutableStateOf(loadNoteContent(prefs)) }
     var notes by remember { mutableStateOf(listOf<String>()) }
     var draft by remember { mutableStateOf("") }
+    val diaryFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     var editIndex by remember { mutableIntStateOf(-1) }
     var showNotes by remember { mutableStateOf(false) }
     var showDayOptions by remember { mutableStateOf(false) }
@@ -317,6 +330,8 @@ private fun CalendarWorkspace(
     var showLeavePrompt by remember { mutableStateOf(false) }
     var saveStatus by remember { mutableStateOf("All edits saved") }
     fun saveNow() { prefs.edit().commit(); dirty=false; saveStatus="All edits saved" }
+    fun commitDiary() { val d=selectedDate ?: return; val cleaned=draft.lines().map{it.trim().removePrefix("•").trim()}.filter{it.isNotBlank()}.take(3); notes=cleaned;storeNotes(prefs,d,cleaned);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched() }
+    LaunchedEffect(showNotes, selectedDate) { if(showNotes) diaryFocus.requestFocus() }
     fun requestLeave() { if(dirty) showLeavePrompt=true else onBack() }
     fun shiftBoard(dx:Float,dy:Float) {
         val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val rows=(count+columns-1)/columns
@@ -354,6 +369,7 @@ private fun CalendarWorkspace(
             }
             .pointerInput(scale,offset,columns,selectedDate,events){
                 detectTapGestures(onTap={tap->
+                    if(showNotes){commitDiary();showNotes=false;keyboard?.hide()}
                     val xm=44f*7f;val ym=(38f*7f+34f)/2f;val heading=72f;val pt=(tap-offset)/scale-Offset(xm,ym)
                     if(pt.y in 0f..heading){renameDraft=timeline.name;showRename=true;return@detectTapGestures}
                     val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
@@ -367,7 +383,7 @@ private fun CalendarWorkspace(
                                 if(selectedDate==date&&x%cw>14f&&gy%ch>14f){
                                     val raw=prefs.getString("notes_$date",null)
                                     notes=raw?.split("\u001e")?.filter{it.isNotBlank()}?:listOfNotNull(prefs.getString("note_$date",null)?.takeIf{it.isNotBlank()})
-                                    draft=notes.joinToString("\n"){"• $it"};editIndex=-1;showNotes=true
+                                    draft=if(notes.isEmpty()) "• " else notes.joinToString("\n"){"• $it"};editIndex=-1;showNotes=true
                                 }else{selectedDate=date;selectedMonth=null}
                             }
                         }
@@ -505,7 +521,14 @@ private fun CalendarWorkspace(
                 c.restore()
             }
         }
-        Column(Modifier.width(25.dp).fillMaxHeight().background(Color(0xFFF1F1F1)),horizontalAlignment=Alignment.CenterHorizontally) {
+        if(showNotes && selectedDate!=null) {
+            val d=selectedDate!!;val ym=YearMonth.from(d);val mi=(ym.year-first.year)*12+ym.monthValue-first.monthValue;val mc=mi%columns;val mr=mi/columns;val slot=(ym.atDay(1).dayOfWeek.value%7)+d.dayOfMonth-1
+            val leftPx=offset.x+scale*(44f*7f+mc*(44f*7f+48f)+(slot%7)*44f+13f)
+            val topPx=offset.y+scale*((38f*7f+34f)/2f+72f+mr*((38f*7f+34f)+24f)+34f+(slot/7)*38f+15f)
+            val widthPx=29f*scale;val heightPx=19f*scale
+            BasicTextField(value=draft,onValueChange={v->draft=v.lines().take(3).map{line->if(line.trim().startsWith("•"))line else "• $line"}.joinToString("\n")},modifier=Modifier.offset(x=with(density){leftPx.toDp()},y=with(density){topPx.toDp()}).width(with(density){widthPx.toDp()}).height(with(density){heightPx.toDp()}).background(boardBg).drawBehind{drawRect(color=Color.Black,style=Stroke(width=1.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),2.dp.toPx()))))}.focusRequester(diaryFocus),textStyle=TextStyle(fontSize=with(density){(5.5f*scale).toSp()},color=if(appTheme=="dark")Color.White else Color(0xFF2D3741)),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={commitDiary();showNotes=false;keyboard?.hide()}),maxLines=3)
+        }
+        Column(Modifier.width(25.dp).fillMaxHeight().background(if(appTheme=="dark")Color(0xFF414449) else Color(0xFFF1F1F1)),horizontalAlignment=Alignment.CenterHorizontally) {
             Text("▲",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(0f,100f)})
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical=4.dp).background(Color(0xFFE0E0E0),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize) {
                 detectTapGestures { tap ->
@@ -578,18 +601,7 @@ private fun CalendarWorkspace(
         dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Cancel") } }
     )
 
-    if(showNotes&&selectedDate!=null)AlertDialog(onDismissRequest={showNotes=false},title={Text("Diary — $selectedDate")},text={
-        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Text("Up to three bullet entries. Press Enter to start another bullet.",fontSize=13.sp,color=Color.Gray)
-            OutlinedTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth().heightIn(min=150.dp).onKeyEvent{e->
-                if(e.type==KeyEventType.KeyDown&&e.key==Key.Enter){if(draft.lines().count{it.trim().startsWith("•")}<3)draft=draft.trimEnd()+"\n• ";true}else false
-            },label={Text("Diary text")},minLines=5)
-        }
-    },confirmButton={TextButton(onClick={
-        val cleaned=draft.lines().map{it.trim().removePrefix("•").trim()}.filter{it.isNotBlank()}.take(3)
-        notes=cleaned;storeNotes(prefs,selectedDate!!,notes);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs)
-        dirty=true;saveStatus="Unsaved changes";onTouched();showNotes=false
-    }){Text("Save")}},dismissButton={TextButton(onClick={showNotes=false}){Text("Cancel")}})
+
 
     if(showEvent)AlertDialog(onDismissRequest={showEvent=false;editingEventId=null},title={Text(if(editingEventId==null)"Create event" else "Edit event")},text={
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
