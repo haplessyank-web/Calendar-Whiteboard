@@ -343,7 +343,7 @@ private fun CalendarWorkspace(
     BackHandler { requestLeave() }
     val boardBg = if(appTheme=="dark") Color(0xFF55585D) else Color.White
     val barBg = if(appTheme=="dark") Color(0xFF30343A) else Color(0xFF34495E)
-    val gridColor = if(appTheme=="dark") android.graphics.Color.rgb(125,130,136) else android.graphics.Color.LTGRAY
+    val gridColor = if(appTheme=="dark") android.graphics.Color.rgb(160,165,171) else android.graphics.Color.LTGRAY
     Column(Modifier.fillMaxSize().background(boardBg)) {
         Row(Modifier.fillMaxWidth().height(54.dp).background(barBg).padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick={requestLeave()},contentPadding=PaddingValues(horizontal=8.dp)){Text("‹ Back",fontSize=17.sp,color=Color.White)}
@@ -419,9 +419,9 @@ private fun CalendarWorkspace(
                 val small = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.DKGRAY; textSize = 10f }
                 val grid = android.graphics.Paint(3).apply { color = gridColor; style = android.graphics.Paint.Style.STROKE; strokeWidth = 1f }
                 val blueFill = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(70,92,118) else android.graphics.Color.rgb(222,238,255) }
-                val blueBorder = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(25,105,190); style = android.graphics.Paint.Style.STROKE; strokeWidth = 2.5f }
-                val goldFill = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(255,248,225) }
-                val goldBorder = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(190,125,25); style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f }
+                val blueBorder = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(105,185,255) else android.graphics.Color.rgb(25,105,190); style = android.graphics.Paint.Style.STROKE; strokeWidth = 2.5f }
+                val goldFill = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(93,78,49) else android.graphics.Color.rgb(255,248,225) }
+                val goldBorder = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(222,178,88) else android.graphics.Color.rgb(190,125,25); style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f }
                 val marker = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(40,145,90) }
                 val notePaint = android.text.TextPaint(3).apply {
                     color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.rgb(45, 55, 65)
