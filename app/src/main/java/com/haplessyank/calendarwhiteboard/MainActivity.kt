@@ -169,7 +169,7 @@ private fun TimelineHome(
                 Text("Whiteboard",fontSize=39.sp,fontWeight=FontWeight.Light,color=if(appTheme=="dark") Color.White else Color(0xFF202020))
             }
             Row(Modifier.align(Alignment.TopEnd),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-                Box(Modifier.size(42.dp).background(Color.White,RoundedCornerShape(50)).clickable{showSettings=true},contentAlignment=Alignment.Center){Text("⚙",fontSize=23.sp,color=Color(0xFF444444))}
+                Box(Modifier.size(42.dp).background(if(appTheme=="dark")Color(0xFF414449) else Color.White,RoundedCornerShape(50)).clickable{themeChoice=appTheme;showSettings=true},contentAlignment=Alignment.Center){Text("⚙",fontSize=23.sp,color=if(appTheme=="dark")Color.White else Color(0xFF444444))}
                 Box(Modifier.height(42.dp).background(Color(0xFFB3261E),RoundedCornerShape(10.dp)).clickable{context.findActivity()?.finish()}.padding(horizontal=12.dp),contentAlignment=Alignment.Center){Text("EXIT APP",fontSize=13.sp,fontWeight=FontWeight.Bold,color=Color.White)}
             }
         }
@@ -185,17 +185,17 @@ private fun TimelineHome(
                 }
                 Spacer(Modifier.width(16.dp))
             }
-            Surface(Modifier.size(width=126.dp,height=96.dp).clickable { name="";first="2026-01";last="2026-12";columns=3;error="";showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,Color(0xFF777777))) {
+            Surface(Modifier.size(width=126.dp,height=96.dp).clickable { name="";first="2026-01";last="2026-12";columns=3;error="";showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,if(appTheme=="dark")Color(0xFFB0B4BA) else Color(0xFF777777))) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                    Text("+",fontSize=26.sp,fontWeight=FontWeight.Light,color=Color(0xFF555555))
-                    Text("Create New Timeline",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFF333333))
+                    Text("+",fontSize=26.sp,fontWeight=FontWeight.Light,color=if(appTheme=="dark")Color.White else Color(0xFF555555))
+                    Text("Create New Timeline",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=if(appTheme=="dark")Color.White else Color(0xFF333333))
                 }
             }
         }
         Spacer(Modifier.height(27.dp))
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Text("YOUR TIMELINES",fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFF777777),letterSpacing=1.6.sp)
-            Spacer(Modifier.weight(1f)); Text("${timelines.size}",fontSize=12.sp,color=Color.Gray)
+            Text("YOUR TIMELINES",fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=if(appTheme=="dark")Color(0xFFE0E0E0) else Color(0xFF777777),letterSpacing=1.6.sp)
+            Spacer(Modifier.weight(1f)); Text("${timelines.size}",fontSize=12.sp,color=if(appTheme=="dark")Color(0xFFE0E0E0) else Color.Gray)
         }
         Spacer(Modifier.height(12.dp))
         if(timelines.isEmpty()) Text("Your created timelines will appear here.",color=Color.Gray,modifier=Modifier.padding(vertical=28.dp))
