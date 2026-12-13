@@ -42,6 +42,8 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.pow
+import kotlin.math.cos
+import kotlin.math.sin
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
 private data class Timeline(val id: String, val name: String, val first: String, val last: String, val columns: Int, val color: Int = 0xFF7350B4.toInt(), val lastEdited: Long = System.currentTimeMillis())
@@ -283,6 +285,11 @@ private fun CalendarWorkspace(
     var showSettings by remember { mutableStateOf(false) }
     var themeChoice by remember { mutableStateOf(appTheme) }
     var titleSize by remember(timeline.id) { mutableFloatStateOf(prefs.getFloat("title_size", 30f)) }
+    var showTitleOptions by remember { mutableStateOf(false) }
+    var titleSizeMenu by remember { mutableStateOf(false) }
+    var dateShape by remember { mutableStateOf("none") }
+    var dateShapeColor by remember { mutableIntStateOf(0xFFD63B35.toInt()) }
+    var dateShapeFill by remember { mutableStateOf(false) }
     var dateShape by remember { mutableStateOf("none") }
     var dateShapeColor by remember { mutableIntStateOf(0xFFD63B35.toInt()) }
     var dateShapeFill by remember { mutableStateOf(false) }
@@ -370,6 +377,7 @@ private fun CalendarWorkspace(
                     }
                 },onLongPress={press->
                     val xm=44f*7f;val ym=(38f*7f+34f)/2f;val heading=72f;val pt=(press-offset)/scale-Offset(xm,ym)
+                    if(pt.y in 0f..heading){showTitleOptions=true;return@detectTapGestures}
                     val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
                     val ly=pt.y-heading;val col=floor(pt.x/(mw+gap)).toInt();val row=floor(ly/(mh+24f)).toInt();val idx=row*columns+col
                     if(idx in 0 until count&&col in 0 until columns&&row>=0){
@@ -377,7 +385,7 @@ private fun CalendarWorkspace(
                         val day=floor(gy/ch).toInt()*7+floor(x/cw).toInt()-(month.atDay(1).dayOfWeek.value%7)+1
                         if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
                             val date=month.atDay(day)
-                            if(gy%ch<=15f){selectedDate=date;selectedMonth=null;showDayOptions=true}
+                            if(gy%ch<=15f){selectedDate=date;selectedMonth=null;val raw=prefs.getString("date_shape_$date",null);if(raw!=null)runCatching{val o=JSONObject(raw);dateShape=o.optString("shape","none");dateShapeColor=o.optInt("color",0xFFD63B35.toInt());dateShapeFill=o.optBoolean("fill",false)}else{dateShape="none";dateShapeFill=false};showDayOptions=true}
                             else{
                                 val active=events.filter{date>=it.start&&date<=it.end}.sortedBy{it.id}
                                 if(active.isNotEmpty()){
@@ -436,6 +444,8 @@ private fun CalendarWorkspace(
                     for (d in 1..m.lengthOfMonth()) {
                         val date=m.atDay(d); val slot=off+d-1; val x=l+(slot%7)*cw; val y=t+34+(slot/7)*ch
                         if (selectedDate==date) { c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueFill); c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueBorder) }
+                        val shapeRaw=prefs.getString("date_shape_$date",null)
+                        if(shapeRaw!=null) runCatching { val so=JSONObject(shapeRaw); val sh=so.optString("shape","none"); val sc=android.graphics.Paint(3).apply{color=so.optInt("color",0xFFD63B35.toInt());style=if(so.optBoolean("fill",false))android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE;strokeWidth=2.2f};val cx=x+10f;val cy=y+9f;val rr=7f; when(sh){"circle"->c.drawCircle(cx,cy,rr,sc);"square"->c.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,sc);"triangle"->{val p=android.graphics.Path().apply{moveTo(cx,cy-rr);lineTo(cx+rr,cy+rr);lineTo(cx-rr,cy+rr);close()};c.drawPath(p,sc)};"hexagon"->{val p=android.graphics.Path();for(k in 0..5){val a=Math.PI/3*k-Math.PI/6;val px=cx+(rr*cos(a)).toFloat();val py=cy+(rr*sin(a)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)};"star"->{val p=android.graphics.Path();for(k in 0..9){val a=Math.PI/5*k-Math.PI/2;val rad=if(k%2==0)rr else rr*.45f;val px=cx+(rad*cos(a)).toFloat();val py=cy+(rad*sin(a)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}} }
                         // Date numbers remain fixed in the upper-left corner at every zoom level.
                         c.drawText(d.toString(),x+4,y+13,small)
 
@@ -530,6 +540,8 @@ private fun CalendarWorkspace(
         }
     }
 
+    if(showTitleOptions) AlertDialog(onDismissRequest={showTitleOptions=false},title={Text("Timeline title")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("Title font size");Box{OutlinedButton(onClick={titleSizeMenu=true}){Text(when(titleSize){30f->"Small (current)";34f->"Medium";38f->"Large";44f->"Extra large";else->"Largest"})};DropdownMenu(expanded=titleSizeMenu,onDismissRequest={titleSizeMenu=false}){listOf(30f,34f,38f,44f,50f).forEachIndexed{i,v->DropdownMenuItem(text={Text(listOf("Small (current)","Medium","Large","Extra large","Largest")[i])},onClick={titleSize=v;titleSizeMenu=false})}}}}},confirmButton={TextButton(onClick={prefs.edit().putFloat("title_size",titleSize).apply();dirty=true;saveStatus="Unsaved changes";showTitleOptions=false}){Text("Save")}},dismissButton={TextButton(onClick={showTitleOptions=false}){Text("Cancel")}})
+
     if(showLeavePrompt) AlertDialog(onDismissRequest={showLeavePrompt=false},title={Text("Leave timeline?")},text={Text("Would you like to save before leaving?")},confirmButton={TextButton(onClick={saveNow();showLeavePrompt=false;onBack()}){Text("Save and leave")}},dismissButton={TextButton(onClick={showLeavePrompt=false;onBack()}){Text("Leave anyway")}})
 
     if (showRename) AlertDialog(
@@ -602,7 +614,7 @@ private fun CalendarWorkspace(
     if(confirmDeleteEvent)AlertDialog(onDismissRequest={confirmDeleteEvent=false},title={Text("Delete event?")},text={Text("This will permanently remove the event from this timeline.")},confirmButton={TextButton(onClick={
         events=events.filterNot{it.id==editingEventId};prefs.edit().putString("events",writeEvents(events)).apply();dirty=true;saveStatus="Unsaved changes";onTouched();confirmDeleteEvent=false;showEvent=false;editingEventId=null
     }){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={confirmDeleteEvent=false}){Text("Cancel")}})
-    if(showDayOptions)AlertDialog(onDismissRequest={showDayOptions=false},title={Text("Day options — $selectedDate")},text={Text("Additional date, attachment, highlight and information options will be added here.")},confirmButton={TextButton(onClick={showDayOptions=false}){Text("Done")}})
+    if(showDayOptions)AlertDialog(onDismissRequest={showDayOptions=false},title={Text("Day options — $selectedDate")},text={Column(verticalArrangement=Arrangement.spacedBy(9.dp)){Text("Date number decoration");Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("none","circle","triangle","square","star","hexagon").forEach{v->FilterChip(selected=dateShape==v,onClick={dateShape=v},label={Text(v.replaceFirstChar{it.uppercase()})})}};Text("Color");colors.chunked(7).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{col->Box(Modifier.size(25.dp).background(Color(col),RoundedCornerShape(50)).clickable{dateShapeColor=col},contentAlignment=Alignment.Center){if(dateShapeColor==col)Text("✓",color=Color.White)}}}};Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=dateShapeFill,onCheckedChange={dateShapeFill=it});Text("Solid fill (unchecked = outline)")}}},confirmButton={TextButton(onClick={selectedDate?.let{d->if(dateShape=="none")prefs.edit().remove("date_shape_$d").apply()else prefs.edit().putString("date_shape_$d",JSONObject().put("shape",dateShape).put("color",dateShapeColor).put("fill",dateShapeFill).toString()).apply()};dirty=true;saveStatus="Unsaved changes";showDayOptions=false}){Text("Save")}},dismissButton={TextButton(onClick={showDayOptions=false}){Text("Cancel")}})
 }
 
 private fun loadTimelines(context: Context): List<Timeline> {
