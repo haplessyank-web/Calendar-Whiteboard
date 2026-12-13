@@ -348,8 +348,8 @@ private fun CalendarWorkspace(
         Row(Modifier.fillMaxWidth().height(54.dp).background(barBg).padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick={requestLeave()},contentPadding=PaddingValues(horizontal=8.dp)){Text("‹ Back",fontSize=17.sp,color=Color.White)}
             Box(Modifier.weight(1f),contentAlignment=Alignment.Center){Text(timeline.name,fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1)}
-            TextButton(onClick={eventName="";eventStart=(selectedDate?:first.atDay(1)).toString();eventEnd=eventStart;eventColor=0;editingEventId=null;showEvent=true},contentPadding=PaddingValues(horizontal=8.dp)){Text("+ Event",fontSize=16.sp,color=Color.White)}
-            TextButton(onClick={cfgCols=columns.toString();showSettings=true},contentPadding=PaddingValues(horizontal=6.dp)){Text("⚙",fontSize=22.sp,color=Color.White)}
+            TextButton(onClick={if(showNotes){commitDiary();showNotes=false;keyboard?.hide()};eventName="";eventStart=(selectedDate?:first.atDay(1)).toString();eventEnd=eventStart;eventColor=0;editingEventId=null;showEvent=true},contentPadding=PaddingValues(horizontal=8.dp)){Text("+ Event",fontSize=16.sp,color=Color.White)}
+            TextButton(onClick={if(showNotes){commitDiary();showNotes=false;keyboard?.hide()};themeChoice=appTheme;cfgCols=columns.toString();showSettings=true},contentPadding=PaddingValues(horizontal=6.dp)){Text("⚙",fontSize=22.sp,color=Color.White)}
         }
 
         Row(Modifier.weight(1f).fillMaxWidth()) {
