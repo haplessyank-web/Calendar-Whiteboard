@@ -426,7 +426,7 @@ private fun CalendarWorkspace(
                 val notePaint = android.text.TextPaint(3).apply {
                     color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.rgb(45, 55, 65)
                     textScaleX = 1f
-                    letterSpacing = 0f
+                    letterSpacing = 0.04f
                     textSize = 7.2f
                     typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
                 }
@@ -436,6 +436,7 @@ private fun CalendarWorkspace(
                 }
                 val eventTitlePaint = android.graphics.Paint(3).apply {
                     textScaleX = 1f
+                    letterSpacing = 0.05f
                     style = android.graphics.Paint.Style.FILL
                     textSize = 7.5f
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
@@ -474,7 +475,7 @@ private fun CalendarWorkspace(
                             c.save();c.clipRect(left,top,right,bottom)
                             entries.forEachIndexed{ei,entry->
                                 val words=("• "+entry.replace("\r"," ").replace("\n"," ")).split(Regex("\\s+")).filter{it.isNotBlank()}
-                                var size=4.6f;notePaint.textSize=size;notePaint.textScaleX=1f;notePaint.textAlign=android.graphics.Paint.Align.CENTER
+                                var size=5.4f;notePaint.textSize=size;notePaint.textScaleX=1f;notePaint.textAlign=android.graphics.Paint.Align.CENTER
                                 val maxW=right-left-4f;val lines=mutableListOf<String>();var current=""
                                 words.forEach{word->val cand=if(current.isEmpty())word else "$current $word"
                                     if(notePaint.measureText(cand)<=maxW)current=cand else{if(current.isNotEmpty())lines.add(current);current=android.text.TextUtils.ellipsize(word,notePaint,maxW,android.text.TextUtils.TruncateAt.END).toString()}}
@@ -504,7 +505,7 @@ private fun CalendarWorkspace(
                             eventPaint.strokeWidth = stroke
                             c.drawLine(x, yy, x + cw, yy, eventPaint)
                             if(scale>=2.8f && event.title.isNotBlank()) {
-                                val titleSize=6.5f/scale.coerceAtLeast(1f).pow(0.55f)
+                                val titleSize=7.2f/scale.coerceAtLeast(1f).pow(0.55f)
                                 eventTitlePaint.textScaleX=1f
                                 eventTitlePaint.textSize=titleSize
                                 eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER
