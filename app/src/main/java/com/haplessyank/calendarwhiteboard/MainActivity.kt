@@ -331,7 +331,7 @@ private fun CalendarWorkspace(
     var saveStatus by remember { mutableStateOf("All edits saved") }
     fun saveNow() { prefs.edit().commit(); dirty=false; saveStatus="All edits saved" }
     fun commitDiary() { val d=selectedDate ?: return; val cleaned=draft.lines().map{it.trim().removePrefix("•").trim()}.filter{it.isNotBlank()}.take(3); notes=cleaned;storeNotes(prefs,d,cleaned);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched() }
-    LaunchedEffect(showNotes, selectedDate) { if(showNotes) diaryFocus.requestFocus() }
+    LaunchedEffect(showNotes, selectedDate) { if(showNotes){diaryFocus.requestFocus();keyboard?.show()} }
     fun requestLeave() { if(dirty) showLeavePrompt=true else onBack() }
     fun shiftBoard(dx:Float,dy:Float) {
         val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val rows=(count+columns-1)/columns
@@ -389,6 +389,7 @@ private fun CalendarWorkspace(
                         }
                     }
                 },onLongPress={press->
+                    if(showNotes){commitDiary();showNotes=false;keyboard?.hide()}
                     val xm=44f*7f;val ym=(38f*7f+34f)/2f;val heading=72f;val pt=(press-offset)/scale-Offset(xm,ym)
                     if(pt.y in 0f..heading){showTitleOptions=true;return@detectTapGestures}
                     val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
@@ -526,7 +527,7 @@ private fun CalendarWorkspace(
             val leftPx=offset.x+scale*(44f*7f+mc*(44f*7f+48f)+(slot%7)*44f+13f)
             val topPx=offset.y+scale*((38f*7f+34f)/2f+72f+mr*((38f*7f+34f)+24f)+34f+(slot/7)*38f+15f)
             val widthPx=29f*scale;val activeCount=events.count{d>=it.start&&d<=it.end};val es=6f/scale.coerceAtLeast(1f).pow(.35f);val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f));val diaryBottom=(38f-3.2f-activeCount*eg-es*.8f).coerceAtLeast(17f);val heightPx=(diaryBottom-15f)*scale
-            BasicTextField(value=draft,onValueChange={v->draft=v.lines().take(3).map{line->if(line.trim().startsWith("•"))line else "• $line"}.joinToString("\n")},modifier=Modifier.offset(x=with(density){leftPx.toDp()},y=with(density){topPx.toDp()}).width(with(density){widthPx.toDp()}).height(with(density){heightPx.toDp()}).background(boardBg).drawBehind{drawRect(color=Color.Black,style=Stroke(width=1.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),2.dp.toPx()))))}.focusRequester(diaryFocus),textStyle=TextStyle(fontSize=with(density){(5.5f*scale).toSp()},color=if(appTheme=="dark")Color.White else Color(0xFF2D3741)),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={commitDiary();showNotes=false;keyboard?.hide()}),maxLines=3)
+            BasicTextField(value=draft,onValueChange={v->draft=v.lines().take(3).map{line->if(line.trim().startsWith("•"))line else "• $line"}.joinToString("\n")},modifier=Modifier.offset(x=with(density){leftPx.toDp()},y=with(density){topPx.toDp()}).width(with(density){widthPx.toDp()}).height(with(density){heightPx.toDp()}).background(boardBg).drawBehind{drawRect(color=Color.Black,style=Stroke(width=1.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),2.dp.toPx()))))}.focusRequester(diaryFocus),textStyle=TextStyle(fontSize=with(density){(5.5f*scale).toSp()},color=if(appTheme=="dark")Color.White else Color(0xFF2D3741)),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Default),maxLines=3)
         }
         Column(Modifier.width(25.dp).fillMaxHeight().background(if(appTheme=="dark")Color(0xFF414449) else Color(0xFFF1F1F1)),horizontalAlignment=Alignment.CenterHorizontally) {
             Text("▲",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(0f,100f)})
