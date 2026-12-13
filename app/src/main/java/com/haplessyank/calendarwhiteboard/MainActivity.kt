@@ -59,10 +59,13 @@ private fun AppRoot() {
     val homePrefs = remember { context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE) }
     var timelines by remember { mutableStateOf(loadTimelines(context)) }
     var active by remember { mutableStateOf<Timeline?>(null) }
+    var appTheme by remember { mutableStateOf(homePrefs.getString("app_theme", "light") ?: "light") }
 
     if (active == null) {
         TimelineHome(
             timelines = timelines,
+            appTheme = appTheme,
+            onThemeChange = { appTheme = it; homePrefs.edit().putString("app_theme", it).apply() },
             lastId = homePrefs.getString("last_timeline", null),
             onOpen = { timeline ->
                 active = timeline
@@ -96,6 +99,8 @@ private fun AppRoot() {
     } else {
         CalendarWorkspace(
             timeline = active!!,
+            appTheme = appTheme,
+            onThemeChange = { appTheme = it; homePrefs.edit().putString("app_theme", it).apply() },
             onBack = { active = null },
             onRename = { newName ->
                 val updated = timelines.map { if (it.id == active!!.id) it.copy(name = newName) else it }
@@ -124,13 +129,14 @@ private fun AppRoot() {
 
 @Composable
 private fun TimelineHome(
-    timelines: List<Timeline>, lastId: String?, onOpen: (Timeline) -> Unit,
+    timelines: List<Timeline>, lastId: String?, appTheme: String, onThemeChange: (String) -> Unit, onOpen: (Timeline) -> Unit,
     onCreate: (String, YearMonth, YearMonth, Int) -> Unit, onOpenLast: () -> Unit,
     onUpdate: (Timeline) -> Unit, onDelete: (Timeline) -> Unit
 ) {
     val context = LocalContext.current
     var showCreate by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var themeChoice by remember { mutableStateOf(appTheme) }
     var editTarget by remember { mutableStateOf<Timeline?>(null) }
     var name by remember { mutableStateOf("") }
     var first by remember { mutableStateOf("2026-01") }
@@ -143,11 +149,11 @@ private fun TimelineHome(
     val palette = listOf(0xFF7350B4.toInt(),0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt())
     val lastTimeline = timelines.firstOrNull { it.id == lastId }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFFAFAFA)).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=18.dp), horizontalAlignment=Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().background(if(appTheme=="dark") Color(0xFF55585D) else Color(0xFFFAFAFA)).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=18.dp), horizontalAlignment=Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(104.dp), contentAlignment=Alignment.Center) {
             Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                Text("CALENDAR",fontSize=13.sp,color=Color(0xFF777777),letterSpacing=4.sp)
-                Text("Whiteboard",fontSize=39.sp,fontWeight=FontWeight.Light,color=Color(0xFF202020))
+                Text("CALENDAR",fontSize=13.sp,color=if(appTheme=="dark") Color.White else Color(0xFF777777),letterSpacing=4.sp)
+                Text("Whiteboard",fontSize=39.sp,fontWeight=FontWeight.Light,color=if(appTheme=="dark") Color.White else Color(0xFF202020))
             }
             Row(Modifier.align(Alignment.TopEnd),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.size(42.dp).background(Color.White,RoundedCornerShape(50)).clickable{showSettings=true},contentAlignment=Alignment.Center){Text("⚙",fontSize=23.sp,color=Color(0xFF444444))}
@@ -228,7 +234,7 @@ private fun TimelineHome(
         if(target!=null){onDelete(target)}
         confirmDelete=null
     }){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={confirmDelete=null}){Text("Cancel")}})
-    if(showSettings) AlertDialog(onDismissRequest={showSettings=false},title={Text("Settings")},text={Text("More app settings will be added in a future update.")},confirmButton={TextButton(onClick={showSettings=false}){Text("Done")}})
+    if(showSettings) AlertDialog(onDismissRequest={showSettings=false},title={Text("Settings")},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){Text("App theme");Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=themeChoice=="light",onClick={themeChoice="light"},label={Text("Light")});FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text("Dark")})}}},confirmButton={TextButton(onClick={onThemeChange(themeChoice);showSettings=false}){Text("Apply")}},dismissButton={TextButton(onClick={showSettings=false}){Text("Cancel")}})
 }
 private fun Context.findActivity(): android.app.Activity? {
     var current: Context = this
@@ -248,6 +254,8 @@ private fun formatEdited(millis: Long): String {
 @Composable
 private fun CalendarWorkspace(
     timeline: Timeline,
+    appTheme: String,
+    onThemeChange: (String) -> Unit,
     onBack: () -> Unit,
     onRename: (String) -> Unit,
     onTouched: () -> Unit,
@@ -273,6 +281,11 @@ private fun CalendarWorkspace(
     var editingEventId by remember { mutableStateOf<Long?>(null) }
     var confirmDeleteEvent by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var themeChoice by remember { mutableStateOf(appTheme) }
+    var titleSize by remember(timeline.id) { mutableFloatStateOf(prefs.getFloat("title_size", 30f)) }
+    var dateShape by remember { mutableStateOf("none") }
+    var dateShapeColor by remember { mutableIntStateOf(0xFFD63B35.toInt()) }
+    var dateShapeFill by remember { mutableStateOf(false) }
     var cfgCols by remember { mutableStateOf(columns.toString()) }
     var showRename by remember { mutableStateOf(false) }
     var renameDraft by remember { mutableStateOf(timeline.name) }
@@ -282,7 +295,7 @@ private fun CalendarWorkspace(
     var eventStart by remember { mutableStateOf("") }
     var eventEnd by remember { mutableStateOf("") }
     var eventColor by remember { mutableIntStateOf(0) }
-    val colors = listOf(0xFF7350B4.toInt(), 0xFF237DBE.toInt(), 0xFF28915A.toInt(), 0xFFD27D23.toInt(), 0xFFC3414B.toInt())
+    val colors = listOf(0xFF7350B4.toInt(),0xFF237DBE.toInt(),0xFF28915A.toInt(),0xFFD27D23.toInt(),0xFFC3414B.toInt(),0xFF202020.toInt(),0xFF777777.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFFFFC857.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFFFFCDD2.toInt(),0xFFFFE0B2.toInt(),0xFFFFF9C4.toInt(),0xFFDCEDC8.toInt(),0xFFB2DFDB.toInt(),0xFFB3E5FC.toInt(),0xFFC5CAE9.toInt(),0xFFE1BEE7.toInt(),0xFFF8BBD0.toInt())
 
     var viewportSize by remember(timeline.id) { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val density=androidx.compose.ui.platform.LocalDensity.current
@@ -309,10 +322,13 @@ private fun CalendarWorkspace(
         offset=Offset(if(maxX==0f)(viewportSize.width-contentW)/2f else (offset.x+dx).coerceIn(-maxX,0f),if(maxY==0f)(viewportSize.height-contentH)/2f else (offset.y+dy).coerceIn(-maxY,0f))
     }
     BackHandler { requestLeave() }
-    Column(Modifier.fillMaxSize().background(Color.White)) {
-        Row(Modifier.fillMaxWidth().height(54.dp).background(Color(0xFF34495E)).padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
+    val boardBg = if(appTheme=="dark") Color(0xFF55585D) else Color.White
+    val barBg = if(appTheme=="dark") Color(0xFF30343A) else Color(0xFF34495E)
+    val gridColor = if(appTheme=="dark") android.graphics.Color.rgb(125,130,136) else android.graphics.Color.LTGRAY
+    Column(Modifier.fillMaxSize().background(boardBg)) {
+        Row(Modifier.fillMaxWidth().height(54.dp).background(barBg).padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick={requestLeave()},contentPadding=PaddingValues(horizontal=8.dp)){Text("‹ Back",fontSize=17.sp,color=Color.White)}
-            Text("CALENDAR WHITEBOARD",Modifier.weight(1f),fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1)
+            Box(Modifier.weight(1f),contentAlignment=Alignment.Center){Text(timeline.name,fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1)}
             TextButton(onClick={eventName="";eventStart=(selectedDate?:first.atDay(1)).toString();eventEnd=eventStart;eventColor=0;editingEventId=null;showEvent=true},contentPadding=PaddingValues(horizontal=8.dp)){Text("+ Event",fontSize=16.sp,color=Color.White)}
             TextButton(onClick={cfgCols=columns.toString();showSettings=true},contentPadding=PaddingValues(horizontal=6.dp)){Text("⚙",fontSize=22.sp,color=Color.White)}
         }
@@ -377,16 +393,18 @@ private fun CalendarWorkspace(
             }) {
             Canvas(Modifier.fillMaxSize()) {
                 val c = drawContext.canvas.nativeCanvas
-                val txt = android.graphics.Paint(3).apply { color = android.graphics.Color.BLACK; textSize = 13f }
-                val small = android.graphics.Paint(3).apply { color = android.graphics.Color.DKGRAY; textSize = 10f }
-                val grid = android.graphics.Paint(3).apply { color = android.graphics.Color.LTGRAY; style = android.graphics.Paint.Style.STROKE; strokeWidth = 1f }
-                val blueFill = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(222,238,255) }
+                val txt = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize = 13f }
+                val small = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.DKGRAY; textSize = 10f }
+                val grid = android.graphics.Paint(3).apply { color = gridColor; style = android.graphics.Paint.Style.STROKE; strokeWidth = 1f }
+                val blueFill = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(70,92,118) else android.graphics.Color.rgb(222,238,255) }
                 val blueBorder = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(25,105,190); style = android.graphics.Paint.Style.STROKE; strokeWidth = 2.5f }
                 val goldFill = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(255,248,225) }
                 val goldBorder = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(190,125,25); style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f }
                 val marker = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(40,145,90) }
                 val notePaint = android.text.TextPaint(3).apply {
-                    color = android.graphics.Color.rgb(45, 55, 65)
+                    color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.rgb(45, 55, 65)
+                    textScaleX = 1f
+                    letterSpacing = 0f
                     textSize = 7.2f
                     typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
                 }
@@ -395,6 +413,7 @@ private fun CalendarWorkspace(
                     strokeCap = android.graphics.Paint.Cap.ROUND
                 }
                 val eventTitlePaint = android.graphics.Paint(3).apply {
+                    textScaleX = 1f
                     style = android.graphics.Paint.Style.FILL
                     textSize = 7.5f
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
@@ -403,7 +422,7 @@ private fun CalendarWorkspace(
                 c.save();c.translate(offset.x,offset.y);c.scale(scale,scale);c.translate(xMargin,yMargin)
                 val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
                 val boardWidth=columns*(mw+gap)-gap
-                val headingPaint=android.graphics.Paint(3).apply{color=android.graphics.Color.rgb(35,35,35);textSize=30f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL)}
+                val headingPaint=android.graphics.Paint(3).apply{color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.rgb(35,35,35);textSize=titleSize;textScaleX=1f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL)}
                 c.drawText(timeline.name,boardWidth/2f,42f,headingPaint)
                 for (i in 0 until count) {
                     val m = first.plusMonths(i.toLong()); val col = i % columns; val row = i / columns
@@ -462,6 +481,7 @@ private fun CalendarWorkspace(
                             c.drawLine(x, yy, x + cw, yy, eventPaint)
                             if(scale>=2.8f && event.title.isNotBlank()) {
                                 val titleSize=6.5f/scale.coerceAtLeast(1f).pow(0.55f)
+                                eventTitlePaint.textScaleX=1f
                                 eventTitlePaint.textSize=titleSize
                                 eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER
                                 val outline=android.graphics.Paint(eventTitlePaint).apply{color=android.graphics.Color.BLACK;style=android.graphics.Paint.Style.STROKE;strokeWidth=0.32f;strokeJoin=android.graphics.Paint.Join.ROUND}
@@ -491,7 +511,7 @@ private fun CalendarWorkspace(
             Text("▼",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(0f,-100f)})
         }
         }
-        Row(Modifier.fillMaxWidth().height(44.dp).background(Color(0xFF34495E)).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().height(44.dp).background(barBg).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
             val coord=selectedDate?.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))?:selectedMonth?.let{it.month.getDisplayName(TextStyle.SHORT,Locale.getDefault())+" "+it.year}?:"No date selected"
             Text(coord,Modifier.width(116.dp),fontSize=14.sp,color=Color.White,maxLines=1)
             Text("◀",fontSize=15.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(100f,0f)}.padding(horizontal=5.dp))
@@ -524,7 +544,10 @@ private fun CalendarWorkspace(
         onDismissRequest = { showSettings = false },
         title = { Text("Calendar Settings") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("App theme")
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=themeChoice=="light",onClick={themeChoice="light"},label={Text("Light")});FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text("Dark")})}
+                Divider()
                 Text("Months per row")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     (1..6).forEach { n ->
@@ -536,6 +559,7 @@ private fun CalendarWorkspace(
         confirmButton = { TextButton(onClick = {
             val n = cfgCols.toIntOrNull()
             if (n != null && n in 1..6) {
+                onThemeChange(themeChoice)
                 columns = n
                 prefs.edit().putInt("months_per_row", n).apply()
                 onColumnsChanged(n)
