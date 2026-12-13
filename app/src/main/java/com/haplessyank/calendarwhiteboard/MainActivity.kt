@@ -159,7 +159,7 @@ private fun TimelineHome(
     var editName by remember { mutableStateOf("") }
     var editColor by remember { mutableIntStateOf(0xFF7350B4.toInt()) }
     var confirmDelete by remember { mutableStateOf<Timeline?>(null) }
-    val palette = listOf(0xFF7350B4.toInt(),0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt())
+    val palette = listOf(0xFF7350B4.toInt(),0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFFFFC857.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFFFFCDD2.toInt(),0xFFFFE0B2.toInt(),0xFFFFF9C4.toInt(),0xFFDCEDC8.toInt(),0xFFB2DFDB.toInt(),0xFFB3E5FC.toInt(),0xFFC5CAE9.toInt(),0xFFE1BEE7.toInt(),0xFFF8BBD0.toInt())
     val lastTimeline = timelines.firstOrNull { it.id == lastId }
 
     Column(Modifier.fillMaxSize().background(if(appTheme=="dark") Color(0xFF55585D) else Color(0xFFFAFAFA)).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=18.dp), horizontalAlignment=Alignment.CenterHorizontally) {
@@ -238,7 +238,7 @@ private fun TimelineHome(
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true)
             Text("Tile color",fontSize=13.sp,color=Color.Gray)
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {palette.forEach { color->Box(Modifier.size(31.dp).background(Color(color),RoundedCornerShape(50.dp)).clickable{editColor=color},contentAlignment=Alignment.Center){if(editColor==color)Text("✓",color=Color.White)}}}
+            Column(verticalArrangement=Arrangement.spacedBy(6.dp)){palette.chunked(6).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){row.forEach{color->Box(Modifier.size(29.dp).background(Color(color),RoundedCornerShape(50.dp)).clickable{editColor=color},contentAlignment=Alignment.Center){if(editColor==color)Text("✓",color=Color.White)}}}}}
             TextButton(onClick={confirmDelete=editTarget;editTarget=null}) { Text("🗑 Delete timeline",color=MaterialTheme.colorScheme.error) }
         }
     },confirmButton={TextButton(onClick={val target=editTarget;if(target!=null&&editName.isNotBlank())onUpdate(target.copy(name=editName.trim(),color=editColor,lastEdited=System.currentTimeMillis()));editTarget=null}){Text("Save")}},dismissButton={TextButton(onClick={editTarget=null}){Text("Cancel")}})
@@ -353,7 +353,7 @@ private fun CalendarWorkspace(
         }
 
         Row(Modifier.weight(1f).fillMaxWidth()) {
-        Box(Modifier.weight(1f).fillMaxHeight().background(Color.White)
+        Box(Modifier.weight(1f).fillMaxHeight().background(boardBg)
             .onSizeChanged { viewportSize=it }
             .pointerInput(columns,count) {
                 detectTransformGestures { center,pan,zoom,_ ->
@@ -525,7 +525,7 @@ private fun CalendarWorkspace(
             val d=selectedDate!!;val ym=YearMonth.from(d);val mi=(ym.year-first.year)*12+ym.monthValue-first.monthValue;val mc=mi%columns;val mr=mi/columns;val slot=(ym.atDay(1).dayOfWeek.value%7)+d.dayOfMonth-1
             val leftPx=offset.x+scale*(44f*7f+mc*(44f*7f+48f)+(slot%7)*44f+13f)
             val topPx=offset.y+scale*((38f*7f+34f)/2f+72f+mr*((38f*7f+34f)+24f)+34f+(slot/7)*38f+15f)
-            val widthPx=29f*scale;val heightPx=19f*scale
+            val widthPx=29f*scale;val activeCount=events.count{d>=it.start&&d<=it.end};val es=6f/scale.coerceAtLeast(1f).pow(.35f);val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f));val diaryBottom=(38f-3.2f-activeCount*eg-es*.8f).coerceAtLeast(17f);val heightPx=(diaryBottom-15f)*scale
             BasicTextField(value=draft,onValueChange={v->draft=v.lines().take(3).map{line->if(line.trim().startsWith("•"))line else "• $line"}.joinToString("\n")},modifier=Modifier.offset(x=with(density){leftPx.toDp()},y=with(density){topPx.toDp()}).width(with(density){widthPx.toDp()}).height(with(density){heightPx.toDp()}).background(boardBg).drawBehind{drawRect(color=Color.Black,style=Stroke(width=1.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),2.dp.toPx()))))}.focusRequester(diaryFocus),textStyle=TextStyle(fontSize=with(density){(5.5f*scale).toSp()},color=if(appTheme=="dark")Color.White else Color(0xFF2D3741)),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={commitDiary();showNotes=false;keyboard?.hide()}),maxLines=3)
         }
         Column(Modifier.width(25.dp).fillMaxHeight().background(if(appTheme=="dark")Color(0xFF414449) else Color(0xFFF1F1F1)),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -609,7 +609,7 @@ private fun CalendarWorkspace(
             OutlinedTextField(eventStart,{eventStart=it},label={Text("Start date (YYYY-MM-DD)")},singleLine=true)
             OutlinedTextField(eventEnd,{eventEnd=it},label={Text("End date (YYYY-MM-DD)")},singleLine=true)
             Text("Line color",fontSize=13.sp,color=Color.Gray)
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){colors.forEachIndexed{i,c->Box(Modifier.size(34.dp).background(Color(c),RoundedCornerShape(50.dp)).clickable{eventColor=i},contentAlignment=Alignment.Center){if(eventColor==i)Text("✓",color=Color.White)}}}
+            Column(verticalArrangement=Arrangement.spacedBy(6.dp)){colors.chunked(7).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{c->val i=colors.indexOf(c);Box(Modifier.size(27.dp).background(Color(c),RoundedCornerShape(50.dp)).clickable{eventColor=i},contentAlignment=Alignment.Center){if(eventColor==i)Text("✓",color=Color.White)}}}}}
             if(editingEventId!=null)TextButton(onClick={confirmDeleteEvent=true}){Text("🗑 Delete event",color=MaterialTheme.colorScheme.error)}
         }
     },confirmButton={TextButton(onClick={
