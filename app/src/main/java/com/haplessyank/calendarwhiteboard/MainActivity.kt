@@ -332,7 +332,7 @@ private fun CalendarWorkspace(
     fun saveNow() { prefs.edit().commit(); dirty=false; saveStatus="All edits saved" }
     fun commitDiary() { val d=selectedDate ?: return; val cleaned=draft.lines().map{it.trim().removePrefix("•").trim()}.filter{it.isNotBlank()}.take(3); notes=cleaned;storeNotes(prefs,d,cleaned);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched() }
     LaunchedEffect(showNotes, selectedDate) { if(showNotes){diaryFocus.requestFocus();keyboard?.show()} }
-    fun requestLeave() { if(dirty) showLeavePrompt=true else onBack() }
+    fun requestLeave() { if(showNotes){commitDiary();showNotes=false;keyboard?.hide()}; if(dirty) showLeavePrompt=true else onBack() }
     fun shiftBoard(dx:Float,dy:Float) {
         val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val rows=(count+columns-1)/columns
         val contentW=(columns*(mw+gap)-gap+2f*mw)*scale
