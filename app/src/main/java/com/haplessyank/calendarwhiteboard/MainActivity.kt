@@ -426,7 +426,6 @@ private fun CalendarWorkspace(
                                 val active=events.filter{date>=it.start&&date<=it.end}.sortedBy{it.id}
                                 if(active.isNotEmpty()){
                                     val stroke=6f/scale.coerceAtLeast(1f).pow(.35f);val gapY=maxOf(stroke*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
-                                    val lane=((ch-3.2f-gy%ch)/gapY).toInt().coerceIn(0,active.lastIndex);val ev=active[lane]
                                     val localY=gy%ch
                                     val lane=((ch-3.2f-localY)/gapY+0.5f).toInt()
                                     val lineY=ch-3.2f-lane*gapY
