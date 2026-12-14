@@ -507,7 +507,7 @@ private fun CalendarWorkspace(
                                 eventTitlePaint.textScaleX=1f;eventTitlePaint.letterSpacing=0f;eventTitlePaint.textSize=5.4f
                                 eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER;eventTitlePaint.color=android.graphics.Color.WHITE;eventTitlePaint.style=android.graphics.Paint.Style.FILL
                                 val outline=android.graphics.Paint(eventTitlePaint).apply{color=android.graphics.Color.BLACK;style=android.graphics.Paint.Style.STROKE;strokeWidth=0.45f;strokeJoin=android.graphics.Paint.Join.ROUND}
-                                val label=android.text.TextUtils.ellipsize(event.title,android.graphics.Paint(eventTitlePaint),segmentWidth-6f,android.text.TextUtils.TruncateAt.END).toString()
+                                val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),segmentWidth-6f,android.text.TextUtils.TruncateAt.END).toString()
                                 val centerX=x+segmentWidth/2f
                                 c.save();c.clipRect(x+1f,yy-stroke,x+segmentWidth-1f,yy+stroke)
                                 c.drawText(label,centerX,yy+eventTitlePaint.textSize*0.34f,outline);c.drawText(label,centerX,yy+eventTitlePaint.textSize*0.34f,eventTitlePaint);c.restore()
