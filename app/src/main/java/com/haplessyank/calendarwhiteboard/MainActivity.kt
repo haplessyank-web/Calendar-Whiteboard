@@ -532,20 +532,28 @@ private fun CalendarWorkspace(
                             eventPaint.color = event.color; eventPaint.strokeWidth = stroke
                             c.drawLine(x, yy, x + cw, yy, eventPaint)
                             val firstVisibleDate=maxOf(event.start,m.atDay(1))
-                            if(scale>=2.8f && event.title.isNotBlank() && date==firstVisibleDate) {
+                            if(scale>=2.4f && event.title.isNotBlank() && date==firstVisibleDate) {
                                 val weekEnd=date.plusDays((6-slot%7).toLong())
                                 val segmentEnd=minOf(event.end,m.atEndOfMonth(),weekEnd)
                                 val segmentDays=(segmentEnd.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1)
                                 val segmentWidth=segmentDays*cw
-                                eventTitlePaint.textScaleX=1f;eventTitlePaint.letterSpacing=0f;eventTitlePaint.textSize=5.4f
-                                eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER;eventTitlePaint.color=android.graphics.Color.WHITE;eventTitlePaint.style=android.graphics.Paint.Style.FILL
-                                val outline=android.graphics.Paint(eventTitlePaint).apply{color=android.graphics.Color.BLACK;style=android.graphics.Paint.Style.STROKE;strokeWidth=0.45f;strokeJoin=android.graphics.Paint.Join.ROUND}
-                                val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),segmentWidth-6f,android.text.TextUtils.TruncateAt.END).toString()
+                                val availableWidth=(segmentWidth-2f).coerceAtLeast(8f)
+                                eventTitlePaint.textScaleX=1f;eventTitlePaint.letterSpacing=0f
+                                eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER
+                                eventTitlePaint.color=android.graphics.Color.WHITE;eventTitlePaint.style=android.graphics.Paint.Style.FILL
+                                var titleSize=5.6f
+                                eventTitlePaint.textSize=titleSize
+                                while(titleSize>3.2f && eventTitlePaint.measureText(event.title)>availableWidth-5f) {
+                                    titleSize-=0.3f;eventTitlePaint.textSize=titleSize
+                                }
+                                val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(availableWidth-5f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString()
+                                val labelWidth=(eventTitlePaint.measureText(label)+6f).coerceAtMost(availableWidth)
+                                val pillHeight=8.8f
                                 val centerX=x+segmentWidth/2f
-                                c.save();c.clipRect(x+1f,yy-stroke,x+segmentWidth-1f,yy+stroke)
-                                c.drawText(label,centerX,yy+eventTitlePaint.textSize*0.34f,outline);c.drawText(label,centerX,yy+eventTitlePaint.textSize*0.34f,eventTitlePaint);c.restore()
-                            }
-                        }
+                                val pill=android.graphics.Paint(3).apply{color=event.color;style=android.graphics.Paint.Style.FILL}
+                                c.drawRoundRect(centerX-labelWidth/2f,yy-pillHeight/2f,centerX+labelWidth/2f,yy+pillHeight/2f,pillHeight/2f,pillHeight/2f,pill)
+                                c.drawText(label,centerX,yy+titleSize*0.34f,eventTitlePaint)
+                            }                        }
                     }
                 }
                 c.restore()
