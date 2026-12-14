@@ -2,7 +2,7 @@
 
 ## Project purpose
 
-A personal Android calendar and diary built around one continuous, pannable and zoomable calendar workspace. It should feel like a customizable digital calendar whiteboard: users can move through time, record diary entries, research historical dates, and visualize events without switching between separate monthly screens.
+A personal Android calendar and diary built around one continuous, pannable and zoomable calendar workspace. It should feel like a customizable digital calendar whiteboard: users can move through time, record diary entries, and visualize events without switching between separate monthly screens.
 
 This document records decisions confirmed so far. Items marked **Open** are not yet settled and must not be treated as requirements.
 
@@ -24,7 +24,7 @@ This document records decisions confirmed so far. Items marked **Open** are not 
 The hand-drawn reference supplied in the conversation establishes these zones:
 
 1. Date number in the upper-left.
-2. Upper-right information area for holiday and historical-event indicators and non-photo file attachments.
+2. Holiday names appear as simple text inside the relevant day cell.
 3. A vertical photo column on the left, below the date number.
 4. A larger diary-entry area to the right of the photos.
 5. A multi-day-event marker along the bottom edge.
@@ -66,7 +66,7 @@ The reference drawing's colors are explanatory zone labels, not a final color pa
 ## 7. Multiple timelines
 
 - On startup, the user can choose a timeline.
-- Each timeline has its own date range, entries, events, annotations, attachments, and settings.
+- Each timeline has its own date range, diary entries, events, photos, and settings.
 - Example timeline names such as Personal Diary or Story Research are illustrative, not fixed defaults.
 
 ## 8. Export
@@ -97,7 +97,7 @@ The reference drawing's colors are explanatory zone labels, not a final color pa
 
 ## 11. Development principles
 
-- Preserve the confirmed design rather than silently simplifying it into a conventional monthly calendar.
+- Preserve the confirmed design rather than silently simplifying it into a conventional monthly calendar. Keep the implementation focused on the personal-use features the user has retained.
 - Resolve open questions with the user before treating them as canon.
 - Build in small, testable milestones. Start with the calendar surface, month arrangement, pan/zoom, and date selection before adding diary and annotation features.
 - Do not claim a build or test succeeded unless the relevant cloud build/test actually ran and its result was checked.
