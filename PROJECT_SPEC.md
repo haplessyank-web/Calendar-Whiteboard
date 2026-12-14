@@ -31,17 +31,16 @@ The hand-drawn reference supplied in the conversation establishes these zones:
 
 The reference drawing's colors are explanatory zone labels, not a final color palette. The later decision of at most two directly visible photos takes precedence over the three photo placeholders in the sketch.
 
-## 3. Diary entries and attachments
+## 3. Diary entries and photos
 
-- A date can contain multiple separate diary entries.
-- Each entry can be edited and deleted independently.
-- Entries support text, basic formatting, optional photographs, and optional basic file attachments.
-- Entries are represented inside the date square. Longer text may be shortened to a preview; the full entry must remain accessible for editing without losing the calendar context.
-- A configurable display/preview character limit per date may be useful. **Open:** exact display behavior and default limit.
-- Photo attachments are separate from other file attachments.
+- A date has one free-form diary entry, with normal paragraphs and line breaks rather than a forced bullet structure.
+- The diary is edited in a dedicated text editor that retains the selected date context; the full text is saved locally.
+- The day cell shows a compact, centered, multi-line preview that wraps naturally and truncates when space is limited. The full entry remains available when reopened.
+- Photos are a critical feature and are separate from diary text.
 - Show at most two photos directly in a date square. If more are attached, show a plus/count indicator.
 - Up to ten photos per date.
-- Selecting the photos or indicator opens a basic gallery. The gallery supports viewing a photo at larger/full size and standard previous/next and close controls. Photo deletion and reordering are desired management features.
+- Selecting the photos or indicator opens a basic gallery. The gallery supports full-size viewing and previous/next/close controls. Photo deletion and reordering remain desirable management features.
+- Other file attachments are deferred and are not part of the current project scope.
 
 ## 4. Multi-day events
 
@@ -55,30 +54,14 @@ The reference drawing's colors are explanatory zone labels, not a final color pa
 
 ## 5. Annotation tools
 
-A Paint-like workflow is desired: choose a tool, then click or drag on the calendar.
+- Paint-like annotation tools have been removed from the personal-project scope. No drawing, highlighting, shape, underline, strikethrough or freehand annotation system is planned.
 
-Confirmed/planned tools:
-- Color highlights for dates or date ranges.
-- Circles and rectangles.
-- Underline and strikethrough.
-- Short text labels.
-- Text color and size options.
-- Multi-day highlights.
-- Multiple independent annotations that can overlap and be edited or removed separately.
+## 6. Holidays
 
-The inspiration image supplied in the conversation informs the use of soft highlights, rounded shapes, circles, underlines, and varied colors. Exact colors and shapes should be customizable rather than hard-coded.
-
-**Open:** freehand drawing was suggested but has not been confirmed.
-
-## 6. Holidays and historical events
-
-- Holiday information defaults to the United States.
-- Holidays and historical events are separate informational layers with independent on/off controls.
-- Both layers should be customizable and switchable.
-- Historical events must be tied to accurate dates. Selecting an event should reveal more information; dates and descriptions should be sourced reliably rather than guessed.
-- These informational layers are distinct from user-created diary entries and annotations.
-
-**Open:** scope of historical-event coverage (worldwide, country-specific, or both) has not yet been decided.
+- Include United States and United Kingdom holidays as built-in calendar content.
+- Render the holiday name directly inside the corresponding day cell as plain text, similar to the date number: black in Light mode and white in Dark mode.
+- No historical-event database, historical markers, source links or complex filtering system is planned.
+- User-customized holiday collections are not currently planned.
 
 ## 7. Multiple timelines
 
@@ -88,21 +71,20 @@ The inspiration image supplied in the conversation informs the use of soft highl
 
 ## 8. Export
 
-- Export a timeline as an image, preferably PNG.
-- Maximum 24 months per exported image. Longer timelines are split into consecutive sections of up to 24 months.
-- Export should preserve the calendar layout, entries, events, and annotations at high resolution.
+- Export a timeline as a high-resolution PNG image.
+- Maximum 24 months per exported image. Longer timelines may be split into consecutive sections of up to 24 months.
+- Export should preserve the calendar layout, diary entries, events, date decorations and photos where practical.
+- PNG export is a visual record, not an editable/restorable backup.
 
 **Open:** transparent-background export option has been suggested but not confirmed.
 
-## 9. Saving, history, and backups
+## 9. Saving and history
 
 - Store data locally on the Android device. Normal editing should not require an internet connection.
-- Autosave frequently, with a short delay/debounce so every keystroke does not trigger a separate write.
-- Provide undo and redo. A 50-step default was proposed, but the exact limit/configurability remains open.
-- Provide crash recovery where possible.
-- Keep a small number of automatic safety snapshots/earlier versions.
-- Provide manual backup and restore.
-- Undo history and backups are separate protections; both are desired.
+- Preserve autosaving and explicit save/status feedback.
+- Undo and redo remain planned; a 50-step history is a possible target, not yet finalized.
+- Crash recovery remains desirable.
+- Dedicated backup/restore files, Word-document import/export and automatic snapshot systems are deferred. PNG exports are not substitutes for restorable backups.
 
 ## 10. Performance and platform
 
@@ -122,13 +104,11 @@ The inspiration image supplied in the conversation informs the use of soft highl
 
 ## 12. Current open decisions
 
-1. Exact visual details from the final edited reference image (can be added later if/when it can be uploaded).
-2. Historical-event coverage: worldwide, country-specific, or both.
-3. Whether freehand drawing is included.
-4. Exact long-entry preview behavior and character limit.
-5. Whether transparent-background image export is required.
-6. Exact undo-history limit and whether the user can configure it.
-7. Final Android architecture and cloud build workflow, to be validated during the project setup.
+1. Exact long-entry preview behavior can be refined after tablet testing.
+2. Whether transparent-background PNG export is required.
+3. Exact undo-history limit and whether the user can configure it.
+4. Photo storage and gallery implementation details.
+5. Final Android architecture and cloud build workflow, to be validated during development.
 
 ## Design references
 
