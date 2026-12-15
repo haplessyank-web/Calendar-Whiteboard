@@ -357,6 +357,7 @@ private fun CalendarWorkspace(
     val first = YearMonth.parse(timeline.first)
     val last = YearMonth.parse(timeline.last)
     val count = (((last.year - first.year) * 12) + last.monthValue - first.monthValue + 1).coerceIn(1, 240)
+    val holidayCache = remember(timeline.first,timeline.last) { (0 until count).flatMap { i -> val month=first.plusMonths(i.toLong()); (1..month.lengthOfMonth()).map { month.atDay(it) } }.associateWith { holidayLabels(it) } }
     var noteDates by remember(timeline.id) { mutableStateOf(noteDateSet(prefs)) }
     var noteContent by remember(timeline.id) { mutableStateOf(loadNoteContent(prefs)) }
     var notes by remember { mutableStateOf(listOf<String>()) }
@@ -502,7 +503,8 @@ private fun CalendarWorkspace(
                 val goldFill = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(93,78,49) else android.graphics.Color.rgb(255,248,225) }
                 val goldBorder = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(222,178,88) else android.graphics.Color.rgb(190,125,25); style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f }
                 val marker = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(40,145,90) }
-                val holidayPaint = android.text.TextPaint(3).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=5.4f; typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL) }
+                val holidayPaint = android.text.TextPaint(3).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=3.7f; textAlign=android.graphics.Paint.Align.RIGHT; typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL) }
+                val dateNumberPaint=android.text.TextPaint(3).apply{textSize=10f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)}
                  val notePaint = android.text.TextPaint(3).apply {
                     color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.rgb(45, 55, 65)
                     textScaleX = 1f
@@ -540,7 +542,7 @@ private fun CalendarWorkspace(
                         val date=m.atDay(d); val slot=off+d-1; val x=l+(slot%7)*cw; val y=t+34+(slot/7)*ch
                         if (selectedDate==date) { c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueFill); c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueBorder) }
                         val shapeRaw=prefs.getString("date_shape_$date",null)
-                        val numberPaint=android.text.TextPaint(3).apply{textSize=10f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)}
+                        val numberPaint=dateNumberPaint
                         val cx=x+10f;val cy=y+9.5f;val baseline=cy+3.5f
                         if(shapeRaw!=null) runCatching {
                             val so=JSONObject(shapeRaw);val sh=so.optString("shape","none");val fill=so.optBoolean("fill",false);val color=so.optInt("color",0xFFD63B35.toInt())
@@ -558,8 +560,8 @@ private fun CalendarWorkspace(
                         }.also { if(it.isFailure) numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK }
                         else numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
                         c.drawText(d.toString(),cx,baseline,numberPaint)
-                        val holidayLines=holidayLabels(date)
-                        val holidayPaint=android.text.TextPaint(3).apply{color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK;textSize=3.7f;textAlign=android.graphics.Paint.Align.RIGHT}
+                        val holidayLines=holidayCache[date].orEmpty()
+                        holidayPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK;holidayPaint.textSize=3.7f
                         val holidayRows=mutableListOf<String>()
                         holidayLines.forEach { label -> var current="";label.split(Regex("\\s+")).forEach { word -> val candidate=if(current.isEmpty())word else "$current $word";if(holidayPaint.measureText(candidate)<=cw-21f)current=candidate else {if(current.isNotEmpty())holidayRows.add(current);current=word} };if(current.isNotEmpty())holidayRows.add(current) }
                         holidayRows.forEachIndexed{hi,line->c.drawText(line,x+cw-2f,y+7.5f+hi*4.1f,holidayPaint)}
