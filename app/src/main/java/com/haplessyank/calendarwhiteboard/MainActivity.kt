@@ -411,8 +411,8 @@ private fun CalendarWorkspace(
     val horizontalContent=(columns*(44f*7f+48f)-48f+2f*44f*7f)*scale
     val verticalRange=(verticalContent-viewportSize.height).coerceAtLeast(0f)
     val horizontalRange=(horizontalContent-viewportSize.width).coerceAtLeast(0f)
-    val verticalThumb=(viewportSize.height/verticalContent.coerceAtLeast(1f)).coerceIn(0.12f,1f)
-    val horizontalThumb=(viewportSize.width/horizontalContent.coerceAtLeast(1f)).coerceIn(0.12f,1f)
+    val verticalThumb=(viewportSize.height/verticalContent.coerceAtLeast(1f)).coerceIn(0.035f,1f)
+    val horizontalThumb=(viewportSize.width/horizontalContent.coerceAtLeast(1f)).coerceIn(0.035f,1f)
     val verticalThumbPos=if(verticalRange>0f)(-offset.y/verticalRange).coerceIn(0f,1f) else 0f
     val horizontalThumbPos=if(horizontalRange>0f)(-offset.x/horizontalRange).coerceIn(0f,1f) else 0f
     var dirty by remember(timeline.id) { mutableStateOf(false) }
@@ -431,6 +431,7 @@ private fun CalendarWorkspace(
     }
     BackHandler { requestLeave() }
     val boardBg = if(appTheme=="dark") Color(0xFF55585D) else Color.White
+    val deadSpaceBg = if(appTheme=="dark") Color(0xFF35383D) else Color(0xFFE3E6E9)
     val barBg = if(appTheme=="dark") Color(0xFF30343A) else Color(0xFF34495E)
     val gridColor = if(appTheme=="dark") android.graphics.Color.rgb(160,165,171) else android.graphics.Color.LTGRAY
     Column(Modifier.fillMaxSize().background(boardBg)) {
@@ -444,7 +445,7 @@ private fun CalendarWorkspace(
         }
 
         Row(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-        Box(Modifier.weight(1f).fillMaxHeight().background(boardBg).clipToBounds()
+        Box(Modifier.weight(1f).fillMaxHeight().background(deadSpaceBg).clipToBounds()
             .onSizeChanged { viewportSize=it }
             .pointerInput(columns,count) {
                 detectTransformGestures { center,pan,zoom,_ ->
@@ -539,7 +540,12 @@ private fun CalendarWorkspace(
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 }
                 val xMargin=44f*7f;val yMargin=(38f*7f+34f)/2f;val heading=72f
-                c.save();c.translate(offset.x,offset.y);c.scale(scale,scale);c.translate(xMargin,yMargin)
+                c.save();c.translate(offset.x,offset.y);c.scale(scale,scale)
+                val boardWidth=columns*(44f*7f+48f)-48f
+                val boardHeight=heading+((count+columns-1)/columns)*(38f*7f+34f+24f)-24f
+                val paper=android.graphics.Paint(3).apply{color=if(appTheme=="dark")android.graphics.Color.rgb(85,88,93) else android.graphics.Color.WHITE}
+                c.drawRect(xMargin,yMargin,xMargin+boardWidth,yMargin+boardHeight,paper)
+                c.translate(xMargin,yMargin)
                 val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
                 val boardWidth=columns*(mw+gap)-gap
                 val headingPaint=android.graphics.Paint(3).apply{color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.rgb(35,35,35);textSize=titleSize;textScaleX=1f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL)}
@@ -562,7 +568,7 @@ private fun CalendarWorkspace(
                         if(shapeRaw!=null) runCatching {
                             val so=JSONObject(shapeRaw);val sh=so.optString("shape","none");val fill=so.optBoolean("fill",false);val color=so.optInt("color",0xFFD63B35.toInt())
                             val sc=android.graphics.Paint(3).apply{this.color=color;style=if(fill)android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE;strokeWidth=1.5f}
-                            val rr=11.2f
+                            val rr=if(sh=="star")11.2f else 8.8f
                             when(sh) {
                                 "circle"->c.drawCircle(cx,cy,rr,sc)
                                 "square"->c.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,sc)
@@ -680,9 +686,10 @@ private fun CalendarWorkspace(
         }
         Row(Modifier.fillMaxWidth().height(44.dp).background(barBg).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
             val coord=selectedDate?.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))?:selectedMonth?.let{it.month.getDisplayName(TextStyle.SHORT,Locale.getDefault())+" "+it.year}?:"No date selected"
-            Text(coord,Modifier.width(116.dp),fontSize=14.sp,color=Color.White,maxLines=1)
+            Text(coord,Modifier.width(104.dp),fontSize=13.sp,color=Color.White,maxLines=1)
+            Text("⌕ x${"%.1f".format(scale)}",Modifier.width(58.dp),fontSize=12.sp,color=Color.White,maxLines=1)
             Text("◀",fontSize=15.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(100f,0f)}.padding(horizontal=5.dp))
-            Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=9.dp).background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize){
+            Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=9.dp).clipToBounds().background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize){
                 detectTapGestures{tap->val content=(columns*(44f*7f+48f)-48f+2f*44f*7f)*scale;val range=(content-viewportSize.width).coerceAtLeast(0f);offset=Offset(-range*(tap.x/size.width).coerceIn(0f,1f),offset.y)}
             },contentAlignment=Alignment.CenterStart){
                 Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*viewportSize.width*(1f-horizontalThumb)).toDp()}).pointerInput(horizontalRange,horizontalThumb){detectDragGestures{change,drag->change.consume();val track=(viewportSize.width*(1f-horizontalThumb)).coerceAtLeast(1f);offset=Offset((offset.x-drag.x/track*horizontalRange).coerceIn(-horizontalRange,0f),offset.y)}}.background(Color.White,RoundedCornerShape(5.dp)))
@@ -871,7 +878,7 @@ private fun holidayLabels(date:LocalDate):List<String> {
     val holidays=mutableListOf<Pair<LocalDate,String>>()
     holidays.add(observedDate(LocalDate.of(y,1,1)) to "🎆 New Year’s Day")
     holidays.add(observedDate(LocalDate.of(y,6,19)) to "🕊️ Juneteenth")
-    holidays.add(observedDate(LocalDate.of(y,7,4)) to "🇺🇸 Independence Day")
+    holidays.add(LocalDate.of(y,7,4) to "🇺🇸 Independence Day")
     holidays.add(observedDate(LocalDate.of(y,11,11)) to "🎖️ Veterans Day")
     holidays.add(observedDate(LocalDate.of(y,12,25)) to "🎄 Christmas Day")
     holidays.add(nthWeekday(y,1,DayOfWeek.MONDAY,3) to "🕊️ Martin Luther King Jr. Day")
@@ -896,9 +903,6 @@ private fun holidayLabels(date:LocalDate):List<String> {
     holidays.add(LocalDate.of(y,12,31) to "🎆 New Year’s Eve")
     holidays.add(nthWeekday(y,5,DayOfWeek.SUNDAY,2) to "💐 Mother’s Day")
     holidays.add(nthWeekday(y,6,DayOfWeek.SUNDAY,3) to "👔 Father’s Day")
-    holidays.add(nthWeekday(y,5,DayOfWeek.MONDAY,1) to "🏦 Early May Bank Holiday")
-    holidays.add(lastWeekday(y,5,DayOfWeek.MONDAY) to "🏦 Spring Bank Holiday")
-    holidays.add(lastWeekday(y,8,DayOfWeek.MONDAY) to "🏦 Summer Bank Holiday")
     holidays.add(LocalDate.of(y,3,20) to "🌱 Spring equinox · Spring begins")
     holidays.add(LocalDate.of(y,6,20) to "☀️ Summer solstice · Summer begins")
     holidays.add(LocalDate.of(y,9,22) to "🍂 Autumn equinox · Autumn begins")
