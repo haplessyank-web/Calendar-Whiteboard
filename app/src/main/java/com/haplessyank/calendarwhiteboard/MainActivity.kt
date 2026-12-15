@@ -102,8 +102,8 @@ private fun AppRoot() {
                 active = timeline
                 homePrefs.edit().putString("last_timeline", timeline.id).putString("active_timeline",timeline.id).apply()
             },
-            onCreate = { name, first, last, columns ->
-                val item = Timeline(System.currentTimeMillis().toString(), name, first.toString(), last.toString(), columns, randomTimelineColor())
+            onCreate = { name, first, last, columns, color ->
+                val item = Timeline(System.currentTimeMillis().toString(), name, first.toString(), last.toString(), columns, color)
                 context.getSharedPreferences("timeline_data_${item.id}", Context.MODE_PRIVATE).edit()
                     .putString("first_month", item.first).putString("last_month", item.last)
                     .putInt("months_per_row", item.columns).apply()
@@ -163,7 +163,7 @@ private fun AppRoot() {
 @Composable
 private fun TimelineHome(
     timelines: List<Timeline>, lastId: String?, appTheme: String, onThemeChange: (String) -> Unit, onOpen: (Timeline) -> Unit,
-    onCreate: (String, YearMonth, YearMonth, Int) -> Unit, onOpenLast: () -> Unit,
+    onCreate: (String, YearMonth, YearMonth, Int, Int) -> Unit, onOpenLast: () -> Unit,
     onUpdate: (Timeline) -> Unit, onDelete: (Timeline) -> Unit, onReorder: (String, Int) -> Unit, onReplaceOrder: (List<Timeline>) -> Unit
 ) {
     val context = LocalContext.current
@@ -185,6 +185,7 @@ private fun TimelineHome(
     var pendingSortMode by remember { mutableStateOf<String?>(null) }
     var showSortWarning by remember { mutableStateOf(false) }
     var columns by remember { mutableIntStateOf(3) }
+    var createColor by remember { mutableIntStateOf(0xFF7350B4.toInt()) }
     var error by remember { mutableStateOf("") }
     var editName by remember { mutableStateOf("") }
     var editColor by remember { mutableIntStateOf(0xFF7350B4.toInt()) }
@@ -216,7 +217,7 @@ private fun TimelineHome(
                 }
                 Spacer(Modifier.width(16.dp))
             }
-            Surface(Modifier.size(width=252.dp,height=192.dp).clickable { name="";first="2026-01";last="2026-12";wholeYear=false;yearInput="2026";columns=3;error="";showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,if(appTheme=="dark")Color(0xFFB0B4BA) else Color(0xFF777777))) {
+            Surface(Modifier.size(width=252.dp,height=192.dp).clickable { name="";first="2026-01";last="2026-12";wholeYear=false;yearInput="2026";columns=3;createColor=randomTimelineColor();error="";showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,if(appTheme=="dark")Color(0xFFB0B4BA) else Color(0xFF777777))) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                     Text("+",fontSize=36.sp,fontWeight=FontWeight.Light,color=if(appTheme=="dark")Color.White else Color(0xFF555555))
                     Text("Create New Timeline",fontSize=19.sp,fontWeight=FontWeight.SemiBold,color=if(appTheme=="dark")Color.White else Color(0xFF333333),textAlign=TextAlign.Center)
@@ -288,6 +289,8 @@ private fun TimelineHome(
             Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=wholeYear,onCheckedChange={wholeYear=it});Text("Create whole year")}
             if(wholeYear) OutlinedTextField(yearInput,{yearInput=it.filter{ch->ch.isDigit()}.take(4)},label={Text("Year (YYYY)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
             else { OutlinedTextField(first,{first=formatMonthDigits(it)},label={Text("First month (YYYY-MM)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(last,{last=formatMonthDigits(it)},label={Text("Last month (YYYY-MM)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number)) }
+            Text("Timeline color",fontSize=13.sp,color=Color.Gray)
+            Column(verticalArrangement=Arrangement.spacedBy(6.dp)){palette.chunked(6).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){row.forEach{color->Box(Modifier.size(29.dp).background(Color(color),RoundedCornerShape(50.dp)).clickable{createColor=color},contentAlignment=Alignment.Center){if(createColor==color)Text("✓",color=Color.White)}}}}}
             Text("Months per row",fontSize=13.sp,color=Color.Gray)
             Row(verticalAlignment=Alignment.CenterVertically) {(1..6).forEach { n->FilterChip(selected=columns==n,onClick={columns=n},label={Text(n.toString())},modifier=Modifier.padding(end=3.dp))}}
             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
@@ -297,7 +300,7 @@ private fun TimelineHome(
         val a:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,1)}else runCatching{YearMonth.parse(first.trim())}.getOrNull()
         val b:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,12)}else runCatching{YearMonth.parse(last.trim())}.getOrNull()
         val count=if(a!=null&&b!=null)(b.year-a.year)*12+b.monthValue-a.monthValue+1 else 0
-        when {name.isBlank()->error="Please give this timeline a name.";a==null||b==null||b.isBefore(a)->error=if(wholeYear)"Enter a valid four-digit year." else "Enter a valid date range using YYYY-MM.";count>240->error="A timeline can contain up to 240 months (20 years).";else->{onCreate(name.trim(),a,b,columns);showCreate=false}}
+        when {name.isBlank()->error="Please give this timeline a name.";a==null||b==null||b.isBefore(a)->error=if(wholeYear)"Enter a valid four-digit year." else "Enter a valid date range using YYYY-MM.";count>240->error="A timeline can contain up to 240 months (20 years).";else->{onCreate(name.trim(),a,b,columns,createColor);showCreate=false}}
     }){Text("Create")}},dismissButton={TextButton(onClick={showCreate=false}){Text("Cancel")}})
     if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},title={Text("Edit Timeline")},text={
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -456,7 +459,7 @@ private fun CalendarWorkspace(
             .onSizeChanged { viewportSize=it }
             .pointerInput(columns,count) {
                 detectTransformGestures { center,pan,zoom,_ ->
-                    val s=(scale*zoom).coerceIn(0.75f,72f)
+                    val s=(scale*zoom).coerceIn(0.75f,48f)
                     var next=center-(center-offset)*(s/scale)+pan
                     val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val xMargin=mw;val yMargin=mh/2f;val heading=72f
                     val rows=(count+columns-1)/columns
@@ -576,12 +579,12 @@ private fun CalendarWorkspace(
                         if(shapeRaw!=null) runCatching {
                             val so=JSONObject(shapeRaw);val sh=so.optString("shape","none");val fill=so.optBoolean("fill",false);val color=so.optInt("color",0xFFD63B35.toInt())
                             val sc=android.graphics.Paint(3).apply{this.color=color;style=if(fill)android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE;strokeWidth=1.5f}
-                            val rr=if(sh=="star")11.2f else 8.8f
+                            val rr=when(sh){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f}
                             when(sh) {
                                 "circle"->c.drawCircle(cx,cy,rr,sc)
                                 "square"->c.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,sc)
-                                "triangle"->{val p=android.graphics.Path().apply{moveTo(cx,cy-rr);lineTo(cx+rr,cy+rr);lineTo(cx-rr,cy+rr);close()};c.drawPath(p,sc)}
-                                "hexagon"->{val p=android.graphics.Path();for(k in 0..5){val angle=Math.PI/3*k-Math.PI/6;val px=cx+(rr*cos(angle)).toFloat();val py=cy+(rr*sin(angle)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}
+                                "triangle"->{val lift=1.5f;val p=android.graphics.Path().apply{moveTo(cx,cy-rr-lift);lineTo(cx+rr,cy+rr-lift);lineTo(cx-rr,cy+rr-lift);close()};c.drawPath(p,sc)}
+                                "hexagon"->{val p=android.graphics.Path();for(k in 0..5){val angle=Math.PI/3*k;val px=cx+(rr*cos(angle)).toFloat();val py=cy+(rr*sin(angle)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}
                                 "star"->{val p=android.graphics.Path();for(k in 0..9){val angle=Math.PI/5*k-Math.PI/2;val rad=if(k%2==0)rr else rr*.45f;val px=cx+(rad*cos(angle)).toFloat();val py=cy+(rad*sin(angle)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}
                             }
                             val lum=.299*android.graphics.Color.red(color)+.587*android.graphics.Color.green(color)+.114*android.graphics.Color.blue(color)
@@ -695,7 +698,7 @@ private fun CalendarWorkspace(
         Row(Modifier.fillMaxWidth().height(44.dp).background(barBg).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
             val coord=selectedDate?.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))?:selectedMonth?.let{it.month.getDisplayName(TextStyle.SHORT,Locale.getDefault())+" "+it.year}?:"No date selected"
             Text(coord,Modifier.width(104.dp),fontSize=13.sp,color=Color.White,maxLines=1)
-            Text("⌕ x${"%.1f".format(scale)}",Modifier.width(58.dp),fontSize=12.sp,color=Color.White,maxLines=1)
+            Text("⌕  x${"%.1f".format(scale)}",Modifier.padding(start=7.dp).width(62.dp),fontSize=12.sp,color=Color.White,maxLines=1)
             Text("◀",fontSize=15.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(100f,0f)}.padding(horizontal=5.dp))
             Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=9.dp).clipToBounds().background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize){
                 detectTapGestures{tap->val content=(columns*(44f*7f+48f)-48f+2f*44f*7f)*scale;val range=(content-viewportSize.width).coerceAtLeast(0f);offset=Offset(-range*(tap.x/size.width).coerceIn(0f,1f),offset.y)}
