@@ -549,10 +549,10 @@ private fun CalendarWorkspace(
                 }
                 val xMargin=44f*7f;val yMargin=(38f*7f+34f)/2f;val heading=72f
                 c.save();c.translate(offset.x,offset.y);c.scale(scale,scale)
-                val boardWidth=columns*(44f*7f+48f)-48f
+                val paperBoardWidth=columns*(44f*7f+48f)-48f
                 val boardHeight=heading+((count+columns-1)/columns)*(38f*7f+34f+24f)-24f
                 val paper=android.graphics.Paint(3).apply{color=if(appTheme=="dark")android.graphics.Color.rgb(85,88,93) else android.graphics.Color.WHITE}
-                c.drawRect(0f,0f,2f*xMargin+boardWidth,2f*yMargin+boardHeight,paper)
+                c.drawRect(0f,0f,2f*xMargin+paperBoardWidth,2f*yMargin+boardHeight,paper)
                 c.translate(xMargin,yMargin)
                 val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
                 val boardWidth=columns*(mw+gap)-gap
