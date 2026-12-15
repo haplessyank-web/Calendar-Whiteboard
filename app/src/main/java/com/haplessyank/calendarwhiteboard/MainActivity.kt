@@ -597,6 +597,7 @@ private fun CalendarWorkspace(
                         activeEvents.forEachIndexed{lane,event->if(event.title.isNotBlank()&&date==maxOf(event.start,m.atDay(1))){val weekEnd=date.plusDays((6-slot%7).toLong());val end=minOf(event.end,m.atEndOfMonth(),weekEnd);val days=(end.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1);val width=(days*cw-4f).coerceAtLeast(5f);eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER;eventTitlePaint.color=android.graphics.Color.WHITE;var size=3.4f;eventTitlePaint.textSize=size;while(size>2.2f&&eventTitlePaint.measureText(event.title)>width-2f){size-=.2f;eventTitlePaint.textSize=size};val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(width-2f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString();val yy=y+ch-3.2f-lane*laneGap;c.drawText(label,x+days*cw/2f,yy+size*.34f,eventTitlePaint)}}
                     }
                 }
+                }
                 c.restore()
             }
         }
