@@ -587,7 +587,6 @@ private fun CalendarWorkspace(
                                 // The final label pass below draws this above all event tracks.
                             }                        }
                     }
-                }
                 // Redraw labels after all event segments to prevent later line strokes from covering text.
                 if(scale>=2.4f) {
                     val monthOff=m.atDay(1).dayOfWeek.value%7
