@@ -2,6 +2,7 @@ package com.haplessyank.calendarwhiteboard
 
 import android.content.Context
 import android.os.Bundle
+import kotlinx.coroutines.delay
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -86,7 +87,7 @@ private fun AppRoot() {
     val context = LocalContext.current
     val homePrefs = remember { context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE) }
     var timelines by remember { mutableStateOf(loadTimelines(context)) }
-    var active by remember { mutableStateOf<Timeline?>(null) }
+    var active by remember { mutableStateOf<Timeline?>(timelines.firstOrNull { it.id == homePrefs.getString("active_timeline", null) }) }
     var appTheme by remember { mutableStateOf(homePrefs.getString("app_theme", "light") ?: "light") }
 
     if (active == null) {
@@ -97,7 +98,7 @@ private fun AppRoot() {
             lastId = homePrefs.getString("last_timeline", null),
             onOpen = { timeline ->
                 active = timeline
-                homePrefs.edit().putString("last_timeline", timeline.id).apply()
+                homePrefs.edit().putString("last_timeline", timeline.id).putString("active_timeline",timeline.id).apply()
             },
             onCreate = { name, first, last, columns ->
                 val item = Timeline(System.currentTimeMillis().toString(), name, first.toString(), last.toString(), columns, randomTimelineColor())
@@ -107,7 +108,7 @@ private fun AppRoot() {
                 timelines = timelines + item
                 saveTimelines(homePrefs, timelines)
                 active = item
-                homePrefs.edit().putString("last_timeline", item.id).apply()
+                homePrefs.edit().putString("last_timeline", item.id).putString("active_timeline",item.id).apply()
             },
             onOpenLast = {
                 val last = timelines.firstOrNull { it.id == homePrefs.getString("last_timeline", null) }
@@ -130,7 +131,7 @@ private fun AppRoot() {
             timeline = active!!,
             appTheme = appTheme,
             onThemeChange = { appTheme = it; homePrefs.edit().putString("app_theme", it).apply() },
-            onBack = { active = null },
+            onBack = { active = null; homePrefs.edit().remove("active_timeline").apply() },
             onRename = { newName ->
                 val updated = timelines.map { if (it.id == active!!.id) it.copy(name = newName) else it }
                 timelines = updated
@@ -172,6 +173,9 @@ private fun TimelineHome(
     var last by remember { mutableStateOf("2026-12") }
     var wholeYear by remember { mutableStateOf(false) }
     var yearInput by remember { mutableStateOf("2026") }
+    var sortMode by remember { mutableStateOf(context.getSharedPreferences("calendar_home",Context.MODE_PRIVATE).getString("timeline_sort","manual") ?: "manual") }
+    var sortExpanded by remember { mutableStateOf(false) }
+    var manualUnlocked by remember { mutableStateOf(false) }
     var draggedTimelineId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     var columns by remember { mutableIntStateOf(3) }
@@ -181,6 +185,7 @@ private fun TimelineHome(
     var confirmDelete by remember { mutableStateOf<Timeline?>(null) }
     val palette = listOf(0xFF7350B4.toInt(),0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFFFFC857.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFFFFCDD2.toInt(),0xFFFFE0B2.toInt(),0xFFFFF9C4.toInt(),0xFFDCEDC8.toInt(),0xFFB2DFDB.toInt(),0xFFB3E5FC.toInt(),0xFFC5CAE9.toInt(),0xFFE1BEE7.toInt(),0xFFF8BBD0.toInt())
     val lastTimeline = timelines.firstOrNull { it.id == lastId }
+    val displayedTimelines = when(sortMode) { "chronological" -> timelines.sortedWith(compareBy<Timeline>{it.first}.thenBy{it.name.lowercase(Locale.getDefault())}); "last" -> timelines.sortedByDescending{it.lastEdited}; "created" -> timelines.sortedByDescending{it.id.toLongOrNull()?:0L}; "alphabetical" -> timelines.sortedBy{it.name.lowercase(Locale.getDefault())}; else -> timelines }
 
     Column(Modifier.fillMaxSize().background(if(appTheme=="dark") Color(0xFF55585D) else Color(0xFFFAFAFA)).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=18.dp), horizontalAlignment=Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(104.dp), contentAlignment=Alignment.Center) {
@@ -215,7 +220,16 @@ private fun TimelineHome(
         Spacer(Modifier.height(27.dp))
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text("YOUR TIMELINES",fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=if(appTheme=="dark")Color(0xFFE0E0E0) else Color(0xFF777777),letterSpacing=1.6.sp)
-            Spacer(Modifier.weight(1f)); Text("${timelines.size}",fontSize=12.sp,color=if(appTheme=="dark")Color(0xFFE0E0E0) else Color.Gray)
+            Spacer(Modifier.weight(1f))
+            if(sortMode=="manual") TextButton(onClick={manualUnlocked=!manualUnlocked},contentPadding=PaddingValues(horizontal=7.dp,vertical=2.dp)) { Text(if(manualUnlocked)"✓ Lock order" else "↕ Unlock order",fontSize=11.sp,color=if(manualUnlocked)Color(0xFF27845A) else if(appTheme=="dark")Color.White else Color(0xFF455A64)) }
+            Box {
+                OutlinedButton(onClick={sortExpanded=true},contentPadding=PaddingValues(horizontal=9.dp,vertical=4.dp)) { Text("Sort: "+when(sortMode){"chronological"->"Chronological";"last"->"Last edited";"created"->"Creation date";"alphabetical"->"Alphabetical";else->"Manual"},fontSize=11.sp,maxLines=1);Text(" ▾",fontSize=10.sp) }
+                DropdownMenu(expanded=sortExpanded,onDismissRequest={sortExpanded=false}) {
+                    listOf("chronological" to "Chronological","last" to "Last edited","created" to "Creation date","alphabetical" to "Alphabetical","manual" to "Manual").forEach{(value,label)->DropdownMenuItem(text={Text(label)},onClick={sortMode=value;manualUnlocked=false;context.getSharedPreferences("calendar_home",Context.MODE_PRIVATE).edit().putString("timeline_sort",value).apply();sortExpanded=false})}
+                }
+            }
+            Spacer(Modifier.width(5.dp))
+            Text("${timelines.size}",fontSize=12.sp,color=if(appTheme=="dark")Color(0xFFE0E0E0) else Color.Gray)
         }
         Spacer(Modifier.height(12.dp))
         if(timelines.isEmpty()) Text("Your created timelines will appear here.",color=Color.Gray,modifier=Modifier.padding(vertical=28.dp))
@@ -223,28 +237,33 @@ private fun TimelineHome(
             val density=androidx.compose.ui.platform.LocalDensity.current
             val strideX=(maxWidth-20.dp)/3+10.dp;val strideY=92.dp
             Column {
-            timelines.chunked(3).forEach { items ->
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                items.forEach { item ->
-                    Box(Modifier.weight(1f).height(82.dp).background(Color(item.color),RoundedCornerShape(12.dp))
-                        .pointerInput(item.id) { detectTapGestures(onTap={onOpen(item)},onLongPress={editTarget=item;editName=item.name;editColor=item.color}) }
-                        .padding(10.dp),contentAlignment=Alignment.Center) {
-                        Text("≡",fontSize=19.sp,color=Color.White.copy(alpha=.9f),modifier=Modifier.align(Alignment.TopEnd).padding(3.dp).pointerInput(item.id,timelines) {
-                            detectDragGesturesAfterLongPress(onDragStart={draggedTimelineId=item.id;dragOffset=Offset.Zero},onDrag={change,amount->change.consume();dragOffset+=amount},onDragEnd={val from=timelines.indexOfFirst{it.id==item.id};if(from>=0){val dx=(dragOffset.x/with(density){strideX.toPx()}).roundToInt();val dy=(dragOffset.y/with(density){strideY.toPx()}).roundToInt();onReorder(item.id,(from+dy*3+dx).coerceIn(0,timelines.lastIndex))};draggedTimelineId=null;dragOffset=Offset.Zero},onDragCancel={draggedTimelineId=null;dragOffset=Offset.Zero})
-                        })
-                        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                            Text(item.name,fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1)
-                            Spacer(Modifier.height(7.dp))
-                            Text("${YearMonth.parse(item.first).format(DateTimeFormatter.ofPattern("MMM yyyy"))} – ${YearMonth.parse(item.last).format(DateTimeFormatter.ofPattern("MMM yyyy"))}",fontSize=9.sp,color=Color.White.copy(alpha=.92f),maxLines=1)
-                            Spacer(Modifier.height(7.dp))
-                            Text(formatEdited(item.lastEdited),fontSize=8.sp,color=Color.White.copy(alpha=.92f),maxLines=2,textAlign=TextAlign.Center)
+                displayedTimelines.chunked(3).forEach { items ->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        items.forEach { item ->
+                            val absoluteIndex=displayedTimelines.indexOfFirst{it.id==item.id}
+                            Box(Modifier.weight(1f).height(82.dp).background(Color(item.color),RoundedCornerShape(12.dp))
+                                .pointerInput(item.id,manualUnlocked,displayedTimelines) {
+                                    if(manualUnlocked) detectDragGesturesAfterLongPress(onDragStart={draggedTimelineId=item.id;dragOffset=Offset.Zero},onDrag={change,amount->change.consume();dragOffset+=amount},onDragEnd={
+                                        val dx=(dragOffset.x/with(density){strideX.toPx()}).roundToInt()
+                                        val dy=(dragOffset.y/with(density){strideY.toPx()}).roundToInt()
+                                        onReorder(item.id,(absoluteIndex+dy*3+dx).coerceIn(0,displayedTimelines.lastIndex));draggedTimelineId=null;dragOffset=Offset.Zero
+                                    },onDragCancel={draggedTimelineId=null;dragOffset=Offset.Zero})
+                                    else detectTapGestures(onTap={onOpen(item)},onLongPress={editTarget=item;editName=item.name;editColor=item.color})
+                                }.padding(10.dp),contentAlignment=Alignment.Center) {
+                                if(manualUnlocked) Text("⠿",fontSize=18.sp,color=Color.White.copy(alpha=.9f),modifier=Modifier.align(Alignment.TopEnd))
+                                Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                                    Text(item.name,fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1)
+                                    Spacer(Modifier.height(7.dp))
+                                    Text("${YearMonth.parse(item.first).format(DateTimeFormatter.ofPattern("MMM yyyy"))} – ${YearMonth.parse(item.last).format(DateTimeFormatter.ofPattern("MMM yyyy"))}",fontSize=9.sp,color=Color.White.copy(alpha=.92f),maxLines=1)
+                                    Spacer(Modifier.height(7.dp))
+                                    Text(formatEdited(item.lastEdited),fontSize=8.sp,color=Color.White.copy(alpha=.92f),maxLines=2,textAlign=TextAlign.Center)
+                                }
+                            }
                         }
+                        repeat(3-items.size) { Spacer(Modifier.weight(1f)) }
                     }
+                    Spacer(Modifier.height(10.dp))
                 }
-                repeat(3-items.size) { Spacer(Modifier.weight(1f)) }
-            }
-            Spacer(Modifier.height(10.dp))
-        }
             }
         }
         Spacer(Modifier.height(20.dp))
