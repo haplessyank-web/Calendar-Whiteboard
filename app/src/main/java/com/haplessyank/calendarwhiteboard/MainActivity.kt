@@ -532,7 +532,7 @@ private fun CalendarWorkspace(
                         val activeCount=events.count{date>=it.start&&date<=it.end}
                         val es=6f/scale.coerceAtLeast(1f).pow(.35f);val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
                         val diaryBottom=(ch-3.2f-activeCount*eg-es*.8f).coerceAtLeast(17f)
-                        if(entries.isNotEmpty()&&scale>=1.25f&&diaryBottom>17f){
+                        if(entries.isNotEmpty()&&scale>=1.25f&&diaryBottom>17f+holidayLines.size*6f+3f){
                             val left=x+14f;val right=x+cw-2f;val top=y+15f+holidayLines.size*6f;val bottom=y+diaryBottom
                             val band=(bottom-top)/entries.size
                             c.save();c.clipRect(left,top,right,bottom)
@@ -584,7 +584,7 @@ private fun CalendarWorkspace(
                                 }
                                 val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(availableWidth-5f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString()
                                 val centerX=x+segmentWidth/2f
-                                c.drawText(label,centerX,yy+titleSize*0.34f,eventTitlePaint)
+                                // The final label pass below draws this above all event tracks.
                             }                        }
                     }
                 }
@@ -706,13 +706,18 @@ private fun CalendarWorkspace(
 private fun loadTimelines(context: Context): List<Timeline> {
     val home = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE)
     val saved = home.getString("timelines", null)
-    if (!saved.isNullOrBlank()) return runCatching {
-        val a = JSONArray(saved)
-        (0 until a.length()).map { i ->
-            val o = a.getJSONObject(i)
-            Timeline(o.getString("id"),o.getString("name"),o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis()))
+    if (!saved.isNullOrBlank()) {
+        val existing=runCatching { val a=JSONArray(saved);(0 until a.length()).map { i -> val o=a.getJSONObject(i);Timeline(o.getString("id"),o.getString("name"),o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis())) } }.getOrDefault(emptyList())
+        if(!home.getBoolean("showcase_seeded",false)) {
+            if(existing.none{it.id=="showcase"||it.name=="Showcase Calendar"}) {
+                seedShowcaseData(context,"showcase")
+                val showcase=Timeline("showcase","Showcase Calendar","2026-01","2026-12",3,0xFF2878B8.toInt())
+                val updated=existing+showcase;saveTimelines(home,updated);home.edit().putBoolean("showcase_seeded",true).apply();return updated
+            }
+            home.edit().putBoolean("showcase_seeded",true).apply()
         }
-    }.getOrDefault(emptyList())
+        return existing
+    }
 
     // First install: seed a restrained, repeatable showcase. Existing legacy data is migrated untouched.
     val old = context.getSharedPreferences("calendar_notes", Context.MODE_PRIVATE)
@@ -730,7 +735,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
         demo.putString("date_shape_2026-04-06",JSONObject().put("shape","star").put("color",0xFFFFC857.toInt()).put("fill",true).toString())
         demo.putString("date_shape_2026-07-18",JSONObject().put("shape","triangle").put("color",0xFF27845A.toInt()).put("fill",false).toString())
         demo.apply();val showcase=Timeline(id,"Showcase Calendar",first,last,columns,0xFF2878B8.toInt());val initial=listOf(showcase)
-        saveTimelines(home,initial);home.edit().putString("last_timeline",id).apply();return initial
+        saveTimelines(home,initial);home.edit().putString("last_timeline",id).putBoolean("showcase_seeded",true).apply();return initial
     }
     // One-time migration: preserve the existing single-calendar data as the first timeline.
     val first = old.getString("first_month", "2026-01") ?: "2026-01"
@@ -819,4 +824,19 @@ private fun holidayLabels(date:LocalDate):List<String> {
         uk.filter{it.first==date}.forEach{labels.add("UK · "+it.second)}
     }
     return labels.distinct().take(2)
+}
+
+private fun seedShowcaseData(context:Context,id:String) {
+    val demo=context.getSharedPreferences("timeline_data_$id",Context.MODE_PRIVATE).edit()
+    demo.putString("first_month","2026-01").putString("last_month","2026-12").putInt("months_per_row",3)
+    demo.putString("notes_2026-01-01",listOf("A fresh year, a clean page, and a chance to make a few good plans.","Today I started using this calendar as a shared place for plans, memories, and the little details worth keeping. A few short notes on ordinary days, longer entries when something memorable happens, and events that connect several days without cluttering every square.").joinToString("\u001e"))
+    demo.putString("notes_2026-02-14","A quiet day together — dinner, a long walk, and no need to rush.")
+    demo.putString("notes_2026-04-06",listOf("Started a new project.","Made a list of the first steps, set a realistic pace, and left room to change the plan once I know more.").joinToString("\u001e"))
+    demo.putString("notes_2026-07-18","A full day out. Took photos, found a new place to eat, and came home tired in the best way.")
+    demo.putString("events",writeEvents(listOf(Event(1L,"New year plans",LocalDate.parse("2026-01-01"),LocalDate.parse("2026-01-04"),0xFF2878B8.toInt()),Event(2L,"Winter project",LocalDate.parse("2026-01-03"),LocalDate.parse("2026-01-10"),0xFF27845A.toInt()),Event(3L,"Spring weekend",LocalDate.parse("2026-04-10"),LocalDate.parse("2026-04-12"),0xFFB96B27.toInt()),Event(4L,"Summer break",LocalDate.parse("2026-07-18"),LocalDate.parse("2026-07-24"),0xFFB94350.toInt()),Event(5L,"Family visit",LocalDate.parse("2026-07-21"),LocalDate.parse("2026-07-23"),0xFF7986CB.toInt()))))
+    demo.putString("date_shape_2026-01-01",JSONObject().put("shape","circle").put("color",0xFF2878B8.toInt()).put("fill",false).toString())
+    demo.putString("date_shape_2026-02-14",JSONObject().put("shape","star").put("color",0xFFE05A5A.toInt()).put("fill",true).toString())
+    demo.putString("date_shape_2026-04-06",JSONObject().put("shape","star").put("color",0xFFFFC857.toInt()).put("fill",true).toString())
+    demo.putString("date_shape_2026-07-18",JSONObject().put("shape","triangle").put("color",0xFF27845A.toInt()).put("fill",false).toString())
+    demo.apply()
 }
