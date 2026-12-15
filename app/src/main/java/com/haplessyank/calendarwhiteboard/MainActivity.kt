@@ -220,6 +220,7 @@ private fun TimelineHome(
         Spacer(Modifier.height(27.dp))
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text("YOUR TIMELINES",fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=if(appTheme=="dark")Color(0xFFE0E0E0) else Color(0xFF777777),letterSpacing=1.6.sp)
+            Text("${timelines.size}",fontSize=12.sp,color=if(appTheme=="dark")Color(0xFFE0E0E0) else Color.Gray)
             Spacer(Modifier.weight(1f))
             if(sortMode=="manual") TextButton(onClick={manualUnlocked=!manualUnlocked},contentPadding=PaddingValues(horizontal=7.dp,vertical=2.dp)) { Text(if(manualUnlocked)"✓ Lock order" else "↕ Unlock order",fontSize=11.sp,color=if(manualUnlocked)Color(0xFF27845A) else if(appTheme=="dark")Color.White else Color(0xFF455A64)) }
             Box {
@@ -228,8 +229,6 @@ private fun TimelineHome(
                     listOf("chronological" to "Chronological","last" to "Last edited","created" to "Creation date","alphabetical" to "Alphabetical","manual" to "Manual").forEach{(value,label)->DropdownMenuItem(text={Text(label)},onClick={sortMode=value;manualUnlocked=false;context.getSharedPreferences("calendar_home",Context.MODE_PRIVATE).edit().putString("timeline_sort",value).apply();sortExpanded=false})}
                 }
             }
-            Spacer(Modifier.width(5.dp))
-            Text("${timelines.size}",fontSize=12.sp,color=if(appTheme=="dark")Color(0xFFE0E0E0) else Color.Gray)
         }
         Spacer(Modifier.height(12.dp))
         if(timelines.isEmpty()) Text("Your created timelines will appear here.",color=Color.Gray,modifier=Modifier.padding(vertical=28.dp))
@@ -555,7 +554,7 @@ private fun CalendarWorkspace(
                                 "star"->{val p=android.graphics.Path();for(k in 0..9){val angle=Math.PI/5*k-Math.PI/2;val rad=if(k%2==0)rr else rr*.45f;val px=cx+(rad*cos(angle)).toFloat();val py=cy+(rad*sin(angle)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}
                             }
                             val lum=.299*android.graphics.Color.red(color)+.587*android.graphics.Color.green(color)+.114*android.graphics.Color.blue(color)
-                            numberPaint.color=if(fill&&lum<145)android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                            numberPaint.color=if(fill){if(lum<145)android.graphics.Color.WHITE else android.graphics.Color.BLACK}else if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
                         }.also { if(it.isFailure) numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK }
                         else numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
                         c.drawText(d.toString(),cx,baseline,numberPaint)
