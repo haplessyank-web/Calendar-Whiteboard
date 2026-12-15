@@ -386,7 +386,7 @@ private fun CalendarWorkspace(
     var eventEndField by remember { mutableStateOf(TextFieldValue("")) }
     fun setEventDates(start:String,end:String) { val sd=start.filter{it.isDigit()}.take(8);val ed=end.filter{it.isDigit()}.take(8);eventStart=formatDateDigits(sd);eventEnd=formatDateDigits(ed);eventStartField=TextFieldValue(sd,selection=TextRange(sd.length));eventEndField=TextFieldValue(ed,selection=TextRange(ed.length)) }
     var eventColor by remember { mutableIntStateOf(0) }
-    val colors = listOf(0xFF7350B4.toInt(),0xFF237DBE.toInt(),0xFF28915A.toInt(),0xFFD27D23.toInt(),0xFFC3414B.toInt(),0xFF202020.toInt(),0xFF777777.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFFFFC857.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFFFFCDD2.toInt(),0xFFFFE0B2.toInt(),0xFFFFF9C4.toInt(),0xFFDCEDC8.toInt(),0xFFB2DFDB.toInt(),0xFFB3E5FC.toInt(),0xFFC5CAE9.toInt(),0xFFE1BEE7.toInt(),0xFFF8BBD0.toInt())
+    val colors = (listOf(0xFF7350B4.toInt(),0xFF237DBE.toInt(),0xFF28915A.toInt(),0xFFD27D23.toInt(),0xFFC3414B.toInt(),0xFF202020.toInt(),0xFF777777.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFFFFC857.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFFFFCDD2.toInt(),0xFFFFE0B2.toInt(),0xFFFFF9C4.toInt(),0xFFDCEDC8.toInt(),0xFFB2DFDB.toInt(),0xFFB3E5FC.toInt(),0xFFC5CAE9.toInt(),0xFFE1BEE7.toInt(),0xFFF8BBD0.toInt())+events.map{it.color}).distinct()
 
     var viewportSize by remember(timeline.id) { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val density=androidx.compose.ui.platform.LocalDensity.current
@@ -405,6 +405,7 @@ private fun CalendarWorkspace(
     var saveStatus by remember { mutableStateOf("All edits saved") }
     fun commitDiary() { val d=selectedDate ?: return; val cleaned=draft.lines().map{it.trim().removePrefix("•").trim()}.filter{it.isNotBlank()}.take(3); notes=cleaned;storeNotes(prefs,d,cleaned);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched() }
     fun saveNow() { if(showNotes){commitDiary();showNotes=false}; prefs.edit().commit(); dirty=false; saveStatus="All edits saved" }
+    LaunchedEffect(dirty,showNotes,draft) { if(dirty||showNotes) { delay(30_000); if(showNotes) { commitDiary(); showNotes=false }; prefs.edit().commit();dirty=false;saveStatus="All edits saved" } }
     fun requestLeave() { if(showNotes){commitDiary();showNotes=false}; if(dirty) showLeavePrompt=true else onBack() }
     fun shiftBoard(dx:Float,dy:Float) {
         val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val rows=(count+columns-1)/columns
@@ -484,7 +485,7 @@ private fun CalendarWorkspace(
                                     if(lane in active.indices && kotlin.math.abs(localY-lineY)<=hitTolerance) {
                                         val ev=active[lane]
                                         editingEventId=ev.id;eventName=ev.title;setEventDates(ev.start.toString(),ev.end.toString())
-                                        eventColor=colors.indexOf(ev.color).takeIf{it>=0}?:0;selectedDate=date;showEvent=true
+                                        eventColor=colors.indexOf(ev.color).coerceAtLeast(0);selectedDate=date;showEvent=true
                                     }
                                 }
                             }
