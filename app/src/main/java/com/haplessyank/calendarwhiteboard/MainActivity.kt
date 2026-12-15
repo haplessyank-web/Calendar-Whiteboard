@@ -112,7 +112,7 @@ private fun AppRoot() {
             },
             onOpenLast = {
                 val last = timelines.firstOrNull { it.id == homePrefs.getString("last_timeline", null) }
-                if (last != null) active = last
+                if (last != null) { active = last; homePrefs.edit().putString("active_timeline",last.id).apply() }
             },
             onUpdate = { changed ->
                 timelines = timelines.map { if (it.id == changed.id) changed else it }
