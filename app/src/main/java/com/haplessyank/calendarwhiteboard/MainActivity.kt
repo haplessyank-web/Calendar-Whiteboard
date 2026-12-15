@@ -541,19 +541,37 @@ private fun CalendarWorkspace(
                         val date=m.atDay(d); val slot=off+d-1; val x=l+(slot%7)*cw; val y=t+34+(slot/7)*ch
                         if (selectedDate==date) { c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueFill); c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueBorder) }
                         val shapeRaw=prefs.getString("date_shape_$date",null)
-                        if(shapeRaw!=null) runCatching { val so=JSONObject(shapeRaw); val sh=so.optString("shape","none"); val sc=android.graphics.Paint(3).apply{color=so.optInt("color",0xFFD63B35.toInt());style=if(so.optBoolean("fill",false))android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE;strokeWidth=2.2f};val cx=x+10f;val cy=y+9f;val rr=7f; when(sh){"circle"->c.drawCircle(cx,cy,rr,sc);"square"->c.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,sc);"triangle"->{val p=android.graphics.Path().apply{moveTo(cx,cy-rr);lineTo(cx+rr,cy+rr);lineTo(cx-rr,cy+rr);close()};c.drawPath(p,sc)};"hexagon"->{val p=android.graphics.Path();for(k in 0..5){val a=Math.PI/3*k-Math.PI/6;val px=cx+(rr*cos(a)).toFloat();val py=cy+(rr*sin(a)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)};"star"->{val p=android.graphics.Path();for(k in 0..9){val a=Math.PI/5*k-Math.PI/2;val rad=if(k%2==0)rr else rr*.45f;val px=cx+(rad*cos(a)).toFloat();val py=cy+(rad*sin(a)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}} }
-                        // Date numbers remain fixed in the upper-left corner at every zoom level.
-                        c.drawText(d.toString(),x+4,y+13,small)
-                         val holidayLines=holidayLabels(date).take(2)
-                         holidayLines.forEachIndexed{hi,label->holidayPaint.textSize=5.4f;val fitted=android.text.TextUtils.ellipsize(label,holidayPaint,cw-6f,android.text.TextUtils.TruncateAt.END).toString();c.drawText(fitted,x+3f,y+20f+hi*6f,holidayPaint)}
-
+                        val numberPaint=android.text.TextPaint(3).apply{textSize=10f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)}
+                        val cx=x+10f;val cy=y+9.5f;val baseline=cy+3.5f
+                        if(shapeRaw!=null) runCatching {
+                            val so=JSONObject(shapeRaw);val sh=so.optString("shape","none");val fill=so.optBoolean("fill",false);val color=so.optInt("color",0xFFD63B35.toInt())
+                            val sc=android.graphics.Paint(3).apply{this.color=color;style=if(fill)android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE;strokeWidth=1.5f}
+                            val rr=8.8f
+                            when(sh) {
+                                "circle"->c.drawCircle(cx,cy,rr,sc)
+                                "square"->c.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,sc)
+                                "triangle"->{val p=android.graphics.Path().apply{moveTo(cx,cy-rr);lineTo(cx+rr,cy+rr);lineTo(cx-rr,cy+rr);close()};c.drawPath(p,sc)}
+                                "hexagon"->{val p=android.graphics.Path();for(k in 0..5){val angle=Math.PI/3*k-Math.PI/6;val px=cx+(rr*cos(angle)).toFloat();val py=cy+(rr*sin(angle)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}
+                                "star"->{val p=android.graphics.Path();for(k in 0..9){val angle=Math.PI/5*k-Math.PI/2;val rad=if(k%2==0)rr else rr*.45f;val px=cx+(rad*cos(angle)).toFloat();val py=cy+(rad*sin(angle)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}
+                            }
+                            val lum=.299*android.graphics.Color.red(color)+.587*android.graphics.Color.green(color)+.114*android.graphics.Color.blue(color)
+                            numberPaint.color=if(fill&&lum<145)android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                        }.also { if(it.isFailure) numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK }
+                        else numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                        c.drawText(d.toString(),cx,baseline,numberPaint)
+                        val holidayLines=holidayLabels(date)
+                        val holidayPaint=android.text.TextPaint(3).apply{color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK;textSize=3.7f;textAlign=android.graphics.Paint.Align.RIGHT}
+                        val holidayRows=mutableListOf<String>()
+                        holidayLines.forEach { label -> var current="";label.split(Regex("\\s+")).forEach { word -> val candidate=if(current.isEmpty())word else "$current $word";if(holidayPaint.measureText(candidate)<=cw-21f)current=candidate else {if(current.isNotEmpty())holidayRows.add(current);current=word} };if(current.isNotEmpty())holidayRows.add(current) }
+                        holidayRows.forEachIndexed{hi,line->c.drawText(line,x+cw-2f,y+7.5f+hi*4.1f,holidayPaint)}
+                        val holidayHeight=if(holidayRows.isEmpty())0f else 7.5f+holidayRows.size*4.1f
                         // Restored compact diary preview from the pre-inline-editor build.
                         val entries=noteContent[date].orEmpty().take(3)
                         val activeCount=events.count{date>=it.start&&date<=it.end}
                         val es=6f/scale.coerceAtLeast(1f).pow(.35f);val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
                         val diaryBottom=(ch-3.2f-activeCount*eg-es*.8f).coerceAtLeast(17f)
-                        if(entries.isNotEmpty()&&scale>=1.25f&&diaryBottom>17f+holidayLines.size*6f+3f){
-                            val left=x+14f;val right=x+cw-2f;val top=y+15f+holidayLines.size*6f;val bottom=y+diaryBottom
+                        if(entries.isNotEmpty()&&scale>=1.25f&&diaryBottom>maxOf(17f,holidayHeight+2f)){
+                            val left=x+2f;val right=x+cw-2f;val top=y+maxOf(15f,holidayHeight+2f);val bottom=y+diaryBottom
                             val band=(bottom-top)/entries.size
                             c.save();c.clipRect(left,top,right,bottom)
                             entries.forEachIndexed{ei,entry->
