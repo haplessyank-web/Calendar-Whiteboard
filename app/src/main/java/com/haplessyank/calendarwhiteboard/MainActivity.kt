@@ -849,21 +849,44 @@ private fun observedDate(date:LocalDate)=when(date.dayOfWeek){DayOfWeek.SATURDAY
 private fun nthWeekday(year:Int,month:Int,day:DayOfWeek,n:Int)=LocalDate.of(year,month,1).with(TemporalAdjusters.dayOfWeekInMonth(n,day))
 private fun lastWeekday(year:Int,month:Int,day:DayOfWeek)=LocalDate.of(year,month,1).with(TemporalAdjusters.lastInMonth(day))
 private fun holidayLabels(date:LocalDate):List<String> {
-    val labels=mutableListOf<String>();val year=date.year
-    for(y in (year-1)..(year+1)) {
-        val us=mutableListOf<Pair<LocalDate,String>>()
-        listOf(1 to (1 to "New Year’s Day"),6 to (19 to "Juneteenth"),7 to (4 to "Independence Day"),11 to (11 to "Veterans Day"),12 to (25 to "Christmas Day")).forEach{(month,pair)->us.add(observedDate(LocalDate.of(y,month,pair.first)) to pair.second)}
-        us.add(nthWeekday(y,1,DayOfWeek.MONDAY,3) to "Martin Luther King Jr. Day");us.add(nthWeekday(y,2,DayOfWeek.MONDAY,3) to "Presidents’ Day");us.add(lastWeekday(y,5,DayOfWeek.MONDAY) to "Memorial Day");us.add(nthWeekday(y,9,DayOfWeek.MONDAY,1) to "Labor Day");us.add(nthWeekday(y,10,DayOfWeek.MONDAY,2) to "Columbus Day");us.add(nthWeekday(y,11,DayOfWeek.THURSDAY,4) to "Thanksgiving")
-        us.filter{it.first==date}.forEach{labels.add("US · "+it.second)}
-        val easter=easterSunday(y);val uk=mutableListOf<Pair<LocalDate,String>>()
-        uk.add(observedDate(LocalDate.of(y,1,1)) to "New Year’s Day");uk.add(easter.minusDays(2) to "Good Friday");uk.add(easter.plusDays(1) to "Easter Monday");uk.add(nthWeekday(y,5,DayOfWeek.MONDAY,1) to "Early May Bank Holiday");uk.add(lastWeekday(y,5,DayOfWeek.MONDAY) to "Spring Bank Holiday");uk.add(lastWeekday(y,8,DayOfWeek.MONDAY) to "Summer Bank Holiday")
-        uk.add(LocalDate.of(y,12,25) to "Christmas Day");uk.add(LocalDate.of(y,12,26) to "Boxing Day");uk.add(observedDate(LocalDate.of(y,1,2)) to "Scotland · 2nd January");uk.add(observedDate(LocalDate.of(y,11,30)) to "Scotland · St Andrew’s Day");uk.add(observedDate(LocalDate.of(y,3,17)) to "N. Ireland · St Patrick’s Day");uk.add(observedDate(LocalDate.of(y,7,12)) to "N. Ireland · Orangemen’s Day")
-        if(date.monthValue==12&&date.dayOfMonth in 25..31){val christmas=LocalDate.of(y,12,25);val boxing=LocalDate.of(y,12,26);if(christmas.dayOfWeek==DayOfWeek.SATURDAY){uk.add(LocalDate.of(y,12,27) to "Christmas Day");uk.add(LocalDate.of(y,12,28) to "Boxing Day")}else if(christmas.dayOfWeek==DayOfWeek.SUNDAY){uk.add(LocalDate.of(y,12,27) to "Christmas Day");if(boxing.dayOfWeek==DayOfWeek.MONDAY)uk.add(boxing to "Boxing Day")else uk.add(LocalDate.of(y,12,28) to "Boxing Day")}else if(boxing.dayOfWeek==DayOfWeek.SATURDAY)uk.add(LocalDate.of(y,12,28) to "Boxing Day")else if(boxing.dayOfWeek==DayOfWeek.SUNDAY)uk.add(LocalDate.of(y,12,27) to "Boxing Day")}
-        uk.filter{it.first==date}.forEach{labels.add("UK · "+it.second)}
-    }
-    return labels.distinct().take(2)
+    val y=date.year;val easter=easterSunday(y)
+    val holidays=mutableListOf<Pair<LocalDate,String>>()
+    holidays.add(observedDate(LocalDate.of(y,1,1)) to "New Year’s Day")
+    holidays.add(observedDate(LocalDate.of(y,6,19)) to "Juneteenth")
+    holidays.add(observedDate(LocalDate.of(y,7,4)) to "Independence Day")
+    holidays.add(observedDate(LocalDate.of(y,11,11)) to "Veterans Day")
+    holidays.add(observedDate(LocalDate.of(y,12,25)) to "Christmas Day")
+    holidays.add(nthWeekday(y,1,DayOfWeek.MONDAY,3) to "Martin Luther King Jr. Day")
+    holidays.add(nthWeekday(y,2,DayOfWeek.MONDAY,3) to "Presidents’ Day")
+    holidays.add(lastWeekday(y,5,DayOfWeek.MONDAY) to "Memorial Day")
+    holidays.add(nthWeekday(y,9,DayOfWeek.MONDAY,1) to "Labor Day")
+    holidays.add(nthWeekday(y,10,DayOfWeek.MONDAY,2) to "Columbus Day")
+    holidays.add(nthWeekday(y,11,DayOfWeek.THURSDAY,4) to "Thanksgiving")
+    holidays.add(easter.minusDays(47) to "Mardi Gras")
+    holidays.add(easter.minusDays(46) to "Ash Wednesday")
+    holidays.add(easter.minusDays(2) to "Good Friday")
+    holidays.add(easter to "Easter Sunday")
+    holidays.add(easter.plusDays(1) to "Easter Monday")
+    holidays.add(LocalDate.of(y,2,2) to "Groundhog Day")
+    holidays.add(LocalDate.of(y,2,14) to "Valentine’s Day")
+    holidays.add(LocalDate.of(y,4,1) to "April Fools’ Day")
+    holidays.add(LocalDate.of(y,10,31) to "Halloween")
+    holidays.add(LocalDate.of(y,11,1) to "All Saints’ Day")
+    holidays.add(LocalDate.of(y,11,2) to "All Souls’ Day")
+    holidays.add(LocalDate.of(y,12,24) to "Christmas Eve")
+    holidays.add(LocalDate.of(y,12,26) to "Boxing Day")
+    holidays.add(LocalDate.of(y,12,31) to "New Year’s Eve")
+    holidays.add(nthWeekday(y,5,DayOfWeek.SUNDAY,2) to "Mother’s Day")
+    holidays.add(nthWeekday(y,6,DayOfWeek.SUNDAY,3) to "Father’s Day")
+    holidays.add(nthWeekday(y,5,DayOfWeek.MONDAY,1) to "Early May Bank Holiday")
+    holidays.add(lastWeekday(y,5,DayOfWeek.MONDAY) to "Spring Bank Holiday")
+    holidays.add(lastWeekday(y,8,DayOfWeek.MONDAY) to "Summer Bank Holiday")
+    holidays.add(LocalDate.of(y,3,20) to "Spring equinox · Spring begins")
+    holidays.add(LocalDate.of(y,6,20) to "Summer solstice · Summer begins")
+    holidays.add(LocalDate.of(y,9,22) to "Autumn equinox · Autumn begins")
+    holidays.add(LocalDate.of(y,12,21) to "Winter solstice · Winter begins")
+    return holidays.filter{it.first==date}.map{it.second}.distinct()
 }
-
 private fun seedShowcaseData(context:Context,id:String) {
     val demo=context.getSharedPreferences("timeline_data_$id",Context.MODE_PRIVATE).edit()
     demo.putString("first_month","2026-01").putString("last_month","2026-12").putInt("months_per_row",3)
