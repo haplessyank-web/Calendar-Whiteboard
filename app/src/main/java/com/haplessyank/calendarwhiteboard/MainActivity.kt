@@ -407,14 +407,20 @@ private fun CalendarWorkspace(
     val density=androidx.compose.ui.platform.LocalDensity.current
     val barMonthHeight=38f*7f+34f
     val barRows=(count+columns-1)/columns
-    val verticalContent=(72f+barRows*(barMonthHeight+24f)-24f+barMonthHeight)*scale
-    val horizontalContent=(columns*(44f*7f+48f)-48f+2f*44f*7f)*scale
+    val gridWidth=columns*(44f*7f+48f)-48f
+    val gridHeight=72f+barRows*(barMonthHeight+24f)-24f
+    val gridLeft=44f*7f
+    val gridTop=barMonthHeight/2f+72f
+    val gridRangeY=(gridHeight-72f+barMonthHeight/2f)
+    val verticalContent=gridHeight*scale
+    val horizontalContent=gridWidth*scale
     val verticalRange=(verticalContent-viewportSize.height).coerceAtLeast(0f)
     val horizontalRange=(horizontalContent-viewportSize.width).coerceAtLeast(0f)
     val verticalThumb=(viewportSize.height/verticalContent.coerceAtLeast(1f)).coerceIn(0.035f,1f)
-    val horizontalThumb=(viewportSize.width/horizontalContent.coerceAtLeast(1f)).coerceIn(0.035f,1f)
-    val verticalThumbPos=if(verticalRange>0f)(-offset.y/verticalRange).coerceIn(0f,1f) else 0f
-    val horizontalThumbPos=if(horizontalRange>0f)(-offset.x/horizontalRange).coerceIn(0f,1f) else 0f
+    val horizontalTrackWidth=(viewportSize.width-312f*density.density).coerceAtLeast(60f)
+    val horizontalThumb=(horizontalTrackWidth/horizontalContent.coerceAtLeast(1f)).coerceIn(0.035f,1f)
+    val verticalThumbPos=if(verticalRange>0f)((-offset.y-gridTop*scale)/verticalRange).coerceIn(0f,1f) else 0f
+    val horizontalThumbPos=if(horizontalRange>0f)((-offset.x-gridLeft*scale)/horizontalRange).coerceIn(0f,1f) else 0f
     var dirty by remember(timeline.id) { mutableStateOf(false) }
     var showLeavePrompt by remember { mutableStateOf(false) }
     var saveStatus by remember { mutableStateOf("All edits saved") }
@@ -424,10 +430,11 @@ private fun CalendarWorkspace(
     fun requestLeave() { if(showNotes){commitDiary();showNotes=false}; if(dirty) showLeavePrompt=true else onBack() }
     fun shiftBoard(dx:Float,dy:Float) {
         val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val rows=(count+columns-1)/columns
-        val contentW=(columns*(mw+gap)-gap+2f*mw)*scale
-        val contentH=(72f+rows*(mh+24f)-24f+mh)*scale
-        val maxX=(contentW-viewportSize.width).coerceAtLeast(0f);val maxY=(contentH-viewportSize.height).coerceAtLeast(0f)
-        offset=Offset(if(maxX==0f)(viewportSize.width-contentW)/2f else (offset.x+dx).coerceIn(-maxX,0f),if(maxY==0f)(viewportSize.height-contentH)/2f else (offset.y+dy).coerceIn(-maxY,0f))
+        val gridW=(columns*(mw+gap)-gap)*scale;val gridH=(72f+rows*(mh+24f)-24f)*scale
+        val left=mw*scale;val top=(mh/2f+72f)*scale
+        val minX=viewportSize.width-gridW-left;val maxX=-left
+        val minY=viewportSize.height-gridH-top;val maxY=-top
+        offset=Offset(if(gridW<=viewportSize.width)(viewportSize.width-gridW)/2f-left else (offset.x+dx).coerceIn(minX,maxX),if(gridH<=viewportSize.height)(viewportSize.height-gridH)/2f-top else (offset.y+dy).coerceIn(minY,maxY))
     }
     BackHandler { requestLeave() }
     val boardBg = if(appTheme=="dark") Color(0xFF55585D) else Color.White
@@ -454,8 +461,9 @@ private fun CalendarWorkspace(
                     val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val xMargin=mw;val yMargin=mh/2f;val heading=72f
                     val rows=(count+columns-1)/columns
                     val bw=columns*(mw+gap)-gap+2f*xMargin;val bh=heading+rows*(mh+24f)-24f+2f*yMargin
-                    val sw=bw*s;val sh=bh*s;val vw=viewportSize.width.toFloat();val vh=viewportSize.height.toFloat()
-                    next=Offset(if(sw<=vw)(vw-sw)/2f else next.x.coerceIn(vw-sw,0f),if(sh<=vh)(vh-sh)/2f else next.y.coerceIn(vh-sh,0f))
+                    val sw=columns*(mw+gap)-gap;val sh=heading+rows*(mh+24f)-24f;val vw=viewportSize.width.toFloat();val vh=viewportSize.height.toFloat()
+                    val left=mw;val top=mh/2f+heading
+                    next=Offset(if(sw*s<=vw)(vw-sw*s)/2f-left*s else next.x.coerceIn(vw-(left+sw)*s,-left*s),if(sh*s<=vh)(vh-sh*s)/2f-top*s else next.y.coerceIn(vh-(top+sh)*s,-top*s))
                     offset=next;scale=s
                 }
             }
@@ -544,7 +552,7 @@ private fun CalendarWorkspace(
                 val boardWidth=columns*(44f*7f+48f)-48f
                 val boardHeight=heading+((count+columns-1)/columns)*(38f*7f+34f+24f)-24f
                 val paper=android.graphics.Paint(3).apply{color=if(appTheme=="dark")android.graphics.Color.rgb(85,88,93) else android.graphics.Color.WHITE}
-                c.drawRect(xMargin,yMargin,xMargin+boardWidth,yMargin+boardHeight,paper)
+                c.drawRect(0f,0f,2f*xMargin+boardWidth,2f*yMargin+boardHeight,paper)
                 c.translate(xMargin,yMargin)
                 val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
                 val boardWidth=columns*(mw+gap)-gap
