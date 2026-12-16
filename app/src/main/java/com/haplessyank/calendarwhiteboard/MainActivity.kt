@@ -383,7 +383,7 @@ private fun CalendarWorkspace(
     var noteDates by remember(timeline.id) { mutableStateOf(noteDateSet(prefs)) }
     var noteContent by remember(timeline.id) { mutableStateOf(loadNoteContent(prefs)) }
     var photoContent by remember(timeline.id) { mutableStateOf(loadPhotoContent(prefs)) }
-    var photoBitmaps by remember(timeline.id) { mutableStateOf<Map<LocalDate,Bitmap>>(emptyMap()) }
+    var photoBitmaps by remember(timeline.id) { mutableStateOf<Map<LocalDate,List<Bitmap>>>(emptyMap()) }
     var photoIndexByDate by remember(timeline.id) { mutableStateOf<Map<LocalDate,Int>>(emptyMap()) }
     var notes by remember { mutableStateOf(listOf<String>()) }
     var draft by remember { mutableStateOf("") }
@@ -440,7 +440,7 @@ private fun CalendarWorkspace(
     val verticalThumbPos=if(verticalRange>0f)((maxOffsetY-offset.y)/verticalRange).coerceIn(0f,1f) else 0f
     val horizontalThumbPos=if(horizontalRange>0f)((maxOffsetX-offset.x)/horizontalRange).coerceIn(0f,1f) else 0f
     LaunchedEffect(photoContent) {
-        val loaded=withContext(Dispatchers.IO) { photoContent.mapNotNull { (date,uris) -> uris.firstOrNull()?.let { uri -> decodePhotoThumbnail(context,uri)?.let { date to it } } }.toMap() }
+        val loaded=withContext(Dispatchers.IO) { photoContent.mapNotNull { (date,uris) -> val images=uris.mapNotNull { decodePhotoThumbnail(context,it) }; if(images.isEmpty()) null else date to images }.toMap() }
         photoBitmaps=loaded
     }
     var dirty by remember(timeline.id) { mutableStateOf(false) }
@@ -563,7 +563,9 @@ private fun CalendarWorkspace(
                 val goldFill = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(93,78,49) else android.graphics.Color.rgb(255,248,225) }
                 val goldBorder = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(222,178,88) else android.graphics.Color.rgb(190,125,25); style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f }
                 val marker = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(40,145,90) }
-                val holidayPaint = android.text.TextPaint(3).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=3.7f; textAlign=android.graphics.Paint.Align.RIGHT; typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL) }
+                val holidayPaint = android.text.TextPaint(3).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=3.7f; textAlign=android.graphics.Paint.Align.LEFT; typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL) }
+                val holidayEmojiPaint = android.text.TextPaint(3).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=4.7f; textAlign=android.graphics.Paint.Align.LEFT }
+                val photoPaint = android.graphics.Paint(3).apply { isFilterBitmap=true; isAntiAlias=true }
                 val dateNumberPaint=android.text.TextPaint(3).apply{textSize=8.6f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)}
                  val notePaint = android.text.TextPaint(3).apply {
                     color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.rgb(45, 55, 65)
@@ -626,36 +628,75 @@ private fun CalendarWorkspace(
                         else numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
                         c.drawText(d.toString(),cx,baseline,numberPaint)
                         val holidayLines=holidayCache[date].orEmpty()
-                         holidayPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
-                         holidayPaint.textSize=if(holidayLines.any{it.length>18}||holidayLines.size>1)3.0f else 3.7f
-                         val holidayRows=mutableListOf<String>()
-                         holidayLines.forEach { label -> var current="";label.split(Regex("\\s+")).forEach { word -> val candidate=if(current.isEmpty())word else "$current $word";if(holidayPaint.measureText(candidate)<=cw-25f)current=candidate else {if(current.isNotEmpty())holidayRows.add(current);current=word} };if(current.isNotEmpty())holidayRows.add(current) }
-                         if(holidayRows.size>3)holidayPaint.textSize=2.6f
-                         holidayRows.forEachIndexed{hi,line->c.drawText(line,x+cw-2f,y+7.0f+hi*(holidayPaint.textSize+0.5f),holidayPaint)}
-                         val holidayHeight=if(holidayRows.isEmpty())0f else 7.0f+holidayRows.size*(holidayPaint.textSize+0.5f)
-                        // Restored compact diary preview from the pre-inline-editor build.
-                        val entries=noteContent[date].orEmpty().take(3)
-                        val activeCount=events.count{date>=it.start&&date<=it.end}
-                        val es=6f/scale.coerceAtLeast(1f).pow(.35f);val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
-                        val diaryBottom=(ch-3.2f-activeCount*eg-es*.8f).coerceAtLeast(17f)
-                        if(entries.isNotEmpty()&&scale>=1.25f&&diaryBottom>maxOf(17f,holidayHeight+2f)){
-                            val left=x+2f;val right=x+cw-2f;val top=y+maxOf(15f,holidayHeight+2f);val bottom=y+diaryBottom
-                            val band=(bottom-top)/entries.size
-                            c.save();c.clipRect(left,top,right,bottom)
-                            entries.forEachIndexed{ei,entry->
-                                val words=("• "+entry.replace("\r"," ").replace("\n"," ")).split(Regex("\\s+")).filter{it.isNotBlank()}
-                                var size=4.6f;notePaint.textSize=size;notePaint.textScaleX=1f;notePaint.textAlign=android.graphics.Paint.Align.CENTER
-                                val maxW=right-left-4f;val lines=mutableListOf<String>();var current=""
-                                words.forEach{word->val cand=if(current.isEmpty())word else "$current $word"
-                                    if(notePaint.measureText(cand)<=maxW)current=cand else{if(current.isNotEmpty())lines.add(current);current=android.text.TextUtils.ellipsize(word,notePaint,maxW,android.text.TextUtils.TruncateAt.END).toString()}}
-                                if(current.isNotEmpty())lines.add(current)
-                                if(lines.isEmpty())return@forEachIndexed
-                                size=minOf(size,((band-2f)/(lines.size*1.18f)).coerceAtLeast(1.8f));notePaint.textSize=size
-                                val lh=size*1.18f;var base=y+15f+ei*band+(band-lines.size*lh)/2f+size
-                                lines.forEach{c.drawText(it,(left+right)/2f,base,notePaint);base+=lh}
+                        holidayPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                        holidayEmojiPaint.color=holidayPaint.color
+                        var holidayRow=0
+                        holidayLines.forEach { label ->
+                            if(label.contains(" · ")) {
+                                val halves=label.split(" · ",limit=2)
+                                val first=halves[0].trim()
+                                val emoji=first.substringBefore(" ")
+                                val words=first.substringAfter(" ", "")
+                                val second=halves.getOrElse(1){""}
+                                holidayEmojiPaint.textSize=4.7f;holidayPaint.textSize=3.5f
+                                val firstWidth=holidayEmojiPaint.measureText(emoji)+1f+holidayPaint.measureText(words)
+                                val startX=x+(cw-firstWidth)/2f
+                                val base=y+7f+holidayRow*5.3f
+                                c.drawText(emoji,startX,base,holidayEmojiPaint)
+                                c.drawText(words,startX+holidayEmojiPaint.measureText(emoji)+1f,base,holidayPaint)
+                                holidayRow++
+                                holidayPaint.textAlign=android.graphics.Paint.Align.CENTER
+                                c.drawText(second,x+cw/2f,y+7f+holidayRow*5.3f,holidayPaint)
+                                holidayPaint.textAlign=android.graphics.Paint.Align.LEFT
+                                holidayRow++
+                            } else {
+                                val emoji=label.substringBefore(" ")
+                                val words=label.substringAfter(" ","")
+                                holidayEmojiPaint.textSize=4.7f
+                                val emojiWidth=holidayEmojiPaint.measureText(emoji)
+                                var size=3.7f;holidayPaint.textSize=size
+                                val available=(cw-4f-emojiWidth-1f).coerceAtLeast(4f)
+                                while(size>1.8f&&holidayPaint.measureText(words)>available){size-=0.2f;holidayPaint.textSize=size}
+                                val base=y+7f+holidayRow*5.3f
+                                c.drawText(emoji,x+2f,base,holidayEmojiPaint)
+                                c.drawText(words,x+2f+emojiWidth+1f,base,holidayPaint)
+                                holidayRow++
                             }
-                            c.restore()
-                        }else if(date in noteDates)c.drawCircle(x+cw-6,y+7,2.5f,marker)
+                        }
+                        val holidayHeight=if(holidayRow==0)0f else holidayRow*5.3f
+                        val entries=noteContent[date].orEmpty().firstOrNull().orEmpty()
+                        val activeCount=events.count{date>=it.start&&date<=it.end}
+                        val es=6f/scale.coerceAtLeast(1f).pow(.35f)
+                        val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
+                        val diaryBottom=(ch-3.2f-activeCount*eg-es*.8f).coerceAtLeast(17f)
+                        val contentTop=y+maxOf(15f,holidayHeight+2f)
+                        val contentBottom=y+diaryBottom
+                        val photoBox=android.graphics.RectF(x+2f,contentTop,x+12f,contentBottom)
+                        val availablePhotos=photoBitmaps[date].orEmpty()
+                        if(scale>=1.25f&&availablePhotos.isNotEmpty()&&photoBox.height()>3f){
+                            val photoIndex=(photoIndexByDate[date]?:0).coerceIn(0,availablePhotos.lastIndex)
+                            val bitmap=availablePhotos[photoIndex]
+                            val ratio=minOf(photoBox.width()/bitmap.width.toFloat(),photoBox.height()/bitmap.height.toFloat())
+                            val dw=bitmap.width*ratio;val dh=bitmap.height*ratio
+                            val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
+                            c.drawBitmap(bitmap,null,dest,photoPaint)
+                        }
+                        if(entries.isNotBlank()&&scale>=1.25f&&contentBottom>contentTop+1f){
+                            val diaryLeft=x+14f;val diaryRight=x+cw-2f
+                            val maxW=(diaryRight-diaryLeft).toInt().coerceAtLeast(4)
+                            val maxH=(contentBottom-contentTop).toInt().coerceAtLeast(2)
+                            var size=4.6f
+                            var layout:android.text.StaticLayout
+                            do {
+                                notePaint.textSize=size;notePaint.textScaleX=1f;notePaint.textAlign=android.graphics.Paint.Align.LEFT
+                                layout=android.text.StaticLayout.Builder.obtain(entries,0,entries.length,notePaint,maxW)
+                                    .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
+                                    .setLineSpacing(0f,1.0f).setIncludePad(false).build()
+                                if(layout.height<=maxH||size<=1.5f)break
+                                size-=0.2f
+                            } while(size>1.5f)
+                            c.save();c.clipRect(diaryLeft,contentTop,diaryRight,contentBottom);c.translate(diaryLeft,contentTop);layout.draw(c);c.restore()
+                        } else if(date in noteDates)c.drawCircle(x+cw-6,y+7,2.5f,marker)
 
                     }
 
