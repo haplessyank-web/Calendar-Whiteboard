@@ -506,7 +506,7 @@ private fun CalendarWorkspace(
                                 val date=month.atDay(day)
                                 selectedDate=date;selectedMonth=null
                                 val dayPhotos=photoContent[date].orEmpty()
-                                if(x%cw<12f&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;photoIndexByDate=photoIndexByDate+(date to ((current+1)%dayPhotos.size))}
+                                if(x%cw<12f&&gy%ch>=20f&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;photoIndexByDate=photoIndexByDate+(date to ((current+1)%dayPhotos.size))}
                             }
                         }
                     }
@@ -674,7 +674,7 @@ private fun CalendarWorkspace(
                         val es=6f/scale.coerceAtLeast(1f).pow(.35f)
                         val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
                         val diaryBottom=(ch-3.2f-activeCount*eg-es*.8f).coerceAtLeast(17f)
-                        val contentTop=y+maxOf(15f,holidayHeight+2f)
+                        val contentTop=y+maxOf(20f,holidayHeight+2f)
                         val contentBottom=y+diaryBottom
                         val photoBox=android.graphics.RectF(x+2f,contentTop,x+12f,contentBottom)
                         val availablePhotos=photoBitmaps[date].orEmpty()
