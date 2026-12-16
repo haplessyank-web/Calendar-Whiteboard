@@ -167,7 +167,7 @@ internal fun DayCellEditor(
     }
 
     Dialog(
-        onDismissRequest = { requestClose() },
+        onDismissRequest = { if (showGallery) showGallery = false else requestClose() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(
