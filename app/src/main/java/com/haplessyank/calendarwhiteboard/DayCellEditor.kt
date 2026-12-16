@@ -203,10 +203,10 @@ internal fun DayCellEditor(
                                     .clip(RoundedCornerShape(8.dp)).background(if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 1.2f).dp, top = (unit * 1.2f).dp, end = (unit * 1.2f).dp, bottom = (unit * 3.2f).dp)
                             ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.width((unit * 20f).dp).pointerInput(date) { detectTapGestures(onLongPress = { onEditDateShape() }) }, contentAlignment = Alignment.Center) {
+                                Box(Modifier.width((unit * 14f).dp).pointerInput(date) { detectTapGestures(onLongPress = { onEditDateShape() }) }, contentAlignment = Alignment.Center) {
                                     Text(date.dayOfMonth.toString(), fontSize = (unit * 8.6f).sp, color = if (darkMode) Color.White else Color.Black, fontWeight = FontWeight.Medium)
                                 }
-                                Spacer(Modifier.width((unit * 1f).dp))
+                                Spacer(Modifier.width((unit * 7f).dp))
                                 Column(Modifier.weight(1f)) {
                                     holidayLabels.forEach { label ->
                                         if (label.contains(" · ")) {
