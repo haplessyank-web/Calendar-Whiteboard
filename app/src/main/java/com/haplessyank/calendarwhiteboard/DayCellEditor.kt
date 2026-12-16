@@ -119,7 +119,7 @@ internal fun DayCellEditor(
                         }
                         TextButton(onClick = { requestClose() }) { Text("✕  Close") }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height((unit * 1.5f).dp)
                     if (!showGallery) {
                         // The preview preserves the day-cell's zones: date/holiday at top,
                         // photo column beside the diary, and event lanes at the bottom.
@@ -132,7 +132,7 @@ internal fun DayCellEditor(
                                     .clip(RoundedCornerShape(8.dp)).background(Color.White).padding((unit * 1.2f).dp)
                             ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(date.dayOfMonth.toString(), fontSize = 25.sp, color = Color.Black, fontWeight = FontWeight.Medium)
+                                Text(date.dayOfMonth.toString(), fontSize = (unit * 8.6f).sp, color = Color.Black, fontWeight = FontWeight.Medium)
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     holidayLabels.forEach { label ->
@@ -141,7 +141,7 @@ internal fun DayCellEditor(
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 1.5f).dp)) {
                                 Column(
                                     Modifier.weight(0.32f).fillMaxHeight(),
                                     horizontalAlignment = Alignment.CenterHorizontally
@@ -174,11 +174,11 @@ internal fun DayCellEditor(
                                         value = diary,
                                         onValueChange = { diary = it; dirty = true },
                                         modifier = Modifier.fillMaxSize().border(1.dp, Color(0xFFE0E0E0), RoundedCornerShape(5.dp)).padding(7.dp),
-                                        textStyle = TextStyle(color = Color(0xFF28323C), fontSize = 16.sp, lineHeight = 20.sp, textAlign = TextAlign.Start),
+                                        textStyle = TextStyle(color = Color(0xFF28323C), fontSize = (unit * 4.6f).sp, lineHeight = (unit * 5.4f).sp, textAlign = TextAlign.Start),
                                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                         decorationBox = { inner ->
                                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-                                                if (diary.isEmpty()) Text("Write about this day…", color = Color.Gray, fontSize = 16.sp)
+                                                if (diary.isEmpty()) Text("Write about this day…", color = Color.Gray, fontSize = (unit * 4.6f).sp)
                                                 inner()
                                             }
                                         }
@@ -188,9 +188,9 @@ internal fun DayCellEditor(
                             if (eventTitles.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
                                 eventTitles.forEach { (title, color) ->
-                                    Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
-                                        Box(Modifier.fillMaxWidth().height(3.dp).background(Color(color)))
-                                        Text(title, Modifier.background(Color.White).padding(horizontal = 5.dp), color = Color(0xFF28323C), fontSize = 11.sp, maxLines = 1)
+                                    Box(Modifier.fillMaxWidth().height((unit * 2.5f).dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.fillMaxWidth().height((unit * 0.6f).dp).background(Color(color)))
+                                        Text(title, Modifier.background(Color.White).padding(horizontal = 5.dp), color = Color(0xFF28323C), fontSize = (unit * 2.8f).sp, maxLines = 1)
                                     }
                                 }
                             }
