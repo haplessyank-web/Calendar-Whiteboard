@@ -92,7 +92,7 @@ The reference drawing's colors are explanatory zone labels, not a final color pa
 
 - Store data locally on the Android device. Normal editing should not require an internet connection.
 - Preserve autosaving and explicit save/status feedback.
-- Undo and redo remain planned; a 50-step history is a possible target, not yet finalized.
+- Undo and redo are not included unless drawing/doodle tools are reintroduced.
 - Crash recovery remains desirable.
 - Dedicated backup/restore files, Word-document import/export and automatic snapshot systems are deferred. PNG exports are not substitutes for restorable backups.
 
