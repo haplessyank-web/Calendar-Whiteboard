@@ -751,7 +751,7 @@ private fun CalendarWorkspace(
     if(showDayCellEdit&&selectedDate!=null) DayCellEditor(
         date=selectedDate!!,
         holidayLabels=holidayCache[selectedDate!!].orEmpty(),
-        eventTitles=events.filter{selectedDate!!>=it.start&&selectedDate!!<=it.end}.sortedBy{it.id}.map{it.title},
+        eventTitles=events.filter{selectedDate!!>=it.start&&selectedDate!!<=it.end}.sortedBy{it.id}.map{it.title to it.color},
         diaryText=readDiaryText(prefs,selectedDate!!),
         photoUris=readPhotoUris(prefs,selectedDate!!),
         onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
