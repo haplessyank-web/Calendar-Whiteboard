@@ -1016,17 +1016,13 @@ private fun loadPhotoContent(p: android.content.SharedPreferences): Map<LocalDat
 
 private fun decodePhotoThumbnail(context: Context, uriString: String): Bitmap? = runCatching {
     val uri=android.net.Uri.parse(uriString)
-    fun openStream() = if (uri.scheme == "https" || uri.scheme == "http") {
-        java.net.URL(uriString).openStream()
-    } else {
-        context.contentResolver.openInputStream(uri) ?: error("Unable to open photo")
-    }
     val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
-    openStream().use { BitmapFactory.decodeStream(it,null,bounds) }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
+        ?: error("Unable to open photo")
     var sample=1
     while(bounds.outWidth/sample>256 || bounds.outHeight/sample>256) sample*=2
     val options=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.RGB_565 }
-    openStream().use { BitmapFactory.decodeStream(it,null,options) }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,options) }
 }.getOrNull()
 
 private fun readDiaryText(p: android.content.SharedPreferences, d: LocalDate): String =
@@ -1197,11 +1193,11 @@ private fun seedShowcaseStockPhotos(context: Context, id: String) {
     val date = LocalDate.of(2026, 1, 1)
     if (readPhotoUris(prefs, date).isEmpty()) {
         val samplePhotos = listOf(
-            "https://images.unsplash.com/photo-1702360373582-968d932ac789?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1575503588201-2ec789aa72a3?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1652119318775-aee07b7c3d29?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1691537795809-6b6d7510e5c6?auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1637139500424-2bd66d5edd23?auto=format&fit=crop&w=1200&q=80"
+            "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_lake",
+            "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_ocean",
+            "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_flowers",
+            "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_sunset",
+            "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_mountains"
         )
         storePhotoUris(prefs, date, samplePhotos)
     }
