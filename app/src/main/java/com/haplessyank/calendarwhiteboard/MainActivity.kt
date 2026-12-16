@@ -91,10 +91,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppRoot() {
     val context = LocalContext.current
-    val homePrefs = remember { context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE) }
+    val homePrefs = remember {
+        context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE).also { prefs ->
+            if (!prefs.getBoolean("dark_mode_default_applied_v1", false)) {
+                prefs.edit().putString("app_theme", "dark").putBoolean("dark_mode_default_applied_v1", true).apply()
+            }
+        }
+    }
     var timelines by remember { mutableStateOf(loadTimelines(context)) }
     var active by remember { mutableStateOf<Timeline?>(timelines.firstOrNull { it.id == homePrefs.getString("active_timeline", null) }) }
-    var appTheme by remember { mutableStateOf(homePrefs.getString("app_theme", "light") ?: "light") }
+    var appTheme by remember { mutableStateOf(homePrefs.getString("app_theme", "dark") ?: "dark") }
 
     if (active == null) {
         TimelineHome(
@@ -927,13 +933,17 @@ private fun loadTimelines(context: Context): List<Timeline> {
             if(existing.none{it.id=="showcase"||it.name=="Showcase Calendar"}) {
                 seedShowcaseData(context,"showcase")
                 val showcase=Timeline("showcase","Showcase Calendar","2026-01","2026-12",3,0xFF2878B8.toInt())
-                val updated=existing+showcase;saveTimelines(home,updated);home.edit().putBoolean("showcase_seeded",true).putInt("showcase_content_version",3).apply();return updated
+                val updated=existing+showcase;saveTimelines(home,updated);home.edit().putBoolean("showcase_seeded",true).putBoolean("showcase_long_entries_v1",true).putInt("showcase_content_version",3).apply();return updated
             }
             home.edit().putBoolean("showcase_seeded",true).apply()
         }
         if(existing.any{it.id=="showcase"} && home.getInt("showcase_content_version",0)<3){
             seedShowcaseData(context,"showcase")
             home.edit().putInt("showcase_content_version",2).apply()
+        }
+        if (existing.any { it.id == "showcase" } && !home.getBoolean("showcase_long_entries_v1", false)) {
+            upgradeShowcaseDiaryEntries(context, "showcase")
+            home.edit().putBoolean("showcase_long_entries_v1", true).apply()
         }
         return existing
     }
@@ -946,7 +956,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
         val showcase=Timeline(id,"Showcase Calendar",first,last,columns,0xFF2878B8.toInt())
         val initial=listOf(showcase)
         saveTimelines(home,initial)
-        home.edit().putString("last_timeline",id).putBoolean("showcase_seeded",true).putInt("showcase_content_version",2).apply()
+        home.edit().putString("last_timeline",id).putBoolean("showcase_seeded",true).putBoolean("showcase_long_entries_v1",true).putInt("showcase_content_version",2).apply()
         return initial
     }
     // One-time migration: preserve the existing single-calendar data as the first timeline.
@@ -1094,6 +1104,25 @@ private fun holidayLabels(date:LocalDate):List<String> {
     holidays.add(LocalDate.of(y,12,21) to "❄️ Winter solstice · Winter begins")
     return holidays.filter{it.first==date}.map{it.second}.distinct()
 }
+private fun upgradeShowcaseDiaryEntries(context: Context, id: String) {
+    val prefs = context.getSharedPreferences("timeline_data_$id", Context.MODE_PRIVATE)
+    val replacements = listOf(
+        Triple("2026-01-05", "Coffee, then a cold walk.", "Started with coffee and a long walk by the river. The air was cold, but the morning light made the whole route feel new."),
+        Triple("2026-02-14", "Dinner and a long walk.", "We tried a new restaurant tonight, took our time over dinner, and walked home talking about places we still want to see."),
+        Triple("2026-03-08", "First warm afternoon.", "The first genuinely warm afternoon arrived, so I opened the windows, made coffee, and stayed outside until dusk."),
+        Triple("2026-04-06", "Started a new project.", "Spent the afternoon sorting the workshop, labelling parts, and making a list of jobs I want to tackle next weekend."),
+        Triple("2026-05-16", "Walked through the park.", "We walked through the park after lunch and found the trees in full colour. Took the longer path back just to enjoy it."),
+        Triple("2026-07-18", "Lunch out. A photo to keep.", "The day was busy, but we made time for lunch together and a few photographs. It is worth remembering ordinary days too."),
+        Triple("2026-09-22", "Cool air and falling leaves.", "Cool air, fallen leaves, and a quiet walk before dinner. The neighbourhood looked different in the evening light."),
+        Triple("2026-12-25", "Christmas at home together.", "Christmas at home was relaxed and unhurried, with a good meal, familiar music, and time to sit and talk together.")
+    )
+    val edit = prefs.edit()
+    replacements.forEach { (date, oldText, newText) ->
+        if (prefs.getString("notes_$date", null) == oldText) edit.putString("notes_$date", newText)
+    }
+    edit.apply()
+}
+
 private fun seedShowcaseData(context:Context,id:String) {
     val prefs=context.getSharedPreferences("timeline_data_$id",Context.MODE_PRIVATE)
     val demo=prefs.edit()
@@ -1101,18 +1130,18 @@ private fun seedShowcaseData(context:Context,id:String) {
     prefs.all.keys.filter { it.startsWith("notes_") || it.startsWith("note_") || it.startsWith("date_shape_") }.forEach { demo.remove(it) }
     demo.putString("first_month","2026-01").putString("last_month","2026-12").putInt("months_per_row",3)
     val examples=linkedMapOf(
-        "2026-01-05" to "Coffee, then a cold walk.",
+        "2026-01-05" to "Started with coffee and a long walk by the river. The air was cold, but the morning light made the whole route feel new.",
         "2026-01-22" to "Cleared the workbench.",
-        "2026-02-14" to "Dinner and a long walk.",
-        "2026-03-08" to "First warm afternoon.",
-        "2026-04-06" to "Started a new project.",
-        "2026-05-16" to "Walked through the park.",
+        "2026-02-14" to "We tried a new restaurant tonight, took our time over dinner, and walked home talking about places we still want to see.",
+        "2026-03-08" to "The first genuinely warm afternoon arrived, so I opened the windows, made coffee, and stayed outside until dusk.",
+        "2026-04-06" to "Spent the afternoon sorting the workshop, labelling parts, and making a list of jobs I want to tackle next weekend.",
+        "2026-05-16" to "We walked through the park after lunch and found the trees in full colour. Took the longer path back just to enjoy it.",
         "2026-06-20" to "A warm summer evening.",
-        "2026-07-18" to "Lunch out. A photo to keep.",
+        "2026-07-18" to "The day was busy, but we made time for lunch together and a few photographs. It is worth remembering ordinary days too.",
         "2026-08-09" to "The room feels calmer.",
-        "2026-09-22" to "Cool air and falling leaves.",
+        "2026-09-22" to "Cool air, fallen leaves, and a quiet walk before dinner. The neighbourhood looked different in the evening light.",
         "2026-10-31" to "Sweets by the front door.",
-        "2026-12-25" to "Christmas at home together."
+        "2026-12-25" to "Christmas at home was relaxed and unhurried, with a good meal, familiar music, and time to sit and talk together."
     )
     examples.forEach { (date,text) -> demo.putString("notes_$date",text) }
     demo.putString("events",writeEvents(listOf(
