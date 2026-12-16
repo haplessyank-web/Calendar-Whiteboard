@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -136,7 +137,10 @@ internal fun DayCellEditor(
     onClose: () -> Unit
 ) {
     var diary by rememberSaveable(date.toString()) { mutableStateOf(diaryText) }
-    var photos by rememberSaveable(date.toString()) { mutableStateOf(ArrayList(photoUris)) }
+    var photos by rememberSaveable(
+        date.toString(),
+        stateSaver = listSaver<List<String>, String>(save = { it }, restore = { it.toList() })
+    ) { mutableStateOf(photoUris) }
     var showGallery by rememberSaveable(date.toString()) { mutableStateOf(false) }
     var showPhotoFullscreen by rememberSaveable(date.toString()) { mutableStateOf(false) }
     var showPhotoLimitNotice by rememberSaveable(date.toString()) { mutableStateOf(false) }
@@ -165,7 +169,7 @@ internal fun DayCellEditor(
                     context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
             }
-            photos = ArrayList((photos + additions).take(10))
+            photos = (photos + additions).take(10)
             if (unique.size > remaining) showPhotoLimitNotice = true
             if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
             dirty = dirty || additions.isNotEmpty()
