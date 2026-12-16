@@ -332,11 +332,20 @@ internal fun DayCellEditor(
                         } else {
                             Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), contentAlignment = Alignment.Center) { Text("No photos attached to this date.", color = Color.White) }
                         }
-                        Row(
-                            Modifier.fillMaxWidth().height(112.dp).horizontalScroll(rememberScrollState()),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
+                        Row(Modifier.fillMaxWidth().height(44.dp).background(if (darkMode) Color(0xFF30343A) else Color(0xFFE6E8EA)), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { unlocked = !unlocked; dragIndex = -1; dropIndex = -1 }) {
+                                Text(if (unlocked) "🔓" else "🔒", fontSize = 23.sp)
+                            }
+                        }
+                        BoxWithConstraints(Modifier.fillMaxWidth().height(112.dp)) {
+                            val thumbWidth = 82.dp
+                            val thumbGap = 7.dp
+                            val contentWidth = thumbWidth * photos.size + thumbGap * (photos.size - 1).coerceAtLeast(0)
+                            Row(
+                                Modifier.width(maxOf(maxWidth, contentWidth)).horizontalScroll(rememberScrollState()),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
                             photos.forEachIndexed { index, uri ->
                                 Box(
                                     Modifier.width(82.dp).fillMaxHeight().padding(vertical = 8.dp)
@@ -382,6 +391,8 @@ internal fun DayCellEditor(
                                     }
                                 }
                             }
+                            }
+                        }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(if (unlocked) "Unlocked: long-press the selected thumbnail to reorder." else "Locked: long-press the selected thumbnail to delete.", Modifier.weight(1f), fontSize = 11.sp, color = if (darkMode) Color.LightGray else Color.Gray)
