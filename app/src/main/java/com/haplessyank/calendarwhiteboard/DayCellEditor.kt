@@ -70,7 +70,7 @@ internal fun DiaryTextEditorDialog(
             Surface(Modifier.fillMaxWidth().fillMaxHeight(), color = if (darkMode) Color(0xFF3D4147) else Color(0xFFF8F8F8), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxSize().padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Diary — " + date.toString(), Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF202020))
+                        Text("Diary — " + date.toString(), Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
                         TextButton(onClick = onCancel) { Text("Cancel") }
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -82,7 +82,7 @@ internal fun DiaryTextEditorDialog(
                         val maxTextHeight = with(density) { (zoneWidth.value / aspect).dp.roundToPx().coerceAtLeast(1) }
                         val measurer = rememberTextMeasurer()
                         val style = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 4.6f).sp, lineHeight = (unit * 5.4f).sp, textAlign = TextAlign.Start)
-                        Box(Modifier.width(zoneWidth).aspectRatio(aspect).background(Color.White)) {
+                        Box(Modifier.width(zoneWidth).aspectRatio(aspect).background(if (darkMode) Color(0xFF55585D) else Color.White)) {
                             BasicTextField(
                                 value = text,
                                 onValueChange = { candidate ->
@@ -308,7 +308,7 @@ internal fun DayCellEditor(
                         }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("PHOTOS FOR ${date}", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF202020))
+                            Text("PHOTOS FOR ${date}", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
                             IconButton(onClick = { unlocked = !unlocked; dragIndex = -1; dropIndex = -1 }) {
                                 Text(if (unlocked) "🔓" else "🔒", fontSize = 21.sp)
                             }
