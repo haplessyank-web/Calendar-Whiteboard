@@ -975,7 +975,7 @@ private fun decodePhotoThumbnail(context: Context, uriString: String): Bitmap? =
     val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
     var sample=1
-    while(bounds.outWidth/sample>128 || bounds.outHeight/sample>128) sample*=2
+    while(bounds.outWidth/sample>256 || bounds.outHeight/sample>256) sample*=2
     val options=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.RGB_565 }
     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,options) }
 }.getOrNull()
