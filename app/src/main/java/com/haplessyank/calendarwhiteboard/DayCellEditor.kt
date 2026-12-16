@@ -224,18 +224,20 @@ internal fun DayCellEditor(
                                             val first = parts[0].trim()
                                             val emoji = first.substringBefore(" ")
                                             val words = first.substringAfter(" ", "")
-                                            val fitted = (20f / (words.length.coerceAtLeast(1) * 0.58f * 3.5f)).coerceIn(0.28f, 1f)
+                                            val fitted = (34f / (words.length.coerceAtLeast(1) * 0.58f * 3.5f)).coerceIn(0.28f, 1f)
                                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                                     Text(emoji, fontSize = (unit * 4.7f).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
                                                     Text(words, fontSize = (unit * 3.5f * fitted).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                                 }
-                                                Text(parts.getOrElse(1) { "" }, fontSize = (unit * 3.2f).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
+                                                val seasonText = parts.getOrElse(1) { "" }
+                                                val seasonFit = (38f / (seasonText.length.coerceAtLeast(1) * 0.58f * 3.2f)).coerceIn(0.3f, 1f)
+                                                Text(seasonText, fontSize = (unit * 3.2f * seasonFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                             }
                                         } else {
                                             val emoji = label.substringBefore(" ")
                                             val words = label.substringAfter(" ", "")
-                                            val fitted = (20f / (words.length.coerceAtLeast(1) * 0.58f * 3.7f)).coerceIn(0.25f, 1f)
+                                            val fitted = (15f / (words.length.coerceAtLeast(1) * 0.58f * 3.7f)).coerceIn(0.25f, 1f)
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(emoji, fontSize = (unit * 4.7f).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
                                                 Text(words, fontSize = (unit * 3.7f * fitted).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
