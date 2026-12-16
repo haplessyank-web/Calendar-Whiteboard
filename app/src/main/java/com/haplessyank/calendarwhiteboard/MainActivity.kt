@@ -416,16 +416,20 @@ private fun CalendarWorkspace(
     val gridLeft=44f*7f
     val gridTop=barMonthHeight/2f+72f
     val gridRangeY=(gridHeight-72f+barMonthHeight/2f)
-    val verticalContent=gridHeight*scale
-    val horizontalContent=gridWidth*scale
-    val verticalRange=(verticalContent-viewportSize.height).coerceAtLeast(0f)
-    val horizontalRange=(horizontalContent-viewportSize.width).coerceAtLeast(0f)
+    val verticalContent=(gridHeight+76f)*scale
+    val horizontalContent=(gridWidth+88f)*scale
+    val minOffsetX=viewportSize.width.toFloat()-(gridLeft+gridWidth+44f)*scale
+    val maxOffsetX=-(gridLeft-44f)*scale
+    val minOffsetY=viewportSize.height.toFloat()-(gridTop+gridHeight+38f)*scale
+    val maxOffsetY=-(gridTop-38f)*scale
+    val horizontalRange=(maxOffsetX-minOffsetX).coerceAtLeast(0f)
+    val verticalRange=(maxOffsetY-minOffsetY).coerceAtLeast(0f)
     val verticalThumb=(viewportSize.height/verticalContent.coerceAtLeast(1f)).coerceIn(0.035f,1f)
     val horizontalTrackWidth=scrollbarSize.width.toFloat().coerceAtLeast(1f)
     val minThumbFraction=(48f*density.density/horizontalTrackWidth).coerceAtMost(1f)
-    val horizontalThumb=(horizontalTrackWidth/horizontalContent.coerceAtLeast(1f)).coerceIn(minThumbFraction,1f)
-    val verticalThumbPos=if(verticalRange>0f)((-offset.y-gridTop*scale)/verticalRange).coerceIn(0f,1f) else 0f
-    val horizontalThumbPos=if(horizontalRange>0f)((-offset.x-gridLeft*scale)/horizontalRange).coerceIn(0f,1f) else 0f
+    val horizontalThumb=(scrollbarSize.width.toFloat()/horizontalContent.coerceAtLeast(1f)).coerceIn(minThumbFraction,1f)
+    val verticalThumbPos=if(verticalRange>0f)((maxOffsetY-offset.y)/verticalRange).coerceIn(0f,1f) else 0f
+    val horizontalThumbPos=if(horizontalRange>0f)((maxOffsetX-offset.x)/horizontalRange).coerceIn(0f,1f) else 0f
     var dirty by remember(timeline.id) { mutableStateOf(false) }
     var showLeavePrompt by remember { mutableStateOf(false) }
     var saveStatus by remember { mutableStateOf("All edits saved") }
@@ -438,9 +442,9 @@ private fun CalendarWorkspace(
         val gridW=(columns*(mw+gap)-gap)*scale;val gridH=(72f+rows*(mh+24f)-24f)*scale
         val left=mw*scale;val top=(mh/2f+72f)*scale
         val borderX=44f*scale;val borderY=38f*scale
-        val minX=viewportSize.width-gridW-left+borderX;val maxX=-left+borderX
-        val minY=viewportSize.height-gridH-top+borderY;val maxY=-top+borderY
-        offset=Offset(if(gridW<=viewportSize.width)(viewportSize.width-gridW)/2f-left else (offset.x+dx).coerceIn(minX,maxX),if(gridH<=viewportSize.height)(viewportSize.height-gridH)/2f-top else (offset.y+dy).coerceIn(minY,maxY))
+        val minX=viewportSize.width-(left+gridW+borderX)*scale;val maxX=-(left-borderX)*scale
+        val minY=viewportSize.height-(top+gridH+borderY)*scale;val maxY=-(top-borderY)*scale
+        offset=Offset(if((gridW+2f*borderX)*scale<=viewportSize.width)(viewportSize.width-(gridW+2f*borderX)*scale)/2f-(left-borderX)*scale else (offset.x+dx).coerceIn(minX,maxX),if((gridH+2f*borderY)*scale<=viewportSize.height)(viewportSize.height-(gridH+2f*borderY)*scale)/2f-(top-borderY)*scale else (offset.y+dy).coerceIn(minY,maxY))
     }
     BackHandler { requestLeave() }
     val boardBg = if(appTheme=="dark") Color(0xFF55585D) else Color.White
@@ -470,7 +474,7 @@ private fun CalendarWorkspace(
                     val sw=columns*(mw+gap)-gap;val sh=heading+rows*(mh+24f)-24f;val vw=viewportSize.width.toFloat();val vh=viewportSize.height.toFloat()
                     val left=mw;val top=mh/2f+heading
                     val borderX=44f;val borderY=38f
-                    next=Offset(if(sw*s<=vw)(vw-sw*s)/2f-(left-borderX)*s else next.x.coerceIn(vw-(left+sw)*s+borderX*s,-(left-borderX)*s),if(sh*s<=vh)(vh-sh*s)/2f-(top-borderY)*s else next.y.coerceIn(vh-(top+sh)*s+borderY*s,-(top-borderY)*s))
+                    next=Offset(if((sw+2f*borderX)*s<=vw)(vw-(sw+2ff*borderX)*s)/2f-(left-borderX)*s else next.x.coerceIn(vw-(left+sw+borderX)*s,-(left-borderX)*s),if((sh+2f*borderY)*s<=vh)(vh-(sh+2f*borderY)*s)/2f-(top-borderY)*s else next.y.coerceIn(vh-(top+sh+borderY)*s,-(top-borderY)*s))
                     offset=next;scale=s
                 }
             }
@@ -686,17 +690,19 @@ private fun CalendarWorkspace(
             },label={Text("Diary text")},minLines=5)
         }
     },confirmButton={TextButton(onClick={commitDiary();showNotes=false}){Text("Save")}},dismissButton={TextButton(onClick={showNotes=false}){Text("Cancel")}})
-        Column(Modifier.width(25.dp).fillMaxHeight().background(if(appTheme=="dark")Color(0xFF414449) else Color(0xFFF1F1F1)),horizontalAlignment=Alignment.CenterHorizontally) {
-            Text("▲",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(0f,100f)})
-            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical=4.dp).background(Color(0xFFE0E0E0),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize) {
+        Column(Modifier.width(25.dp).fillMaxHeight().background(barBg),horizontalAlignment=Alignment.CenterHorizontally) {
+            Text("▲",fontSize=14.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(0f,100f)}.padding(vertical=3.dp))
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=8.dp,vertical=9.dp).background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(verticalRange,viewportSize) {
                 detectTapGestures { tap ->
-                    val mh=38f*7f+34f;val rows=(count+columns-1)/columns
-                    val content=(72f+rows*(mh+24f)-24f+mh/2f*2f)*scale
-                    val range=(content-viewportSize.height).coerceAtLeast(0f)
-                    offset=Offset(offset.x,-range*(tap.y/size.height).coerceIn(0f,1f))
+                    val fraction=(tap.y/size.height).coerceIn(0f,1f)
+                    offset=Offset(offset.x,maxOffsetY-verticalRange*fraction)
                 }
-            },contentAlignment=Alignment.Center) { Box(Modifier.width(7.dp).fillMaxHeight(verticalThumb).offset(y=with(density){(verticalThumbPos*viewportSize.height*(1f-verticalThumb)).toDp()}).pointerInput(verticalRange,verticalThumb){detectDragGestures{change,drag->change.consume();val track=(viewportSize.height*(1f-verticalThumb)).coerceAtLeast(1f);offset=Offset(offset.x,(offset.y-drag.y/track*verticalRange).coerceIn(-verticalRange,0f))}}.background(Color(0xFF777777),RoundedCornerShape(5.dp))) }
-            Text("▼",fontSize=10.sp,modifier=Modifier.clickable{shiftBoard(0f,-100f)})
+            },contentAlignment=Alignment.TopCenter) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight(verticalThumb).offset(y=with(density){(verticalThumbPos*viewportSize.height*(1f-verticalThumb)).toDp()}).pointerInput(verticalRange,verticalThumb,minOffsetY,maxOffsetY){
+                    detectDragGestures{change,drag->change.consume();val track=(size.height*(1f-verticalThumb)).coerceAtLeast(1f);offset=Offset(offset.x,(offset.y-drag.y/track*verticalRange).coerceIn(minOffsetY,maxOffsetY))}
+                }.background(Color.White,RoundedCornerShape(5.dp)))
+            }
+            Text("▼",fontSize=14.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(0f,-100f)}.padding(vertical=3.dp))
         }
         }
         Row(Modifier.fillMaxWidth().height(44.dp).background(barBg).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
@@ -704,10 +710,10 @@ private fun CalendarWorkspace(
             Text(coord,Modifier.width(104.dp),fontSize=13.sp,color=Color.White,maxLines=1)
             Text("⌕  x${"%.1f".format(scale)}",Modifier.padding(start=7.dp).width(62.dp),fontSize=12.sp,color=Color.White,maxLines=1)
             Text("◀",fontSize=15.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(100f,0f)}.padding(horizontal=5.dp))
-            Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=9.dp).clipToBounds().onSizeChanged{scrollbarSize=it}.background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(scale,viewportSize,scrollbarSize){
-                detectTapGestures{tap->val range=(horizontalContent-viewportSize.width).coerceAtLeast(0f);offset=Offset(-range*(tap.x/size.width).coerceIn(0f,1f),offset.y)}
+            Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=9.dp).clipToBounds().onSizeChanged{scrollbarSize=it}.background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(horizontalRange,viewportSize){
+                detectTapGestures{tap->val fraction=(tap.x/size.width).coerceIn(0f,1f);offset=Offset(maxOffsetX-horizontalRange*fraction,offset.y)}
             },contentAlignment=Alignment.CenterStart){
-                Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*scrollbarSize.width*(1f-horizontalThumb)).toDp()}).pointerInput(horizontalRange,horizontalThumb,scrollbarSize){detectDragGestures{change,drag->change.consume();val track=(scrollbarSize.width*(1f-horizontalThumb)).coerceAtLeast(1f);offset=Offset((offset.x-drag.x/track*horizontalRange).coerceIn(-horizontalRange,0f),offset.y)}}.background(Color.White,RoundedCornerShape(5.dp)))
+                Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*scrollbarSize.width*(1f-horizontalThumb)).toDp()}).pointerInput(horizontalRange,horizontalThumb,scrollbarSize,minOffsetX,maxOffsetX){detectDragGestures{change,drag->change.consume();val track=(size.width*(1f-horizontalThumb)).coerceAtLeast(1f);offset=Offset((offset.x-drag.x/track*horizontalRange).coerceIn(minOffsetX,maxOffsetX),offset.y)}}.background(Color.White,RoundedCornerShape(5.dp)))
             }
             Text("▶",fontSize=15.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(-100f,0f)}.padding(horizontal=5.dp))
             Column(Modifier.width(150.dp),horizontalAlignment=Alignment.End){
