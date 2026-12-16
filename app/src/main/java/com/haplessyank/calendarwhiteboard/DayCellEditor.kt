@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -77,7 +78,7 @@ internal fun DayCellEditor(
     val context = LocalContext.current
 
     val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { selected ->
         if (selected.isNotEmpty()) {
             val additions = selected.mapNotNull { uri ->
@@ -229,7 +230,7 @@ internal fun DayCellEditor(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f), enabled = photos.size < 10) {
+                            OutlinedButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f), enabled = photos.size < 10) {
                                 Text("＋ Add photo")
                             }
                             OutlinedButton(onClick = { showGallery = true }, modifier = Modifier.weight(1f), enabled = photos.isNotEmpty()) {
