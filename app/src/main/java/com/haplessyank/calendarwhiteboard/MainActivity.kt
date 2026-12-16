@@ -256,6 +256,7 @@ private fun TimelineHome(
                         items.forEach { item ->
                             val absoluteIndex=displayedTimelines.indexOfFirst{it.id==item.id}
                             val isDragged=draggedTimelineId==item.id
+                            val draggedIndex=displayedTimelines.indexOfFirst{it.id==draggedTimelineId}
                             val isDropTarget=draggedTimelineId!=null&&dragTargetIndex==absoluteIndex&&draggedTimelineId!=item.id
                             Box(Modifier.weight(1f).height(82.dp).background(Color(item.color),RoundedCornerShape(12.dp))
                                 .pointerInput(item.id,manualUnlocked,displayedTimelines) {
@@ -264,7 +265,7 @@ private fun TimelineHome(
                                     },onDragCancel={draggedTimelineId=null;dragOffset=Offset.Zero;dragTargetIndex=-1})
                                     else detectTapGestures(onTap={onOpen(item)},onLongPress={editTarget=item;editName=item.name;editColor=item.color})
                                 }.graphicsLayer { translationX=if(isDragged)dragOffset.x else 0f;translationY=if(isDragged)dragOffset.y else 0f;scaleX=if(isDragged)1.04f else 1f;scaleY=if(isDragged)1.04f else 1f;alpha=if(isDragged).72f else 1f }.border(if(isDragged)2.dp else 0.dp,Color.White,RoundedCornerShape(12.dp)).padding(10.dp),contentAlignment=Alignment.Center) {
-                                if(isDropTarget) Box(Modifier.align(Alignment.CenterStart).width(3.dp).fillMaxHeight().background(Color(0xFFFFD54F)))
+                                if(isDropTarget) Box(Modifier.align(if(draggedIndex>=0&&draggedIndex<absoluteIndex)Alignment.CenterEnd else Alignment.CenterStart).width(3.dp).fillMaxHeight().background(Color(0xFFFFD54F)))
                                 if(manualUnlocked) Text("⠿",fontSize=18.sp,color=Color.White.copy(alpha=.9f),modifier=Modifier.align(Alignment.TopEnd))
                                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                                     Text(item.name,fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1)
