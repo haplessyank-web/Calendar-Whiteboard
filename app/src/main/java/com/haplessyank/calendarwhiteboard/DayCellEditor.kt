@@ -139,8 +139,8 @@ internal fun DayCellEditor(
     var diary by rememberSaveable(date.toString()) { mutableStateOf(diaryText) }
     var photos by rememberSaveable(
         date.toString(),
-        stateSaver = listSaver<List<String>, String>(save = { it }, restore = { it.toList() })
-    ) { mutableStateOf(photoUris) }
+        stateSaver = listSaver<ArrayList<String>, String>(save = { it }, restore = { ArrayList(it) })
+    ) { mutableStateOf(ArrayList(photoUris)) }
     var showGallery by rememberSaveable(date.toString()) { mutableStateOf(false) }
     var showPhotoFullscreen by rememberSaveable(date.toString()) { mutableStateOf(false) }
     var showPhotoLimitNotice by rememberSaveable(date.toString()) { mutableStateOf(false) }
@@ -169,7 +169,7 @@ internal fun DayCellEditor(
                     context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
             }
-            photos = (photos + additions).take(10)
+            photos = ArrayList((photos + additions).take(10))
             if (unique.size > remaining) showPhotoLimitNotice = true
             if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
             dirty = dirty || additions.isNotEmpty()
@@ -385,7 +385,7 @@ internal fun DayCellEditor(
                                                             val reordered = photos.toMutableList()
                                                             val moved = reordered.removeAt(dragIndex)
                                                             reordered.add(dropIndex.coerceIn(0, reordered.size), moved)
-                                                            photos = reordered
+                                                            photos = ArrayList(reordered)
                                                             selectedPhoto = dropIndex
                                                             dirty = true
                                                         }
@@ -478,7 +478,7 @@ internal fun DayCellEditor(
             text = { Text("This photo will be removed from $date.") },
             confirmButton = {
                 TextButton(onClick = {
-                    photos = photos.toMutableList().also { it.removeAt(deleteIndex) }
+                    photos = ArrayList(photos.toMutableList().also { it.removeAt(deleteIndex) })
                     selectedPhoto = if (photos.isEmpty()) 0 else selectedPhoto.coerceIn(0, photos.lastIndex)
                     deleteIndex = -1
                     dirty = true
