@@ -376,7 +376,6 @@ internal fun DayCellEditor(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(if (unlocked) "Unlocked: long-press the selected thumbnail to reorder." else "Locked: long-press the selected thumbnail to delete.", Modifier.weight(1f), fontSize = 11.sp, color = if (darkMode) Color.LightGray else Color.Gray)
-                            TextButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = photos.size < 10) { Text("＋ Add") }
                         }
                     }
                 }
