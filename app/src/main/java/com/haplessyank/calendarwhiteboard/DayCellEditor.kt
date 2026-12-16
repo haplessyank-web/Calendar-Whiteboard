@@ -44,7 +44,7 @@ import java.time.LocalDate
 internal fun DayCellEditor(
     date: LocalDate,
     holidayLabels: List<String>,
-    eventTitles: List<String>,
+    eventTitles: List<Pair<String,Int>>,
     diaryText: String,
     photoUris: List<String>,
     onSaveDiary: (String) -> Unit,
@@ -134,6 +134,7 @@ internal fun DayCellEditor(
                                             model = photos[selectedPhoto.coerceIn(0, photos.lastIndex)],
                                             contentDescription = "Photo for $date",
                                             modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(5.dp))
+                                                .pointerInput(photos, selectedPhoto) { detectTapGestures(onTap = { if (photos.size > 1) selectedPhoto = (selectedPhoto + 1) % photos.size }) }
                                         )
                                     } else {
                                         Box(Modifier.fillMaxWidth().weight(1f).border(1.dp, Color.LightGray, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
@@ -169,9 +170,9 @@ internal fun DayCellEditor(
                             }
                             if (eventTitles.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
-                                eventTitles.forEachIndexed { index, title ->
+                                eventTitles.forEach { (title, color) ->
                                     Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
-                                        Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0xFF607487)))
+                                        Box(Modifier.fillMaxWidth().height(3.dp).background(Color(color)))
                                         Text(title, Modifier.background(Color.White).padding(horizontal = 5.dp), color = Color(0xFF28323C), fontSize = 11.sp, maxLines = 1)
                                     }
                                 }
