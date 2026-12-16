@@ -964,7 +964,7 @@ private fun decodePhotoThumbnail(context: Context, uriString: String): Bitmap? =
 }.getOrNull()
 
 private fun readDiaryText(p: android.content.SharedPreferences, d: LocalDate): String =
-    p.getString("notes_$d", null) ?: p.getString("note_$d", "") ?: ""
+    (p.getString("notes_$d", null) ?: p.getString("note_$d", "") ?: "").replace("\u001e", "\n")
 
 private fun storeDiaryText(p: android.content.SharedPreferences, d: LocalDate, value: String) {
     val e=p.edit()
