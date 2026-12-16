@@ -754,7 +754,7 @@ private fun CalendarWorkspace(
                                 val segmentDays=(segmentEnd.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1)
                                 val segmentWidth=segmentDays*cw
                                 val availableWidth=(segmentWidth-2f).coerceAtLeast(8f)
-                                eventTitlePaint.textScaleX=1f;eventTitlePaint.letterSpacing=0f
+                                eventTitlePaint.textScaleX=1f;eventTitlePaint.letterSpacing=0.025f
                                 eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER
                                 eventTitlePaint.color=android.graphics.Color.WHITE;eventTitlePaint.style=android.graphics.Paint.Style.FILL
                                 var titleSize=5.6f
