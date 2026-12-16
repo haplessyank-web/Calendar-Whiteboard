@@ -195,6 +195,15 @@ private fun TimelineHome(
     var editColor by remember { mutableIntStateOf(0xFF7350B4.toInt()) }
     var confirmDelete by remember { mutableStateOf<Timeline?>(null) }
     val palette = listOf(0xFF7350B4.toInt(),0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFFFFC857.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFFFFCDD2.toInt(),0xFFFFE0B2.toInt(),0xFFFFF9C4.toInt(),0xFFDCEDC8.toInt(),0xFFB2DFDB.toInt(),0xFFB3E5FC.toInt(),0xFFC5CAE9.toInt(),0xFFE1BEE7.toInt(),0xFFF8BBD0.toInt())
+    val createRangeCount = if (wholeYear) {
+        if (yearInput.toIntOrNull()?.let { it in 1..9999 } == true) 12 else 1
+    } else {
+        val a = runCatching { YearMonth.parse(first.trim()) }.getOrNull()
+        val b = runCatching { YearMonth.parse(last.trim()) }.getOrNull()
+        if (a != null && b != null && !b.isBefore(a)) ((b.year-a.year)*12+b.monthValue-a.monthValue+1).coerceAtLeast(1) else 1
+    }
+    val maxCreateColumns = createRangeCount.coerceAtMost(6)
+    LaunchedEffect(maxCreateColumns) { if (columns > maxCreateColumns) columns = maxCreateColumns }
     val lastTimeline = timelines.firstOrNull { it.id == lastId }
     val displayedTimelines = when(sortMode) { "chronological" -> timelines.sortedWith(compareBy<Timeline>{it.first}.thenBy{it.name.lowercase(Locale.getDefault())}); "last" -> timelines.sortedByDescending{it.lastEdited}; "created" -> timelines.sortedByDescending{it.id.toLongOrNull()?:0L}; "alphabetical" -> timelines.sortedBy{it.name.lowercase(Locale.getDefault())}; else -> timelines }
 
@@ -298,7 +307,7 @@ private fun TimelineHome(
             Text("Timeline color",fontSize=13.sp,color=Color.Gray)
             Column(verticalArrangement=Arrangement.spacedBy(6.dp)){palette.chunked(6).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){row.forEach{color->Box(Modifier.size(29.dp).background(Color(color),RoundedCornerShape(50.dp)).clickable{createColor=color},contentAlignment=Alignment.Center){if(createColor==color)Text("✓",color=Color.White)}}}}}
             Text("Months per row",fontSize=13.sp,color=Color.Gray)
-            Row(verticalAlignment=Alignment.CenterVertically) {(1..6).forEach { n->FilterChip(selected=columns==n,onClick={columns=n},label={Text(n.toString())},modifier=Modifier.padding(end=3.dp))}}
+            Row(verticalAlignment=Alignment.CenterVertically) {(1..6).forEach { n->FilterChip(selected=columns==n,enabled=n<=maxCreateColumns,onClick={if(n<=maxCreateColumns)columns=n},label={Text(n.toString())},modifier=Modifier.padding(end=3.dp))}}
             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
         }
     },confirmButton={TextButton(onClick={
