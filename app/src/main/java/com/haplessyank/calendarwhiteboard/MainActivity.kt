@@ -950,6 +950,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
         if(!home.getBoolean("showcase_seeded",false)) {
             if(existing.none{it.id=="showcase"||it.name=="Showcase Calendar"}) {
                 seedShowcaseData(context,"showcase")
+                seedShowcaseStockPhotos(context,"showcase")
                 val showcase=Timeline("showcase","Showcase Calendar","2026-01","2026-12",3,0xFF2878B8.toInt())
                 val updated=existing+showcase;saveTimelines(home,updated);home.edit().putBoolean("showcase_seeded",true).putBoolean("showcase_long_entries_v1",true).putInt("showcase_content_version",3).apply();return updated
             }
@@ -963,6 +964,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
             upgradeShowcaseDiaryEntries(context, "showcase")
             home.edit().putBoolean("showcase_long_entries_v1", true).apply()
         }
+        if (existing.any { it.id == "showcase" }) seedShowcaseStockPhotos(context, "showcase")
         return existing
     }
 
@@ -971,6 +973,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
     if(old.all.isEmpty()) {
         val id="showcase";val first="2026-01";val last="2026-12";val columns=3
         seedShowcaseData(context,id)
+        seedShowcaseStockPhotos(context,id)
         val showcase=Timeline(id,"Showcase Calendar",first,last,columns,0xFF2878B8.toInt())
         val initial=listOf(showcase)
         saveTimelines(home,initial)
@@ -1013,12 +1016,17 @@ private fun loadPhotoContent(p: android.content.SharedPreferences): Map<LocalDat
 
 private fun decodePhotoThumbnail(context: Context, uriString: String): Bitmap? = runCatching {
     val uri=android.net.Uri.parse(uriString)
+    fun openStream() = if (uri.scheme == "https" || uri.scheme == "http") {
+        java.net.URL(uriString).openStream()
+    } else {
+        context.contentResolver.openInputStream(uri) ?: error("Unable to open photo")
+    }
     val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
+    openStream().use { BitmapFactory.decodeStream(it,null,bounds) }
     var sample=1
     while(bounds.outWidth/sample>256 || bounds.outHeight/sample>256) sample*=2
     val options=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.RGB_565 }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,options) }
+    openStream().use { BitmapFactory.decodeStream(it,null,options) }
 }.getOrNull()
 
 private fun readDiaryText(p: android.content.SharedPreferences, d: LocalDate): String =
@@ -1182,3 +1190,21 @@ private fun seedShowcaseData(context:Context,id:String) {
     }
     demo.apply()
 }
+ 
+private fun seedShowcaseStockPhotos(context: Context, id: String) {
+    val prefs = context.getSharedPreferences("timeline_data_$id", Context.MODE_PRIVATE)
+    if (prefs.getBoolean("showcase_stock_photos_v1", false)) return
+    val date = LocalDate.of(2026, 1, 1)
+    if (readPhotoUris(prefs, date).isEmpty()) {
+        val samplePhotos = listOf(
+            "https://images.unsplash.com/photo-1702360373582-968d932ac789?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1575503588201-2ec789aa72a3?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1652119318775-aee07b7c3d29?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1691537795809-6b6d7510e5c6?auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1637139500424-2bd66d5edd23?auto=format&fit=crop&w=1200&q=80"
+        )
+        storePhotoUris(prefs, date, samplePhotos)
+    }
+    prefs.edit().putBoolean("showcase_stock_photos_v1", true).apply()
+}
+
