@@ -245,7 +245,8 @@ internal fun DayCellEditor(
                                             model = photos[selectedPhoto.coerceIn(0, photos.lastIndex)],
                                             contentDescription = "Photo for $date",
                                             modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(5.dp))
-                                                .pointerInput(photos, selectedPhoto) { detectTapGestures(onTap = { if (photos.size > 1) selectedPhoto = (selectedPhoto + 1) % photos.size }) }
+                                                .pointerInput(photos, selectedPhoto) { detectTapGestures(onTap = { if (photos.size > 1) selectedPhoto = (selectedPhoto + 1) % photos.size }) },
+                                            contentScale = ContentScale.Crop
                                         )
                                     } else {
                                         Box(Modifier.fillMaxWidth().weight(1f).border(1.dp, Color.LightGray, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
@@ -317,19 +318,19 @@ internal fun DayCellEditor(
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("PHOTOS FOR ${date}", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
-                            IconButton(onClick = { unlocked = !unlocked; dragIndex = -1; dropIndex = -1 }) {
-                                Text(if (unlocked) "🔓" else "🔒", fontSize = 21.sp)
-                            }
-                            TextButton(onClick = { showGallery = false }) { Text("Done") }
+                            Button(onClick = { showGallery = false }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)) { Text("Done", fontSize = 16.sp) }
                         }
                         if (photos.isNotEmpty()) {
+                            Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), contentAlignment = Alignment.Center) {
                             AsyncImage(
                                 model = photos[selectedPhoto.coerceIn(0, photos.lastIndex)],
                                 contentDescription = "Selected photo for $date",
-                                modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE5E7E9))
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit
                             )
+                            }
                         } else {
-                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text("No photos attached to this date.", color = Color.Gray) }
+                            Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), contentAlignment = Alignment.Center) { Text("No photos attached to this date.", color = Color.White) }
                         }
                         Row(
                             Modifier.fillMaxWidth().height(112.dp).horizontalScroll(rememberScrollState()),
