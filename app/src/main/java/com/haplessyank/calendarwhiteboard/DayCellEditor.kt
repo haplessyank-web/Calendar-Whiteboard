@@ -81,7 +81,7 @@ internal fun DiaryTextEditorDialog(
                         val maxTextWidth = with(density) { zoneWidth.roundToPx().coerceAtLeast(1) }
                         val maxTextHeight = with(density) { (zoneWidth.value / aspect).dp.roundToPx().coerceAtLeast(1) }
                         val measurer = rememberTextMeasurer()
-                        val style = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 4.6f).sp, lineHeight = (unit * 5.4f).sp, textAlign = TextAlign.Start)
+                        val style = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 3.5f).sp, lineHeight = (unit * 4.1f).sp, textAlign = TextAlign.Start)
                         Box(Modifier.width(zoneWidth).aspectRatio(aspect).background(if (darkMode) Color(0xFF55585D) else Color.White)) {
                             BasicTextField(
                                 value = text,
@@ -93,7 +93,7 @@ internal fun DiaryTextEditorDialog(
                                         softWrap = true,
                                         maxLines = Int.MAX_VALUE
                                     )
-                                    if (!layout.didOverflowHeight && !layout.didOverflowWidth) {
+                                    if (candidate.length <= 120 && !layout.didOverflowHeight && !layout.didOverflowWidth) {
                                         text = candidate
                                         onTextChange(candidate)
                                     }
@@ -186,10 +186,9 @@ internal fun DayCellEditor(
                             Text("DAY CELL", fontSize = 12.sp, color = if (darkMode) Color.LightGray else Color.Gray, letterSpacing = 2.sp)
                             Text(date.toString(), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
                         }
-                        Box(
-                            Modifier.size(42.dp).clip(RoundedCornerShape(50)).background(Color(0xFF444A50)).pointerInput(Unit) { detectTapGestures(onTap = { requestClose() }) },
-                            contentAlignment = Alignment.Center
-                        ) { Text("✕", fontSize = 20.sp, color = Color.White) }
+                        Button(onClick = { requestClose() }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
+                            Text("Done", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     if (!showGallery) {
@@ -238,7 +237,7 @@ internal fun DayCellEditor(
                             Spacer(Modifier.height((unit * 8.5f).dp))
                             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 1.5f).dp)) {
                                 Column(
-                                    Modifier.weight(0.27f).fillMaxHeight(),
+                                    Modifier.weight(0.40f).fillMaxHeight(),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     if (photos.isNotEmpty()) {
@@ -254,12 +253,12 @@ internal fun DayCellEditor(
                                         }
                                     }
                                 }
-                                BoxWithConstraints(Modifier.weight(0.72f).fillMaxHeight()) {
+                                BoxWithConstraints(Modifier.weight(0.60f).fillMaxHeight()) {
                                     val density = LocalDensity.current
                                     val maxTextWidth = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
                                     val maxTextHeight = with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
                                     val textMeasurer = rememberTextMeasurer()
-                                    val diaryStyle = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 4.6f).sp, lineHeight = (unit * 5.4f).sp, textAlign = TextAlign.Start)
+                                    val diaryStyle = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 3.5f).sp, lineHeight = (unit * 4.1f).sp, letterSpacing = (unit * 0.025f).sp, textAlign = TextAlign.Start)
                                     BasicTextField(
                                         value = diary,
                                         onValueChange = { candidate ->
@@ -270,14 +269,14 @@ internal fun DayCellEditor(
                                                 softWrap = true,
                                                 maxLines = Int.MAX_VALUE
                                             )
-                                            if (!layout.didOverflowHeight && !layout.didOverflowWidth) { diary = candidate; dirty = true }
+                                            if (candidate.length <= 120) { diary = candidate; dirty = true }
                                         },
                                         modifier = Modifier.fillMaxSize(),
                                         textStyle = diaryStyle,
                                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                         decorationBox = { inner ->
                                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-                                                if (diary.isEmpty()) Text("Write about this day…", color = if (darkMode) Color.LightGray else Color.Gray, fontSize = (unit * 4.6f).sp)
+                                                if (diary.isEmpty()) Text("Write about this day…", color = if (darkMode) Color.LightGray else Color.Gray, fontSize = (unit * 3.5f).sp)
                                                 inner()
                                             }
                                         }
@@ -289,7 +288,7 @@ internal fun DayCellEditor(
                                 eventTitles.asReversed().forEach { (title, color) ->
                                     Box(Modifier.fillMaxWidth().height((unit * 5f).dp), contentAlignment = Alignment.BottomCenter) {
                                         Box(Modifier.fillMaxWidth().height((unit * 0.6f).dp).background(Color(color)))
-                                        Text(title, Modifier.align(Alignment.BottomCenter).offset(y = -(unit * 0.6f).dp) .background(if (darkMode) Color(0xFF55585D) else Color.White).padding(horizontal = 5.dp), color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 2.8f).sp, maxLines = 1)
+                                        Text(title, Modifier.align(Alignment.BottomCenter).offset(y = -(unit * 0.6f).dp) .background(if (darkMode) Color(0xFF55585D) else Color.White).padding(horizontal = 5.dp), color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 2.8f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
