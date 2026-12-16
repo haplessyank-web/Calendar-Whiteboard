@@ -56,6 +56,7 @@ internal fun DiaryTextEditorDialog(
     initialText: String,
     zoneWidthUnits: Float,
     zoneHeightUnits: Float,
+    darkMode: Boolean,
     onTextChange: (String) -> Unit,
     onSave: (String) -> Unit,
     onCancel: () -> Unit
@@ -177,15 +178,15 @@ internal fun DayCellEditor(
         ) {
             Surface(
                 modifier = Modifier.fillMaxWidth().fillMaxHeight().graphicsLayer { scaleX = editorScale; scaleY = editorScale; alpha = editorScale },
-                color = Color(0xFFF8F8F8),
+                color = if (darkMode) Color(0xFF3D4147) else Color(0xFFF8F8F8),
                 shape = RoundedCornerShape(18.dp),
                 tonalElevation = 8.dp
             ) {
                 Column(Modifier.fillMaxSize().padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("DAY CELL", fontSize = 12.sp, color = Color.Gray, letterSpacing = 2.sp)
-                            Text(date.toString(), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF202020))
+                            Text("DAY CELL", fontSize = 12.sp, color = if (darkMode) Color.LightGray else Color.Gray, letterSpacing = 2.sp)
+                            Text(date.toString(), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
                         }
                         Box(
                             Modifier.size(42.dp).clip(RoundedCornerShape(50)).background(Color(0xFF444A50)).pointerInput(Unit) { detectTapGestures(onTap = { requestClose() }) },
@@ -218,18 +219,18 @@ internal fun DayCellEditor(
                                             val fitted = (20f / (words.length.coerceAtLeast(1) * 0.58f * 3.5f)).coerceIn(0.28f, 1f)
                                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(emoji, fontSize = (unit * 4.7f).sp, maxLines = 1)
-                                                    Text(words, fontSize = (unit * 3.5f * fitted).sp, maxLines = 1, softWrap = false)
+                                                    Text(emoji, fontSize = (unit * 4.7f).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
+                                                    Text(words, fontSize = (unit * 3.5f * fitted).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                                 }
-                                                Text(parts.getOrElse(1) { "" }, fontSize = (unit * 3.2f).sp, maxLines = 1, softWrap = false)
+                                                Text(parts.getOrElse(1) { "" }, fontSize = (unit * 3.2f).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                             }
                                         } else {
                                             val emoji = label.substringBefore(" ")
                                             val words = label.substringAfter(" ", "")
                                             val fitted = (20f / (words.length.coerceAtLeast(1) * 0.58f * 3.7f)).coerceIn(0.25f, 1f)
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(emoji, fontSize = (unit * 4.7f).sp, maxLines = 1)
-                                                Text(words, fontSize = (unit * 3.7f * fitted).sp, maxLines = 1, softWrap = false)
+                                                Text(emoji, fontSize = (unit * 4.7f).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
+                                                Text(words, fontSize = (unit * 3.7f * fitted).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                             }
                                         }
                                     }
@@ -259,7 +260,7 @@ internal fun DayCellEditor(
                                     val maxTextWidth = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
                                     val maxTextHeight = with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
                                     val textMeasurer = rememberTextMeasurer()
-                                    val diaryStyle = TextStyle(color = Color(0xFF28323C), fontSize = (unit * 4.6f).sp, lineHeight = (unit * 5.4f).sp, textAlign = TextAlign.Start)
+                                    val diaryStyle = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 4.6f).sp, lineHeight = (unit * 5.4f).sp, textAlign = TextAlign.Start)
                                     BasicTextField(
                                         value = diary,
                                         onValueChange = { candidate ->
@@ -374,7 +375,7 @@ internal fun DayCellEditor(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (unlocked) "Unlocked: long-press the selected thumbnail to reorder." else "Locked: long-press the selected thumbnail to delete.", Modifier.weight(1f), fontSize = 11.sp, color = Color.Gray)
+                            Text(if (unlocked) "Unlocked: long-press the selected thumbnail to reorder." else "Locked: long-press the selected thumbnail to delete.", Modifier.weight(1f), fontSize = 11.sp, color = if (darkMode) Color.LightGray else Color.Gray)
                             TextButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = photos.size < 10) { Text("＋ Add") }
                         }
                     }
