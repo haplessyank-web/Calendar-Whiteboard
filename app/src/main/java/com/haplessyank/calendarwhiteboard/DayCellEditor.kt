@@ -81,7 +81,17 @@ internal fun DiaryTextEditorDialog(
                         val maxTextWidth = with(density) { zoneWidth.roundToPx().coerceAtLeast(1) }
                         val maxTextHeight = with(density) { (zoneWidth.value / aspect).dp.roundToPx().coerceAtLeast(1) }
                         val measurer = rememberTextMeasurer()
-                        val style = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 3.5f).sp, lineHeight = (unit * 4.1f).sp, textAlign = TextAlign.Start)
+                        val fittedSize = remember(text, maxTextWidth, maxTextHeight, unit) {
+                            var candidateSize = 3.5f
+                            while (candidateSize > 1.6f) {
+                                val testStyle = TextStyle(fontSize = (unit * candidateSize).sp, lineHeight = (unit * candidateSize * 1.18f).sp, letterSpacing = (unit * 0.025f).sp, textAlign = TextAlign.Start)
+                                val measured = measurer.measure(AnnotatedString(text), style = testStyle, constraints = Constraints(maxWidth = maxTextWidth, maxHeight = maxTextHeight), softWrap = true, maxLines = Int.MAX_VALUE)
+                                if (!measured.didOverflowHeight && !measured.didOverflowWidth) break
+                                candidateSize -= 0.15f
+                            }
+                            candidateSize.coerceAtLeast(1.6f)
+                        }
+                        val style = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * fittedSize).sp, lineHeight = (unit * fittedSize * 1.18f).sp, letterSpacing = (unit * 0.025f).sp, textAlign = TextAlign.Start)
                         Box(Modifier.width(zoneWidth).aspectRatio(aspect).background(if (darkMode) Color(0xFF55585D) else Color.White)) {
                             BasicTextField(
                                 value = text,
@@ -93,7 +103,7 @@ internal fun DiaryTextEditorDialog(
                                         softWrap = true,
                                         maxLines = Int.MAX_VALUE
                                     )
-                                    if (candidate.length <= 120 && !layout.didOverflowHeight && !layout.didOverflowWidth) {
+                                    if (candidate.length <= 120) {
                                         text = candidate
                                         onTextChange(candidate)
                                     }
