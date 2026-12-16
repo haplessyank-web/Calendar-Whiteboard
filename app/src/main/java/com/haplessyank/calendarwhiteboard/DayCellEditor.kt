@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -348,9 +349,9 @@ internal fun DayCellEditor(
                                                             selectedPhoto = dropIndex
                                                             dirty = true
                                                         }
-                                                        dragIndex = -1; dropIndex = -1
+                                                        dragIndex = -1; dropIndex = -1; dragDistance = 0f
                                                     },
-                                                    onDragCancel = { dragIndex = -1; dropIndex = -1 }
+                                                    onDragCancel = { dragIndex = -1; dropIndex = -1; dragDistance = 0f }
                                                 )
                                             } else {
                                                 detectTapGestures(
@@ -361,6 +362,7 @@ internal fun DayCellEditor(
                                                 )
                                             }
                                         }
+                                        .graphicsLayer { translationX = if (dragIndex == index) dragDistance else 0f; alpha = if (dragIndex == index) 0.75f else 1f; scaleX = if (dragIndex == index) 1.04f else 1f; scaleY = if (dragIndex == index) 1.04f else 1f }
                                         .border(if (selectedPhoto == index) 3.dp else 1.dp, if (selectedPhoto == index) Color(0xFF1976D2) else Color.LightGray, RoundedCornerShape(6.dp))
                                         .clip(RoundedCornerShape(6.dp))
                                 ) {
