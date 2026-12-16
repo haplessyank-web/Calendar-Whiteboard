@@ -35,41 +35,51 @@ The reference drawing's colors are explanatory zone labels, not a final color pa
 
 - A date has one free-form diary entry, with normal paragraphs and line breaks rather than a forced bullet structure.
 - The diary is edited in a dedicated text editor that retains the selected date context; the full text is saved locally.
-- The day cell shows a compact, centered, multi-line preview that wraps naturally and truncates when space is limited. The full entry remains available when reopened.
+- The day cell shows an upper-left-aligned, multi-line preview that wraps naturally within the diary zone. The editor uses the exact diary-zone proportions and font/line metrics; input is limited by the available area rather than an arbitrary character count. Enter inserts a normal line break.
 - Photos are a critical feature and are separate from diary text.
-- Show at most two photos directly in a date square. If more are attached, show a plus/count indicator.
-- Up to ten photos per date.
-- Selecting the photos or indicator opens a basic gallery. The gallery supports full-size viewing and previous/next/close controls. Photo deletion and reordering remain desirable management features.
+- A date can have up to ten photos, all attached exclusively to that date. There is no timeline-wide or general photo gallery.
+- Show one photo at a time in the calendar cell; a tap on the photo cycles to the next photo for that date. The same one-tap cycling works in day-cell edit mode.
+- Photos are added from day-cell edit mode. The photo gallery is accessible only inside that mode and is used for full-size viewing, deletion, and reordering.
+- Gallery thumbnails are selected by tapping. When unlocked, long-press the selected thumbnail and drag to reorder; show a vertical insertion cursor. When locked, long-press the selected thumbnail to request deletion with confirmation. The gallery has a lock/unlock control matching manual timeline sorting.
 - Other file attachments are deferred and are not part of the current project scope.
 
 ## 4. Multi-day events
 
 - A multi-day event is one event record with a start date and end date, not duplicated independent entries on each day.
 - Show a colored line/band along the bottom of each affected date square, visually connecting across dates and month boundaries.
-- Show the event label once along the connected span rather than repeating it in every square.
+- Show the event label once along the connected span rather than repeating it in every square. In day-cell edit mode, show the title centred on its event line as a display-only label.
 - Event color is customizable; purple in the sketch was illustrative only.
 - Events can overlap in dates. Give each overlapping event its own visual track, stacking tracks as needed so their lines and labels do not physically collide.
 - Editing or deleting one event must not affect another.
 - Dense overlaps need intelligent space allocation and should remain usable at different zoom levels, without changing the fixed date-square dimensions.
 
-## 5. Annotation tools
+## 5. Day-cell editing
+
+- Long-pressing a day cell opens its dedicated editing mode, except that long-pressing an event line retains the existing event editor and long-pressing the date number retains the date-decoration editor.
+- Long-pressing existing diary text opens the diary text editor. The old single-tap diary editing trigger is removed.
+- The selected day is brought to the centre and enlarged; the surrounding calendar is darkened. Exiting with unsaved edits asks whether to save, discard, or cancel.
+- Holiday labels and event lines are display-only in day-cell edit mode. Event titles are centred on their existing event lines.
+- Date-number decoration remains a separate editor, with the existing shape, colour, and filled/outline choices.
+- Holiday labels use one line per holiday: emoji and text start at a consistent position, the emoji retains its size, and only the text shrinks to fit. Solstices, equinoxes, and season beginnings may use a symmetrical two-line layout.
+
+## 6. Annotation tools
 
 - Paint-like annotation tools have been removed from the personal-project scope. No drawing, highlighting, shape, underline, strikethrough or freehand annotation system is planned.
 
-## 6. Holidays
+## 7. Holidays
 
 - Include United States and United Kingdom holidays as built-in calendar content.
 - Render the holiday name directly inside the corresponding day cell as plain text, similar to the date number: black in Light mode and white in Dark mode.
 - No historical-event database, historical markers, source links or complex filtering system is planned.
 - User-customized holiday collections are not currently planned.
 
-## 7. Multiple timelines
+## 8. Multiple timelines
 
 - On startup, the user can choose a timeline.
 - Each timeline has its own date range, diary entries, events, photos, and settings.
 - Example timeline names such as Personal Diary or Story Research are illustrative, not fixed defaults.
 
-## 8. Export
+## 9. Export
 
 - Export a timeline as a high-resolution PNG image.
 - Maximum 24 months per exported image. Longer timelines may be split into consecutive sections of up to 24 months.
@@ -78,7 +88,7 @@ The reference drawing's colors are explanatory zone labels, not a final color pa
 
 **Open:** transparent-background export option has been suggested but not confirmed.
 
-## 9. Saving and history
+## 10. Saving and history
 
 - Store data locally on the Android device. Normal editing should not require an internet connection.
 - Preserve autosaving and explicit save/status feedback.
@@ -86,7 +96,7 @@ The reference drawing's colors are explanatory zone labels, not a final color pa
 - Crash recovery remains desirable.
 - Dedicated backup/restore files, Word-document import/export and automatic snapshot systems are deferred. PNG exports are not substitutes for restorable backups.
 
-## 10. Performance and platform
+## 11. Performance and platform
 
 - Target Android, initially for the user's Lenovo Tab M10 Plus (Android 13, 3 GB RAM, limited free internal storage).
 - Performance and low memory use are important.
@@ -95,19 +105,19 @@ The reference drawing's colors are explanatory zone labels, not a final color pa
 - A native Kotlin Android implementation with a custom-drawn calendar surface and local database is a candidate approach, not yet a final architecture decision.
 - The user has an Android tablet but no development computer. The intended workflow is cloud-based development/building, with the user able to download and install an APK on the tablet.
 
-## 11. Development principles
+## 12. Development principles
 
 - Preserve the confirmed design rather than silently simplifying it into a conventional monthly calendar. Keep the implementation focused on the personal-use features the user has retained.
 - Resolve open questions with the user before treating them as canon.
 - Build in small, testable milestones. Start with the calendar surface, month arrangement, pan/zoom, and date selection before adding diary and annotation features.
 - Do not claim a build or test succeeded unless the relevant cloud build/test actually ran and its result was checked.
 
-## 12. Current open decisions
+## 13. Current open decisions
 
 1. Exact long-entry preview behavior can be refined after tablet testing.
 2. Whether transparent-background PNG export is required.
 3. Exact undo-history limit and whether the user can configure it.
-4. Photo storage and gallery implementation details.
+4. Final photo storage and gallery polish, including performance testing with larger date-specific collections.
 5. Final Android architecture and cloud build workflow, to be validated during development.
 
 ## Design references
