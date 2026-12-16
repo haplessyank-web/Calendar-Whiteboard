@@ -123,11 +123,14 @@ internal fun DayCellEditor(
                     if (!showGallery) {
                         // The preview preserves the day-cell's zones: date/holiday at top,
                         // photo column beside the diary, and event lanes at the bottom.
-                        Column(
-                            Modifier.fillMaxWidth().weight(1f)
-                                .border(1.dp, Color(0xFF9AA1A8), RoundedCornerShape(8.dp))
-                                .clip(RoundedCornerShape(8.dp)).background(Color.White).padding(10.dp)
-                        ) {
+                        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            val cellWidth = minOf(maxWidth, maxHeight * (44f / 38f))
+                            val unit = cellWidth.value / 44f
+                            Column(
+                                Modifier.width(cellWidth).aspectRatio(44f / 38f)
+                                    .border(1.dp, Color(0xFF9AA1A8), RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(8.dp)).background(Color.White).padding((unit * 1.2f).dp)
+                            ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(date.dayOfMonth.toString(), fontSize = 25.sp, color = Color.Black, fontWeight = FontWeight.Medium)
                                 Spacer(Modifier.width(12.dp))
@@ -190,6 +193,7 @@ internal fun DayCellEditor(
                                         Text(title, Modifier.background(Color.White).padding(horizontal = 5.dp), color = Color(0xFF28323C), fontSize = 11.sp, maxLines = 1)
                                     }
                                 }
+                            }
                             }
                         }
                         Spacer(Modifier.height(10.dp))
