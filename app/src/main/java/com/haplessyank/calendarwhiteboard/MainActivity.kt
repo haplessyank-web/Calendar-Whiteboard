@@ -383,6 +383,7 @@ private fun CalendarWorkspace(
     var editIndex by remember { mutableIntStateOf(-1) }
     var showNotes by remember { mutableStateOf(false) }
     var showDayOptions by remember { mutableStateOf(false) }
+    var showDayCellEdit by remember { mutableStateOf(false) }
     var editingEventId by remember { mutableStateOf<Long?>(null) }
     var confirmDeleteEvent by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -434,7 +435,7 @@ private fun CalendarWorkspace(
     var dirty by remember(timeline.id) { mutableStateOf(false) }
     var showLeavePrompt by remember { mutableStateOf(false) }
     var saveStatus by remember { mutableStateOf("All edits saved") }
-    fun commitDiary() { val d=selectedDate ?: return; val cleaned=draft.lines().map{it.trim().removePrefix("•").trim()}.filter{it.isNotBlank()}.take(3); notes=cleaned;storeNotes(prefs,d,cleaned);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched() }
+    fun commitDiary() { val d=selectedDate ?: return; val cleaned=draft.trimEnd(); notes=if(cleaned.isBlank()) emptyList() else listOf(cleaned);storeDiaryText(prefs,d,cleaned);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched() }
     fun saveNow() { if(showNotes){commitDiary();showNotes=false}; prefs.edit().commit(); dirty=false; saveStatus="All edits saved" }
     LaunchedEffect(dirty,showNotes,draft) { if(dirty||showNotes) { delay(30_000); if(showNotes) { commitDiary(); showNotes=false }; prefs.edit().commit();dirty=false;saveStatus="All edits saved" } }
     fun requestLeave() { if(showNotes){commitDiary();showNotes=false}; if(dirty) showLeavePrompt=true else onBack() }
@@ -491,11 +492,7 @@ private fun CalendarWorkspace(
                         else{val gy=y-34f;val day=floor(gy/ch).toInt()*7+floor(x/cw).toInt()-(month.atDay(1).dayOfWeek.value%7)+1
                             if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
                                 val date=month.atDay(day)
-                                if(selectedDate==date&&x%cw>14f&&gy%ch>14f){
-                                    val raw=prefs.getString("notes_$date",null)
-                                    notes=raw?.split("\u001e")?.filter{it.isNotBlank()}?:listOfNotNull(prefs.getString("note_$date",null)?.takeIf{it.isNotBlank()})
-                                    draft=notes.joinToString("\n"){ "• $it" };editIndex=-1;showNotes=true
-                                }else{selectedDate=date;selectedMonth=null}
+                                selectedDate=date;selectedMonth=null
                             }
                         }
                     }
@@ -509,12 +506,17 @@ private fun CalendarWorkspace(
                         val day=floor(gy/ch).toInt()*7+floor(x/cw).toInt()-(month.atDay(1).dayOfWeek.value%7)+1
                         if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
                             val date=month.atDay(day)
-                            if(gy%ch<=15f){selectedDate=date;selectedMonth=null;val raw=prefs.getString("date_shape_$date",null);if(raw!=null)runCatching{val o=JSONObject(raw);dateShape=o.optString("shape","none");dateShapeColor=o.optInt("color",0xFFD63B35.toInt());dateShapeFill=o.optBoolean("fill",false)}else{dateShape="none";dateShapeFill=false};showDayOptions=true}
-                            else{
+                            val localY=gy%ch
+                            if(localY<=15f && x%cw<=25f){
+                                selectedDate=date;selectedMonth=null
+                                val raw=prefs.getString("date_shape_$date",null)
+                                if(raw!=null)runCatching{val o=JSONObject(raw);dateShape=o.optString("shape","none");dateShapeColor=o.optInt("color",0xFFD63B35.toInt());dateShapeFill=o.optBoolean("fill",false)}else{dateShape="none";dateShapeFill=false}
+                                showDayOptions=true
+                            } else {
                                 val active=events.filter{date>=it.start&&date<=it.end}.sortedBy{it.id}
+                                var eventHandled=false
                                 if(active.isNotEmpty()){
                                     val stroke=6f/scale.coerceAtLeast(1f).pow(.35f);val gapY=maxOf(stroke*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
-                                    val localY=gy%ch
                                     val lane=((ch-3.2f-localY)/gapY+0.5f).toInt()
                                     val lineY=ch-3.2f-lane*gapY
                                     val hitTolerance=stroke*1.2f+2f/scale.coerceAtLeast(1f)
@@ -522,7 +524,16 @@ private fun CalendarWorkspace(
                                         val ev=active[lane]
                                         editingEventId=ev.id;eventName=ev.title;setEventDates(ev.start.toString(),ev.end.toString())
                                         eventColor=colors.indexOf(ev.color).coerceAtLeast(0);selectedDate=null;selectedMonth=null;showEvent=true
+                                        eventHandled=true
                                     }
+                                }
+                                if(!eventHandled){
+                                    selectedDate=date;selectedMonth=null
+                                    val diaryTop=15f
+                                    val diaryBottom=(ch-3.2f-active.size*maxOf(6f/scale.coerceAtLeast(1f).pow(.35f)*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))-3f).coerceAtLeast(diaryTop)
+                                    if(noteContent[date].orEmpty().isNotEmpty() && localY>=diaryTop && localY<=diaryBottom){
+                                        draft=readDiaryText(prefs,date);showNotes=true
+                                    } else showDayCellEdit=true
                                 }
                             }
                         }
@@ -683,13 +694,18 @@ private fun CalendarWorkspace(
                 c.restore()
             }
         }
+    if(showDayCellEdit&&selectedDate!=null) DayCellEditor(
+        date=selectedDate!!,
+        holidayLabels=holidayCache[selectedDate!!].orEmpty(),
+        eventTitles=events.filter{selectedDate!!>=it.start&&selectedDate!!<=it.end}.sortedBy{it.id}.map{it.title},
+        diaryText=readDiaryText(prefs,selectedDate!!),
+        photoUris=readPhotoUris(prefs,selectedDate!!),
+        onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
+        onSavePhotos={value->storePhotoUris(prefs,selectedDate!!,value);dirty=true;saveStatus="Unsaved changes";onTouched()},
+        onClose={showDayCellEdit=false}
+    )
     if(showNotes&&selectedDate!=null)AlertDialog(onDismissRequest={showNotes=false},title={Text("Diary — $selectedDate")},text={
-        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Text("Up to three bullet entries. Press Enter to start another bullet.",fontSize=13.sp,color=Color.Gray)
-            OutlinedTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth().heightIn(min=150.dp).onKeyEvent{e->
-                if(e.type==KeyEventType.KeyDown&&e.key==Key.Enter){if(draft.lines().count{it.trim().startsWith("•")}<3)draft=draft.trimEnd()+"\n• ";true}else false
-            },label={Text("Diary text")},minLines=5)
-        }
+        OutlinedTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth().heightIn(min=220.dp,max=420.dp),label={Text("Diary text")},minLines=8,maxLines=Int.MAX_VALUE)
     },confirmButton={TextButton(onClick={commitDiary();showNotes=false}){Text("Save")}},dismissButton={TextButton(onClick={showNotes=false}){Text("Cancel")}})
         Column(Modifier.width(25.dp).fillMaxHeight().background(barBg),horizontalAlignment=Alignment.CenterHorizontally) {
             Text("▲",fontSize=14.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(0f,100f)}.padding(vertical=3.dp))
@@ -848,6 +864,26 @@ private fun saveTimelines(prefs: android.content.SharedPreferences, items: List<
     val a = JSONArray()
     items.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("first", it.first).put("last", it.last).put("columns",it.columns).put("color",it.color).put("lastEdited",it.lastEdited)) }
     prefs.edit().putString("timelines", a.toString()).apply()
+}
+
+private fun readDiaryText(p: android.content.SharedPreferences, d: LocalDate): String =
+    p.getString("notes_$d", null) ?: p.getString("note_$d", "") ?: ""
+
+private fun storeDiaryText(p: android.content.SharedPreferences, d: LocalDate, value: String) {
+    val e=p.edit()
+    if(value.isBlank()) e.remove("notes_$d") else e.putString("notes_$d",value)
+    e.remove("note_$d").apply()
+}
+
+private fun readPhotoUris(p: android.content.SharedPreferences, d: LocalDate): List<String> = runCatching {
+    val a=JSONArray(p.getString("photos_$d","[]") ?: "[]")
+    (0 until a.length()).mapNotNull { a.optString(it).takeIf { v -> v.isNotBlank() } }
+}.getOrDefault(emptyList())
+
+private fun storePhotoUris(p: android.content.SharedPreferences, d: LocalDate, values: List<String>) {
+    val a=JSONArray()
+    values.take(10).forEach { a.put(it) }
+    p.edit().putString("photos_$d",a.toString()).apply()
 }
 
 private fun noteDateSet(p: android.content.SharedPreferences): Set<LocalDate> =
