@@ -119,7 +119,7 @@ internal fun DayCellEditor(
                         }
                         TextButton(onClick = { requestClose() }) { Text("✕  Close") }
                     }
-                    Spacer(Modifier.height((unit * 1.5f).dp)
+                    Spacer(Modifier.height(8.dp))
                     if (!showGallery) {
                         // The preview preserves the day-cell's zones: date/holiday at top,
                         // photo column beside the diary, and event lanes at the bottom.
@@ -140,7 +140,7 @@ internal fun DayCellEditor(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height((unit * 1.5f).dp))
                             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 1.5f).dp)) {
                                 Column(
                                     Modifier.weight(0.32f).fillMaxHeight(),
@@ -158,18 +158,8 @@ internal fun DayCellEditor(
                                             Text("No photo", color = Color.Gray, fontSize = 12.sp)
                                         }
                                     }
-                                    TextButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, contentPadding = PaddingValues(2.dp)) {
-                                        Text("Add photo", fontSize = 12.sp)
-                                    }
-                                    if (photos.size > 1) {
-                                        TextButton(onClick = { showGallery = true }, contentPadding = PaddingValues(2.dp)) {
-                                            Text("Gallery · ${photos.size}", fontSize = 12.sp)
-                                        }
-                                    }
                                 }
                                 Column(Modifier.weight(0.68f).fillMaxHeight()) {
-                                    Text("DIARY", fontSize = 10.sp, color = Color.Gray, letterSpacing = 1.2.sp)
-                                    Spacer(Modifier.height(5.dp))
                                     BasicTextField(
                                         value = diary,
                                         onValueChange = { diary = it; dirty = true },
@@ -197,9 +187,12 @@ internal fun DayCellEditor(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f), enabled = photos.size < 10) {
+                                Text("＋ Add photo")
+                            }
                             OutlinedButton(onClick = { showGallery = true }, modifier = Modifier.weight(1f), enabled = photos.isNotEmpty()) {
-                                Text("Photo gallery (${photos.size})")
+                                Text("Gallery · ${photos.size}")
                             }
                             Button(onClick = { saveAndClose() }, modifier = Modifier.weight(1f)) { Text("Save day") }
                         }
