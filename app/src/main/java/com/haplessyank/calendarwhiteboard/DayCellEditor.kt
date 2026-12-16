@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import coil.compose.rememberAsyncImagePainter
+import androidx.compose.foundation.Image
 import java.time.LocalDate
 
 /**
@@ -218,14 +220,14 @@ internal fun DayCellEditor(
                                             val first = parts[0].trim()
                                             val emoji = first.substringBefore(" ")
                                             val words = first.substringAfter(" ", "")
-                                            val fitted = (34f / (words.length.coerceAtLeast(1) * 0.58f * 3.5f)).coerceIn(0.28f, 1f)
-                                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                            val fitted = (15f / (words.length.coerceAtLeast(1) * 0.58f * 3.5f)).coerceIn(0.18f, 1f)
+                                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
                                                     Text(emoji, fontSize = (unit * 4.7f).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
                                                     Text(words, fontSize = (unit * 3.5f * fitted).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                                 }
                                                 val seasonText = parts.getOrElse(1) { "" }
-                                                val seasonFit = (38f / (seasonText.length.coerceAtLeast(1) * 0.58f * 3.2f)).coerceIn(0.3f, 1f)
+                                                val seasonFit = (15f / (seasonText.length.coerceAtLeast(1) * 0.58f * 3.2f)).coerceIn(0.18f, 1f)
                                                 Text(seasonText, fontSize = (unit * 3.2f * seasonFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                             }
                                         } else {
@@ -240,19 +242,22 @@ internal fun DayCellEditor(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height((unit * 8.5f).dp))
+                            Spacer(Modifier.height((unit * 2.5f).dp))
                             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 1.5f).dp)) {
                                 Column(
                                     Modifier.weight(0.40f).fillMaxHeight(),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     if (photos.isNotEmpty()) {
-                                        AsyncImage(
-                                            model = photos[selectedPhoto.coerceIn(0, photos.lastIndex)],
+                                        val photoPainter = rememberAsyncImagePainter(model = photos[selectedPhoto.coerceIn(0, photos.lastIndex)])
+                                        val imageSize = photoPainter.intrinsicSize
+                                        val isLandscape = imageSize.width.isFinite() && imageSize.height.isFinite() && imageSize.width > imageSize.height
+                                        Image(
+                                            painter = photoPainter,
                                             contentDescription = "Photo for $date",
                                             modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(5.dp))
                                                 .pointerInput(photos, selectedPhoto) { detectTapGestures(onTap = { if (photos.size > 1) selectedPhoto = (selectedPhoto + 1) % photos.size }) },
-                                            contentScale = ContentScale.Crop
+                                            contentScale = if (isLandscape && eventTitles.isEmpty()) ContentScale.Crop else ContentScale.Fit
                                         )
                                     } else {
                                         Box(Modifier.fillMaxWidth().weight(1f).border(1.dp, Color.LightGray, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
