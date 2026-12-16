@@ -547,7 +547,11 @@ private fun CalendarWorkspace(
                                     val diaryBottom=(ch-3.2f-active.size*maxOf(6f/scale.coerceAtLeast(1f).pow(.35f)*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))-3f).coerceAtLeast(diaryTop)
                                     if(noteContent[date].orEmpty().isNotEmpty() && x%cw>=14f && localY>=diaryTop && localY<=diaryBottom){
                                         draft=readDiaryText(prefs,date);showNotes=true
-                                    } else showDayCellEdit=true
+                                    } else {
+                                         val rawShape=prefs.getString("date_shape_$date",null)
+                                         if(rawShape!=null)runCatching{val shapeObject=JSONObject(rawShape);dateShape=shapeObject.optString("shape","none");dateShapeColor=shapeObject.optInt("color",0xFFD63B35.toInt());dateShapeFill=shapeObject.optBoolean("fill",false)}else{dateShape="none";dateShapeFill=false}
+                                         showDayCellEdit=true
+                                     }
                                 }
                             }
                         }
@@ -757,6 +761,7 @@ private fun CalendarWorkspace(
         photoUris=readPhotoUris(prefs,selectedDate!!),
         onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
         onSavePhotos={value->storePhotoUris(prefs,selectedDate!!,value);photoContent=loadPhotoContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
+        onEditDateShape={showDayOptions=true},
         onClose={showDayCellEdit=false}
     )
     if(showNotes&&selectedDate!=null)AlertDialog(onDismissRequest={showNotes=false},title={Text("Diary — $selectedDate")},text={
