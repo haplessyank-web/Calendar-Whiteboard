@@ -592,7 +592,7 @@ private fun CalendarWorkspace(
                 val marker = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(40,145,90) }
                 val textFlags = android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.SUBPIXEL_TEXT_FLAG or android.graphics.Paint.LINEAR_TEXT_FLAG
                 val holidayPaint = android.text.TextPaint(textFlags).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=3.7f; textScaleX=1f; letterSpacing=0.02f; textAlign=android.graphics.Paint.Align.LEFT; typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL) }
-                val holidayEmojiPaint = android.text.TextPaint(textFlags).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=4.7f; textScaleX=1f; letterSpacing=0.025f; textAlign=android.graphics.Paint.Align.LEFT }
+                val holidayEmojiPaint = android.text.TextPaint(textFlags).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=4.7f; textScaleX=1f; letterSpacing=0f; textAlign=android.graphics.Paint.Align.LEFT }
                 val photoPaint = android.graphics.Paint(3).apply { isFilterBitmap=true; isAntiAlias=true }
                 val dateNumberPaint=android.text.TextPaint(textFlags).apply{textSize=8.6f;textScaleX=1f;letterSpacing=0f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)}
                  val notePaint = android.text.TextPaint(textFlags).apply {
@@ -608,7 +608,7 @@ private fun CalendarWorkspace(
                 }
                 val eventTitlePaint = android.graphics.Paint(textFlags).apply {
                     textScaleX = 1f
-                    letterSpacing = 0f
+                    letterSpacing = 0.025f
                     style = android.graphics.Paint.Style.FILL
                     textSize = 7.5f
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
