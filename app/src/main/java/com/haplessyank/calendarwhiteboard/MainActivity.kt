@@ -521,7 +521,7 @@ private fun CalendarWorkspace(
                         if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
                             val date=month.atDay(day)
                             val localY=gy%ch
-                            if(localY<=15f && x%cw<=25f){
+                            if(localY<=15f && x%cw<=21f){
                                 selectedDate=date;selectedMonth=null
                                 val raw=prefs.getString("date_shape_$date",null)
                                 if(raw!=null)runCatching{val o=JSONObject(raw);dateShape=o.optString("shape","none");dateShapeColor=o.optInt("color",0xFFD63B35.toInt());dateShapeFill=o.optBoolean("fill",false)}else{dateShape="none";dateShapeFill=false}
@@ -545,7 +545,7 @@ private fun CalendarWorkspace(
                                     selectedDate=date;selectedMonth=null
                                     val diaryTop=15f
                                     val diaryBottom=(ch-3.2f-active.size*maxOf(6f/scale.coerceAtLeast(1f).pow(.35f)*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))-3f).coerceAtLeast(diaryTop)
-                                    if(noteContent[date].orEmpty().isNotEmpty() && localY>=diaryTop && localY<=diaryBottom){
+                                    if(noteContent[date].orEmpty().isNotEmpty() && x%cw>=14f && localY>=diaryTop && localY<=diaryBottom){
                                         draft=readDiaryText(prefs,date);showNotes=true
                                     } else showDayCellEdit=true
                                 }
@@ -656,11 +656,11 @@ private fun CalendarWorkspace(
                                 holidayEmojiPaint.textSize=4.7f
                                 val emojiWidth=holidayEmojiPaint.measureText(emoji)
                                 var size=3.7f;holidayPaint.textSize=size
-                                val available=(cw-4f-emojiWidth-1f).coerceAtLeast(4f)
-                                while(size>1.8f&&holidayPaint.measureText(words)>available){size-=0.2f;holidayPaint.textSize=size}
+                                val available=(cw-24f-emojiWidth-1f).coerceAtLeast(2f)
+                                while(size>1.0f&&holidayPaint.measureText(words)>available){size-=0.2f;holidayPaint.textSize=size}
                                 val base=y+7f+holidayRow*5.3f
-                                c.drawText(emoji,x+2f,base,holidayEmojiPaint)
-                                c.drawText(words,x+2f+emojiWidth+1f,base,holidayPaint)
+                                c.drawText(emoji,x+22f,base,holidayEmojiPaint)
+                                c.drawText(words,x+22f+emojiWidth+1f,base,holidayPaint)
                                 holidayRow++
                             }
                         }
