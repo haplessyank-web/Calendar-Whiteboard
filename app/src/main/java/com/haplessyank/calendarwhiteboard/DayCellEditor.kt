@@ -168,7 +168,7 @@ internal fun DayCellEditor(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height((unit * 9.5f).dp))
+                            Spacer(Modifier.height((unit * 9.7f).dp))
                             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 1.5f).dp)) {
                                 Column(
                                     Modifier.weight(0.27f).fillMaxHeight(),
@@ -217,8 +217,9 @@ internal fun DayCellEditor(
                                     )
                                 }
                             }
+                            Spacer(Modifier.height((unit * 5.6f).dp))
                             if (eventTitles.isNotEmpty()) {
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height((unit * 0.5f).dp))
                                 eventTitles.forEach { (title, color) ->
                                     Box(Modifier.fillMaxWidth().height((unit * 5f).dp), contentAlignment = Alignment.Center) {
                                         Box(Modifier.fillMaxWidth().height((unit * 0.6f).dp).background(Color(color)))
