@@ -216,8 +216,8 @@ private fun TimelineHome(
     Column(Modifier.fillMaxSize().background(if(appTheme=="dark") Color(0xFF55585D) else Color(0xFFFAFAFA)).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=18.dp), horizontalAlignment=Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(104.dp), contentAlignment=Alignment.Center) {
             Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                Text("CALENDAR",fontSize=13.sp,color=if(appTheme=="dark") Color.White else Color(0xFF777777),letterSpacing=4.sp)
-                Text("Whiteboard",fontSize=39.sp,fontWeight=FontWeight.Light,color=if(appTheme=="dark") Color.White else Color(0xFF202020))
+                Text("VIRTUAL",fontSize=13.sp,color=if(appTheme=="dark") Color.White else Color(0xFF777777),letterSpacing=4.sp)
+                Text("Calendar Diary",fontSize=34.sp,fontWeight=FontWeight.Light,color=if(appTheme=="dark") Color.White else Color(0xFF202020))
             }
             Row(Modifier.align(Alignment.TopEnd),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.size(42.dp).background(if(appTheme=="dark")Color(0xFF414449) else Color.White,RoundedCornerShape(50)).clickable{themeChoice=appTheme;showSettings=true},contentAlignment=Alignment.Center){Text("⚙",fontSize=23.sp,color=if(appTheme=="dark")Color.White else Color(0xFF444444))}
