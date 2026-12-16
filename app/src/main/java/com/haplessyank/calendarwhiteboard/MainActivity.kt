@@ -1189,18 +1189,22 @@ private fun seedShowcaseData(context:Context,id:String) {
  
 private fun seedShowcaseStockPhotos(context: Context, id: String) {
     val prefs = context.getSharedPreferences("timeline_data_$id", Context.MODE_PRIVATE)
-    if (prefs.getBoolean("showcase_stock_photos_v1", false)) return
     val date = LocalDate.of(2026, 1, 1)
-    if (readPhotoUris(prefs, date).isEmpty()) {
-        val samplePhotos = listOf(
-            "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_lake",
-            "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_ocean",
-            "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_flowers",
-            "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_sunset",
-            "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_mountains"
-        )
-        storePhotoUris(prefs, date, samplePhotos)
+    val samplePhotos = listOf(
+        "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_lake",
+        "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_ocean",
+        "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_flowers",
+        "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_sunset",
+        "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_mountains"
+    )
+    val existing = readPhotoUris(prefs, date)
+    val oldRemoteSamples = existing.any { it.startsWith("http://") || it.startsWith("https://") }
+    if (!prefs.getBoolean("showcase_stock_photos_v1", false) || oldRemoteSamples) {
+        if (existing.isEmpty() || oldRemoteSamples) {
+            val userPhotos = existing.filterNot { it.startsWith("http://") || it.startsWith("https://") }
+            storePhotoUris(prefs, date, (samplePhotos + userPhotos).distinct().take(10))
+        }
+        prefs.edit().putBoolean("showcase_stock_photos_v1", true).apply()
     }
-    prefs.edit().putBoolean("showcase_stock_photos_v1", true).apply()
 }
 
