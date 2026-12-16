@@ -789,12 +789,17 @@ private fun CalendarWorkspace(
             Text("▲",fontSize=14.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(0f,100f)}.padding(vertical=3.dp))
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=8.dp,vertical=9.dp).onSizeChanged{verticalScrollbarSize=it}.background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(verticalRange,viewportSize,verticalScrollbarSize) {
                 detectTapGestures { tap ->
-                    val fraction=(tap.y/size.height).coerceIn(0f,1f)
-                    offset=Offset(offset.x,maxOffsetY-verticalRange*fraction)
+                    if(size.height>0&&verticalRange.isFinite()&&verticalRange>0f){
+                        val raw=tap.y/size.height.toFloat()
+                        if(raw.isFinite()){
+                            val target=maxOffsetY-verticalRange*raw.coerceIn(0f,1f)
+                            if(target.isFinite())offset=Offset(offset.x,target)
+                        }
+                    }
                 }
             },contentAlignment=Alignment.TopCenter) {
                 Box(Modifier.fillMaxWidth().fillMaxHeight(verticalThumb).offset(y=with(density){(verticalThumbPos*verticalScrollbarSize.height*(1f-verticalThumb)).toDp()}).pointerInput(verticalRange,verticalThumb,minOffsetY,maxOffsetY){
-                    detectDragGestures{change,drag->change.consume();val track=(verticalScrollbarSize.height*(1f-verticalThumb)).coerceAtLeast(1f);offset=Offset(offset.x,(offset.y-drag.y/track*verticalRange).coerceIn(minOffsetY,maxOffsetY))}
+                    detectDragGestures{change,drag->change.consume();val track=verticalScrollbarSize.height*(1f-verticalThumb);if(track.isFinite()&&track>0f&&verticalRange.isFinite()&&verticalRange>0f&&drag.y.isFinite()){val target=(offset.y-drag.y/track*verticalRange).coerceIn(minOffsetY,maxOffsetY);if(target.isFinite())offset=Offset(offset.x,target)}}
                 }.background(Color.White,RoundedCornerShape(5.dp)))
             }
             Text("▼",fontSize=14.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(0f,-100f)}.padding(vertical=3.dp))
@@ -806,9 +811,9 @@ private fun CalendarWorkspace(
             Text("⌕  x${"%.1f".format(scale)}",Modifier.padding(start=7.dp).width(62.dp),fontSize=12.sp,color=Color.White,maxLines=1)
             Text("◀",fontSize=15.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(100f,0f)}.padding(horizontal=5.dp))
             Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=9.dp).clipToBounds().onSizeChanged{scrollbarSize=it}.background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(horizontalRange,viewportSize){
-                detectTapGestures{tap->val fraction=(tap.x/size.width).coerceIn(0f,1f);offset=Offset(maxOffsetX-horizontalRange*fraction,offset.y)}
+                detectTapGestures{tap->if(size.width>0&&horizontalRange.isFinite()&&horizontalRange>0f){val raw=tap.x/size.width.toFloat();if(raw.isFinite()){val target=maxOffsetX-horizontalRange*raw.coerceIn(0f,1f);if(target.isFinite())offset=Offset(target,offset.y)}}}
             },contentAlignment=Alignment.CenterStart){
-                Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*scrollbarSize.width*(1f-horizontalThumb)).toDp()}).pointerInput(horizontalRange,horizontalThumb,scrollbarSize,minOffsetX,maxOffsetX){detectDragGestures{change,drag->change.consume();val track=(scrollbarSize.width*(1f-horizontalThumb)).coerceAtLeast(1f);offset=Offset((offset.x-drag.x/track*horizontalRange).coerceIn(minOffsetX,maxOffsetX),offset.y)}}.background(Color.White,RoundedCornerShape(5.dp)))
+                Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*scrollbarSize.width*(1f-horizontalThumb)).toDp()}).pointerInput(horizontalRange,horizontalThumb,scrollbarSize,minOffsetX,maxOffsetX){detectDragGestures{change,drag->change.consume();val track=scrollbarSize.width*(1f-horizontalThumb);if(track.isFinite()&&track>0f&&horizontalRange.isFinite()&&horizontalRange>0f&&drag.x.isFinite()){val target=(offset.x-drag.x/track*horizontalRange).coerceIn(minOffsetX,maxOffsetX);if(target.isFinite())offset=Offset(target,offset.y)}}}.background(Color.White,RoundedCornerShape(5.dp)))
             }
             Text("▶",fontSize=15.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(-100f,0f)}.padding(horizontal=5.dp))
             Column(Modifier.width(150.dp),horizontalAlignment=Alignment.End){
