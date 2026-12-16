@@ -871,6 +871,10 @@ private fun loadTimelines(context: Context): List<Timeline> {
             }
             home.edit().putBoolean("showcase_seeded",true).apply()
         }
+        if(existing.any{it.id=="showcase"} && home.getInt("showcase_content_version",0)<2){
+            seedShowcaseData(context,"showcase")
+            home.edit().putInt("showcase_content_version",2).apply()
+        }
         return existing
     }
 
@@ -890,7 +894,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
         demo.putString("date_shape_2026-04-06",JSONObject().put("shape","star").put("color",0xFFFFC857.toInt()).put("fill",true).toString())
         demo.putString("date_shape_2026-07-18",JSONObject().put("shape","triangle").put("color",0xFF27845A.toInt()).put("fill",false).toString())
         demo.apply();val showcase=Timeline(id,"Showcase Calendar",first,last,columns,0xFF2878B8.toInt());val initial=listOf(showcase)
-        saveTimelines(home,initial);home.edit().putString("last_timeline",id).putBoolean("showcase_seeded",true).apply();return initial
+        saveTimelines(home,initial);home.edit().putString("last_timeline",id).putBoolean("showcase_seeded",true).putInt("showcase_content_version",2).apply();return initial
     }
     // One-time migration: preserve the existing single-calendar data as the first timeline.
     val first = old.getString("first_month", "2026-01") ?: "2026-01"
@@ -1037,16 +1041,43 @@ private fun holidayLabels(date:LocalDate):List<String> {
     return holidays.filter{it.first==date}.map{it.second}.distinct()
 }
 private fun seedShowcaseData(context:Context,id:String) {
-    val demo=context.getSharedPreferences("timeline_data_$id",Context.MODE_PRIVATE).edit()
+    val prefs=context.getSharedPreferences("timeline_data_$id",Context.MODE_PRIVATE)
+    val demo=prefs.edit()
+    // Replace only the showcase's demonstration diary and date decorations.
+    prefs.all.keys.filter { it.startsWith("notes_") || it.startsWith("note_") || it.startsWith("date_shape_") }.forEach { demo.remove(it) }
     demo.putString("first_month","2026-01").putString("last_month","2026-12").putInt("months_per_row",3)
-    demo.putString("notes_2026-01-01",listOf("A fresh year, a clean page, and a chance to make a few good plans.","Today I started using this calendar as a shared place for plans, memories, and the little details worth keeping. A few short notes on ordinary days, longer entries when something memorable happens, and events that connect several days without cluttering every square.").joinToString("\u001e"))
-    demo.putString("notes_2026-02-14","A quiet day together — dinner, a long walk, and no need to rush.")
-    demo.putString("notes_2026-04-06",listOf("Started a new project.","Made a list of the first steps, set a realistic pace, and left room to change the plan once I know more.").joinToString("\u001e"))
-    demo.putString("notes_2026-07-18","A full day out. Took photos, found a new place to eat, and came home tired in the best way.")
-    demo.putString("events",writeEvents(listOf(Event(1L,"New year plans",LocalDate.parse("2026-01-01"),LocalDate.parse("2026-01-04"),0xFF2878B8.toInt()),Event(2L,"Winter project",LocalDate.parse("2026-01-03"),LocalDate.parse("2026-01-10"),0xFF27845A.toInt()),Event(3L,"Spring weekend",LocalDate.parse("2026-04-10"),LocalDate.parse("2026-04-12"),0xFFB96B27.toInt()),Event(4L,"Summer break",LocalDate.parse("2026-07-18"),LocalDate.parse("2026-07-24"),0xFFB94350.toInt()),Event(5L,"Family visit",LocalDate.parse("2026-07-21"),LocalDate.parse("2026-07-23"),0xFF7986CB.toInt()))))
-    demo.putString("date_shape_2026-01-01",JSONObject().put("shape","circle").put("color",0xFF2878B8.toInt()).put("fill",false).toString())
-    demo.putString("date_shape_2026-02-14",JSONObject().put("shape","star").put("color",0xFFE05A5A.toInt()).put("fill",true).toString())
-    demo.putString("date_shape_2026-04-06",JSONObject().put("shape","star").put("color",0xFFFFC857.toInt()).put("fill",true).toString())
-    demo.putString("date_shape_2026-07-18",JSONObject().put("shape","triangle").put("color",0xFF27845A.toInt()).put("fill",false).toString())
+    val examples=linkedMapOf(
+        "2026-01-05" to "Cold morning. Coffee, then a walk.",
+        "2026-01-22" to "Repaired the shelf and cleared the workbench.",
+        "2026-02-14" to "Dinner together. We took the long way home.",
+        "2026-03-08" to "First warm afternoon. Windows open, fresh air.",
+        "2026-04-06" to "Started the project. A few clear first steps.",
+        "2026-05-16" to "A long park walk. The camera came out.",
+        "2026-06-20" to "Summer began with a warm, golden evening.",
+        "2026-07-18" to "A day out, a new lunch spot, and a good photo.",
+        "2026-08-09" to "Reorganised the room. It feels calmer already.",
+        "2026-09-22" to "Autumn arrived. Cooler air and softer light.",
+        "2026-10-31" to "A quiet Halloween. Sweets by the front door.",
+        "2026-12-25" to "Christmas at home. Good food and familiar stories."
+    )
+    examples.forEach { (date,text) -> demo.putString("notes_$date",text) }
+    demo.putString("events",writeEvents(listOf(
+        Event(1L,"New year plans",LocalDate.parse("2026-01-01"),LocalDate.parse("2026-01-04"),0xFF2878B8.toInt()),
+        Event(2L,"Winter project",LocalDate.parse("2026-01-03"),LocalDate.parse("2026-01-10"),0xFF27845A.toInt()),
+        Event(3L,"Spring weekend",LocalDate.parse("2026-04-10"),LocalDate.parse("2026-04-12"),0xFFB96B27.toInt()),
+        Event(4L,"Summer break",LocalDate.parse("2026-07-18"),LocalDate.parse("2026-07-24"),0xFFB94350.toInt()),
+        Event(5L,"Family visit",LocalDate.parse("2026-07-21"),LocalDate.parse("2026-07-23"),0xFF7986CB.toInt())
+    )))
+    val shapes=listOf(
+        Triple("2026-01-06","circle",true),Triple("2026-01-07","circle",false),
+        Triple("2026-01-20","triangle",true),Triple("2026-01-21","triangle",false),
+        Triple("2026-02-03","square",true),Triple("2026-02-04","square",false),
+        Triple("2026-03-05","star",true),Triple("2026-03-06","star",false),
+        Triple("2026-04-05","hexagon",true),Triple("2026-04-07","hexagon",false)
+    )
+    val colors=listOf(0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFE05A5A.toInt(),0xFFFFC857.toInt(),0xFF7986CB.toInt())
+    shapes.forEachIndexed { index,entry ->
+        demo.putString("date_shape_\${entry.first}",JSONObject().put("shape",entry.second).put("color",colors[index%colors.size]).put("fill",entry.third).toString())
+    }
     demo.apply()
 }
