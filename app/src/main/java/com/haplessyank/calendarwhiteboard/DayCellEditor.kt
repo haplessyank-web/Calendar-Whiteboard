@@ -57,6 +57,7 @@ internal fun DayCellEditor(
     photoUris: List<String>,
     onSaveDiary: (String) -> Unit,
     onSavePhotos: (List<String>) -> Unit,
+    onEditDateShape: () -> Unit,
     onClose: () -> Unit
 ) {
     var diary by remember(date) { mutableStateOf(diaryText) }
@@ -136,7 +137,8 @@ internal fun DayCellEditor(
                                     .clip(RoundedCornerShape(8.dp)).background(Color.White).padding((unit * 1.2f).dp)
                             ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(date.dayOfMonth.toString(), fontSize = (unit * 8.6f).sp, color = Color.Black, fontWeight = FontWeight.Medium)
+                                Text(date.dayOfMonth.toString(), fontSize = (unit * 8.6f).sp, color = Color.Black, fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.pointerInput(date) { detectTapGestures(onLongPress = { onEditDateShape() }) })
                                 Spacer(Modifier.width((unit * 10f).dp))
                                 Column(Modifier.weight(1f)) {
                                     holidayLabels.forEach { label ->
