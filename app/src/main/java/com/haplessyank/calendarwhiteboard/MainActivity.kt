@@ -544,8 +544,10 @@ private fun CalendarWorkspace(
                                 }
                                 if(!eventHandled){
                                     selectedDate=date;selectedMonth=null
-                                    val diaryTop=15f
-                                    val diaryBottom=(ch-3.2f-active.size*maxOf(6f/scale.coerceAtLeast(1f).pow(.35f)*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))-3f).coerceAtLeast(diaryTop)
+                                    val diaryTop=20f
+                                    val es=6f/scale.coerceAtLeast(1f).pow(.35f)
+                                    val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
+                                    val diaryBottom=(ch-3.2f-active.size*eg-es*.8f).coerceAtLeast(diaryTop)
                                     if(noteContent[date].orEmpty().isNotEmpty() && x%cw>=14f && localY>=diaryTop && localY<=diaryBottom){
                                         draft=readDiaryText(prefs,date);diaryZoneHeight=(diaryBottom-20f).coerceAtLeast(1f);showNotes=true
                                     } else {
