@@ -996,8 +996,8 @@ private fun loadNoteContent(p: android.content.SharedPreferences): Map<LocalDate
             val date=runCatching{LocalDate.parse(key.removePrefix(if(multi)"notes_" else "note_"))}.getOrNull()
             val raw=value as? String
             if(date!=null&&!raw.isNullOrBlank()){
-                val entries=if(multi)raw.split('\u001e').filter{it.isNotBlank()} else listOf(raw)
-                if(entries.isNotEmpty())result[date]=entries
+                val combined=raw.replace("\u001e","\n").trimEnd()
+                if(combined.isNotBlank())result[date]=listOf(combined)
             }
         }
     }
