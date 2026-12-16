@@ -771,6 +771,7 @@ private fun CalendarWorkspace(
         initialText=draft,
         zoneWidthUnits=28f,
         zoneHeightUnits=diaryZoneHeight,
+        darkMode=appTheme=="dark",
         onTextChange={draft=it},
         onSave={value->draft=value;commitDiary();showNotes=false},
         onCancel={showNotes=false}
