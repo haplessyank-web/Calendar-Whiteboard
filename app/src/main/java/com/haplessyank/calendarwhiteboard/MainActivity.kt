@@ -263,7 +263,8 @@ private fun TimelineHome(
                                         onReorder(item.id,dragTargetIndex.coerceIn(0,displayedTimelines.lastIndex));draggedTimelineId=null;dragOffset=Offset.Zero;dragTargetIndex=-1
                                     },onDragCancel={draggedTimelineId=null;dragOffset=Offset.Zero;dragTargetIndex=-1})
                                     else detectTapGestures(onTap={onOpen(item)},onLongPress={editTarget=item;editName=item.name;editColor=item.color})
-                                }.graphicsLayer { translationX=if(isDragged)dragOffset.x else 0f;translationY=if(isDragged)dragOffset.y else 0f;scaleX=if(isDragged)1.04f else 1f;scaleY=if(isDragged)1.04f else 1f;alpha=if(isDragged).72f else 1f }.border(if(isDropTarget)3.dp else if(isDragged)2.dp else 0.dp,if(isDropTarget)Color(0xFFFFD54F)else Color.White,RoundedCornerShape(12.dp)).padding(10.dp),contentAlignment=Alignment.Center) {
+                                }.graphicsLayer { translationX=if(isDragged)dragOffset.x else 0f;translationY=if(isDragged)dragOffset.y else 0f;scaleX=if(isDragged)1.04f else 1f;scaleY=if(isDragged)1.04f else 1f;alpha=if(isDragged).72f else 1f }.border(if(isDragged)2.dp else 0.dp,Color.White,RoundedCornerShape(12.dp)).padding(10.dp),contentAlignment=Alignment.Center) {
+                                if(isDropTarget) Box(Modifier.align(Alignment.CenterStart).width(3.dp).fillMaxHeight().background(Color(0xFFFFD54F)))
                                 if(manualUnlocked) Text("⠿",fontSize=18.sp,color=Color.White.copy(alpha=.9f),modifier=Modifier.align(Alignment.TopEnd))
                                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                                     Text(item.name,fontSize=13.sp,fontWeight=FontWeight.SemiBold,color=Color.White,maxLines=1)
