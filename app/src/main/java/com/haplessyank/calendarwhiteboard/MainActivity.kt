@@ -384,7 +384,7 @@ private fun CalendarWorkspace(
     var noteDates by remember(timeline.id) { mutableStateOf(noteDateSet(prefs)) }
     var noteContent by remember(timeline.id) { mutableStateOf(loadNoteContent(prefs)) }
     var photoContent by remember(timeline.id) { mutableStateOf(loadPhotoContent(prefs)) }
-    var photoBitmaps by remember(timeline.id) { mutableStateOf<Map<LocalDate,List<Bitmap>>>(emptyMap()) }
+    var photoBitmaps by remember(timeline.id) { mutableStateOf<Map<LocalDate,Bitmap>>(emptyMap()) }
     var photoIndexByDate by remember(timeline.id) { mutableStateOf<Map<LocalDate,Int>>(emptyMap()) }
     var notes by remember { mutableStateOf(listOf<String>()) }
     var draft by remember { mutableStateOf("") }
@@ -441,8 +441,8 @@ private fun CalendarWorkspace(
     val horizontalThumb=(scrollbarSize.width.toFloat()/horizontalContent.coerceAtLeast(1f)).coerceIn(minThumbFraction,1f)
     val verticalThumbPos=if(verticalRange>0f)((maxOffsetY-offset.y)/verticalRange).coerceIn(0f,1f) else 0f
     val horizontalThumbPos=if(horizontalRange>0f)((maxOffsetX-offset.x)/horizontalRange).coerceIn(0f,1f) else 0f
-    LaunchedEffect(photoContent) {
-        val loaded=withContext(Dispatchers.IO) { photoContent.mapNotNull { (date,uris) -> val images=uris.mapNotNull { decodePhotoThumbnail(context,it) }; if(images.isEmpty()) null else date to images }.toMap() }
+    LaunchedEffect(photoContent,photoIndexByDate) {
+        val loaded=withContext(Dispatchers.IO) { photoContent.mapNotNull { (date,uris) -> val index=(photoIndexByDate[date]?:0).coerceIn(0,uris.lastIndex); decodePhotoThumbnail(context,uris[index])?.let { date to it } }.toMap() }
         photoBitmaps=loaded
     }
     var dirty by remember(timeline.id) { mutableStateOf(false) }
@@ -680,10 +680,8 @@ private fun CalendarWorkspace(
                         val contentTop=y+maxOf(20f,holidayHeight+2f)
                         val contentBottom=y+diaryBottom
                         val photoBox=android.graphics.RectF(x+2f,contentTop,x+12f,contentBottom)
-                        val availablePhotos=photoBitmaps[date].orEmpty()
-                        if(scale>=1.25f&&availablePhotos.isNotEmpty()&&photoBox.height()>3f){
-                            val photoIndex=(photoIndexByDate[date]?:0).coerceIn(0,availablePhotos.lastIndex)
-                            val bitmap=availablePhotos[photoIndex]
+                        val bitmap=photoBitmaps[date]
+                        if(scale>=1.25f&&bitmap!=null&&photoBox.height()>3f){
                             val ratio=minOf(photoBox.width()/bitmap.width.toFloat(),photoBox.height()/bitmap.height.toFloat())
                             val dw=bitmap.width*ratio;val dh=bitmap.height*ratio
                             val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
@@ -950,7 +948,8 @@ private fun decodePhotoThumbnail(context: Context, uriString: String): Bitmap? =
     val uri=android.net.Uri.parse(uriString)
     val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
-    val sample=if(bounds.outWidth>256||bounds.outHeight>256) 4 else 1
+    var sample=1
+    while(bounds.outWidth/sample>128 || bounds.outHeight/sample>128) sample*=2
     val options=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.RGB_565 }
     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,options) }
 }.getOrNull()
