@@ -285,7 +285,7 @@ internal fun DayCellEditor(
                                     )
                                 }
                             }
-                            Spacer(Modifier.height((unit * 4.8f).dp))
+                            Spacer(Modifier.height((unit * 1.2f).dp))
                             if (eventTitles.isNotEmpty()) {
                                 eventTitles.asReversed().forEach { (title, color) ->
                                     Box(Modifier.fillMaxWidth().height((unit * 5f).dp), contentAlignment = Alignment.BottomCenter) {
