@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -23,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +66,9 @@ internal fun DayCellEditor(
     var dragDistance by remember { mutableFloatStateOf(0f) }
     var dirty by remember(date) { mutableStateOf(false) }
     var showUnsavedPrompt by remember { mutableStateOf(false) }
+    var editorEntered by remember { mutableStateOf(false) }
+    val editorScale by animateFloatAsState(if (editorEntered) 1f else 0.82f, animationSpec = tween(220), label = "day-cell-zoom")
+    LaunchedEffect(Unit) { editorEntered = true }
     val context = LocalContext.current
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -100,7 +106,7 @@ internal fun DayCellEditor(
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                modifier = Modifier.fillMaxWidth().fillMaxHeight().graphicsLayer { scaleX = editorScale; scaleY = editorScale; alpha = editorScale },
                 color = Color(0xFFF8F8F8),
                 shape = RoundedCornerShape(18.dp),
                 tonalElevation = 8.dp
