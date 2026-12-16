@@ -429,7 +429,7 @@ private fun CalendarWorkspace(
     val gridLeft=44f*7f
     val gridTop=barMonthHeight/2f+72f
     val topMarginY=110f
-    val bottomMarginY=12f
+    val bottomMarginY=38f
     val verticalContent=(gridHeight+topMarginY+bottomMarginY)*scale
     val horizontalContent=(gridWidth+88f)*scale
     val minOffsetX=viewportSize.width.toFloat()-(gridLeft+gridWidth+44f)*scale
@@ -467,7 +467,7 @@ private fun CalendarWorkspace(
         val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val rows=(count+columns-1)/columns
         val gridW=(columns*(mw+gap)-gap)*scale;val gridH=(rows*(mh+24f)-24f)*scale
         val left=mw*scale;val top=(mh/2f+72f)*scale
-        val borderX=44f*scale;val topBorderY=110f*scale;val bottomBorderY=12f*scale
+        val borderX=44f*scale;val topBorderY=110f*scale;val bottomBorderY=38f*scale
         val minX=viewportSize.width-(left+gridW+borderX);val maxX=-(left-borderX)
         val minY=viewportSize.height-(top+gridH+bottomBorderY);val maxY=-(top-topBorderY)
         offset=Offset(if(gridW+2f*borderX<=viewportSize.width)(viewportSize.width-(gridW+2f*borderX))/2f-(left-borderX) else (offset.x+dx).coerceIn(minX,maxX),if(gridH+topBorderY+bottomBorderY<=viewportSize.height)(viewportSize.height-(gridH+topBorderY+bottomBorderY))/2f-(top-topBorderY) else (offset.y+dy).coerceIn(minY,maxY))
@@ -498,7 +498,7 @@ private fun CalendarWorkspace(
                     val rows=(count+columns-1)/columns
                     val sw=columns*(mw+gap)-gap;val sh=rows*(mh+24f)-24f;val vw=viewportSize.width.toFloat();val vh=viewportSize.height.toFloat()
                     val left=mw;val top=mh/2f+heading
-                    val borderX=44f;val topBorderY=110f;val bottomBorderY=12f
+                    val borderX=44f;val topBorderY=110f;val bottomBorderY=38f
                     next=Offset(if((sw+2f*borderX)*s<=vw)(vw-(sw+2f*borderX)*s)/2f-(left-borderX)*s else next.x.coerceIn(vw-(left+sw+borderX)*s,-(left-borderX)*s),if((sh+topBorderY+bottomBorderY)*s<=vh)(vh-(sh+topBorderY+bottomBorderY)*s)/2f-(top-topBorderY)*s else next.y.coerceIn(vh-(top+sh+bottomBorderY)*s,-(top-topBorderY)*s))
                     offset=next;scale=s
                 }
