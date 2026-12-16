@@ -390,6 +390,7 @@ private fun CalendarWorkspace(
     var draft by remember { mutableStateOf("") }
     var editIndex by remember { mutableIntStateOf(-1) }
     var showNotes by remember { mutableStateOf(false) }
+    var diaryZoneHeight by remember { mutableFloatStateOf(10f) }
     var showDayOptions by remember { mutableStateOf(false) }
     var showDayCellEdit by remember { mutableStateOf(false) }
     var editingEventId by remember { mutableStateOf<Long?>(null) }
@@ -546,7 +547,7 @@ private fun CalendarWorkspace(
                                     val diaryTop=15f
                                     val diaryBottom=(ch-3.2f-active.size*maxOf(6f/scale.coerceAtLeast(1f).pow(.35f)*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))-3f).coerceAtLeast(diaryTop)
                                     if(noteContent[date].orEmpty().isNotEmpty() && x%cw>=14f && localY>=diaryTop && localY<=diaryBottom){
-                                        draft=readDiaryText(prefs,date);showNotes=true
+                                        draft=readDiaryText(prefs,date);diaryZoneHeight=(diaryBottom-20f).coerceAtLeast(1f);showNotes=true
                                     } else {
                                          val rawShape=prefs.getString("date_shape_$date",null)
                                          if(rawShape!=null)runCatching{val shapeObject=JSONObject(rawShape);dateShape=shapeObject.optString("shape","none");dateShapeColor=shapeObject.optInt("color",0xFFD63B35.toInt());dateShapeFill=shapeObject.optBoolean("fill",false)}else{dateShape="none";dateShapeFill=false}
@@ -764,9 +765,15 @@ private fun CalendarWorkspace(
         onEditDateShape={showDayOptions=true},
         onClose={showDayCellEdit=false}
     )
-    if(showNotes&&selectedDate!=null)AlertDialog(onDismissRequest={showNotes=false},title={Text("Diary — $selectedDate")},text={
-        OutlinedTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth().heightIn(min=220.dp,max=420.dp),label={Text("Diary text")},minLines=8,maxLines=Int.MAX_VALUE)
-    },confirmButton={TextButton(onClick={commitDiary();showNotes=false}){Text("Save")}},dismissButton={TextButton(onClick={showNotes=false}){Text("Cancel")}})
+    if(showNotes&&selectedDate!=null) DiaryTextEditorDialog(
+        date=selectedDate!!,
+        initialText=draft,
+        zoneWidthUnits=28f,
+        zoneHeightUnits=diaryZoneHeight,
+        onTextChange={draft=it},
+        onSave={value->draft=value;commitDiary();showNotes=false},
+        onCancel={showNotes=false}
+    )
         Column(Modifier.width(25.dp).fillMaxHeight().background(barBg),horizontalAlignment=Alignment.CenterHorizontally) {
             Text("▲",fontSize=14.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(0f,100f)}.padding(vertical=3.dp))
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=8.dp,vertical=9.dp).onSizeChanged{verticalScrollbarSize=it}.background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(verticalRange,viewportSize,verticalScrollbarSize) {
