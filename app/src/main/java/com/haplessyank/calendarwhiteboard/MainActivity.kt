@@ -667,37 +667,55 @@ private fun CalendarWorkspace(
                         holidayEmojiPaint.color=holidayPaint.color
                         var holidayRow=0
                         holidayLines.forEach { label ->
+                            // All holiday and seasonal labels share one anchor immediately
+                            // after the two-digit date. The text is fitted to the remaining
+                            // width of this day cell so it cannot bleed into its neighbour.
+                            val holidayStartX = 12f
                             if(label.contains(" · ")) {
                                 val halves=label.split(" · ",limit=2)
                                 val first=halves[0].trim()
                                 val emoji=first.substringBefore(" ")
                                 val words=first.substringAfter(" ", "")
                                 val second=halves.getOrElse(1){""}
-                                holidayEmojiPaint.textSize=4.7f;holidayEmojiPaint.textScaleX=1f;holidayPaint.textSize=3.5f;holidayPaint.textScaleX=1f;holidayPaint.letterSpacing=0.02f
-                                val emojiWidth=holidayEmojiPaint.measureText(emoji)
-                                var size=3.5f
-                                val firstAvailable=(cw-12f-emojiWidth-2f).coerceAtLeast(2f)
-                                while(size>1.0f&&holidayPaint.measureText(words)>firstAvailable){size-=0.15f;holidayPaint.textSize=size}
-                                val base=y+7f+holidayRow*5.3f
-                                c.drawText(emoji,x+12f,base,holidayEmojiPaint)
-                                c.drawText(words,x+12f+emojiWidth+2f,base,holidayPaint)
-                                holidayRow++
+                                holidayEmojiPaint.textSize=4.7f
+                                holidayEmojiPaint.textScaleX=1f
                                 holidayPaint.textAlign=android.graphics.Paint.Align.LEFT
                                 holidayPaint.textSize=3.5f
-                                while(holidayPaint.textSize>1.0f&&holidayPaint.measureText(second)>cw-16f)holidayPaint.textSize-=0.15f
-                                c.drawText(second,x+12f,y+7f+holidayRow*5.3f,holidayPaint)
+                                holidayPaint.textScaleX=1f
+                                holidayPaint.letterSpacing=0.02f
+                                val emojiWidth=holidayEmojiPaint.measureText(emoji)
+                                val firstAvailable=(cw-holidayStartX-emojiWidth-2f).coerceAtLeast(1f)
+                                var size=3.5f
+                                holidayPaint.textSize=size
+                                while(size>1.0f&&holidayPaint.measureText(words)>firstAvailable){size-=0.15f;holidayPaint.textSize=size}
+                                val fittedWords=android.text.TextUtils.ellipsize(words,holidayPaint,firstAvailable,android.text.TextUtils.TruncateAt.END).toString()
+                                val base=y+7f+holidayRow*5.3f
+                                c.drawText(emoji,x+holidayStartX,base,holidayEmojiPaint)
+                                c.drawText(fittedWords,x+holidayStartX+emojiWidth+2f,base,holidayPaint)
+                                holidayRow++
+                                val secondAvailable=(cw-holidayStartX-2f).coerceAtLeast(1f)
+                                holidayPaint.textSize=3.5f
+                                while(holidayPaint.textSize>1.0f&&holidayPaint.measureText(second)>secondAvailable)holidayPaint.textSize-=0.15f
+                                val fittedSecond=android.text.TextUtils.ellipsize(second,holidayPaint,secondAvailable,android.text.TextUtils.TruncateAt.END).toString()
+                                c.drawText(fittedSecond,x+holidayStartX,y+7f+holidayRow*5.3f,holidayPaint)
                                 holidayRow++
                             } else {
                                 val emoji=label.substringBefore(" ")
                                 val words=label.substringAfter(" ","")
-                                holidayEmojiPaint.textSize=4.7f;holidayEmojiPaint.textScaleX=1f
+                                holidayEmojiPaint.textSize=4.7f
+                                holidayEmojiPaint.textScaleX=1f
+                                holidayPaint.textAlign=android.graphics.Paint.Align.LEFT
+                                holidayPaint.textSize=3.7f
+                                holidayPaint.textScaleX=1f
+                                holidayPaint.letterSpacing=0.02f
                                 val emojiWidth=holidayEmojiPaint.measureText(emoji)
-                                var size=3.7f;holidayPaint.textSize=size;holidayPaint.textScaleX=1f;holidayPaint.letterSpacing=0.02f
-                                val available=(cw-12f-emojiWidth-2f).coerceAtLeast(2f)
+                                val available=(cw-holidayStartX-emojiWidth-2f).coerceAtLeast(1f)
+                                var size=3.7f
                                 while(size>1.0f&&holidayPaint.measureText(words)>available){size-=0.2f;holidayPaint.textSize=size}
+                                val fittedWords=android.text.TextUtils.ellipsize(words,holidayPaint,available,android.text.TextUtils.TruncateAt.END).toString()
                                 val base=y+7f+holidayRow*5.3f
-                                c.drawText(emoji,x+22f,base,holidayEmojiPaint)
-                                c.drawText(words,x+22f+emojiWidth+2f,base,holidayPaint)
+                                c.drawText(emoji,x+holidayStartX,base,holidayEmojiPaint)
+                                c.drawText(fittedWords,x+holidayStartX+emojiWidth+2f,base,holidayPaint)
                                 holidayRow++
                             }
                         }
