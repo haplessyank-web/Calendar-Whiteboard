@@ -950,7 +950,6 @@ private fun loadTimelines(context: Context): List<Timeline> {
         if(!home.getBoolean("showcase_seeded",false)) {
             if(existing.none{it.id=="showcase"||it.name=="Showcase Calendar"}) {
                 seedShowcaseData(context,"showcase")
-                seedShowcaseStockPhotos(context,"showcase")
                 val showcase=Timeline("showcase","Showcase Calendar","2026-01","2026-12",3,0xFF2878B8.toInt())
                 val updated=existing+showcase;saveTimelines(home,updated);home.edit().putBoolean("showcase_seeded",true).putBoolean("showcase_long_entries_v1",true).putInt("showcase_content_version",3).apply();return updated
             }
@@ -964,7 +963,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
             upgradeShowcaseDiaryEntries(context, "showcase")
             home.edit().putBoolean("showcase_long_entries_v1", true).apply()
         }
-        if (existing.any { it.id == "showcase" }) seedShowcaseStockPhotos(context, "showcase")
+        if (existing.any { it.id == "showcase" }) removeShowcaseTestPhotos(context, "showcase")
         return existing
     }
 
@@ -973,7 +972,6 @@ private fun loadTimelines(context: Context): List<Timeline> {
     if(old.all.isEmpty()) {
         val id="showcase";val first="2026-01";val last="2026-12";val columns=3
         seedShowcaseData(context,id)
-        seedShowcaseStockPhotos(context,id)
         val showcase=Timeline(id,"Showcase Calendar",first,last,columns,0xFF2878B8.toInt())
         val initial=listOf(showcase)
         saveTimelines(home,initial)
@@ -1187,24 +1185,18 @@ private fun seedShowcaseData(context:Context,id:String) {
     demo.apply()
 }
  
-private fun seedShowcaseStockPhotos(context: Context, id: String) {
+ 
+// One-time cleanup for showcase images bundled by the retired test-photo experiment.
+// Keep genuine user-selected content:// photo URIs attached to the date.
+private fun removeShowcaseTestPhotos(context: Context, id: String) {
     val prefs = context.getSharedPreferences("timeline_data_$id", Context.MODE_PRIVATE)
     val date = LocalDate.of(2026, 1, 1)
-    val samplePhotos = listOf(
-        "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_lake",
-        "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_ocean",
-        "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_flowers",
-        "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_sunset",
-        "android.resource://com.haplessyank.calendarwhiteboard/drawable/showcase_mountains"
-    )
     val existing = readPhotoUris(prefs, date)
-    val oldRemoteSamples = existing.any { it.startsWith("http://") || it.startsWith("https://") }
-    if (!prefs.getBoolean("showcase_stock_photos_v1", false) || oldRemoteSamples) {
-        if (existing.isEmpty() || oldRemoteSamples) {
-            val userPhotos = existing.filterNot { it.startsWith("http://") || it.startsWith("https://") }
-            storePhotoUris(prefs, date, (samplePhotos + userPhotos).distinct().take(10))
-        }
-        prefs.edit().putBoolean("showcase_stock_photos_v1", true).apply()
+    val cleaned = existing.filterNot { uri ->
+        uri.startsWith("http://") ||
+        uri.startsWith("https://") ||
+        uri.contains("/drawable/showcase_")
     }
+    if (cleaned != existing) storePhotoUris(prefs, date, cleaned)
+    prefs.edit().remove("showcase_stock_photos_v1").apply()
 }
-
