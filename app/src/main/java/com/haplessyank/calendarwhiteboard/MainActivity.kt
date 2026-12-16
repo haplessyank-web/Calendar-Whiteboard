@@ -882,11 +882,11 @@ private fun loadTimelines(context: Context): List<Timeline> {
             if(existing.none{it.id=="showcase"||it.name=="Showcase Calendar"}) {
                 seedShowcaseData(context,"showcase")
                 val showcase=Timeline("showcase","Showcase Calendar","2026-01","2026-12",3,0xFF2878B8.toInt())
-                val updated=existing+showcase;saveTimelines(home,updated);home.edit().putBoolean("showcase_seeded",true).putInt("showcase_content_version",2).apply();return updated
+                val updated=existing+showcase;saveTimelines(home,updated);home.edit().putBoolean("showcase_seeded",true).putInt("showcase_content_version",3).apply();return updated
             }
             home.edit().putBoolean("showcase_seeded",true).apply()
         }
-        if(existing.any{it.id=="showcase"} && home.getInt("showcase_content_version",0)<2){
+        if(existing.any{it.id=="showcase"} && home.getInt("showcase_content_version",0)<3){
             seedShowcaseData(context,"showcase")
             home.edit().putInt("showcase_content_version",2).apply()
         }
