@@ -408,6 +408,7 @@ private fun CalendarWorkspace(
 
     var viewportSize by remember(timeline.id) { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var scrollbarSize by remember(timeline.id) { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    var verticalScrollbarSize by remember(timeline.id) { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val density=androidx.compose.ui.platform.LocalDensity.current
     val barMonthHeight=38f*7f+34f
     val barRows=(count+columns-1)/columns
@@ -424,7 +425,7 @@ private fun CalendarWorkspace(
     val maxOffsetY=-(gridTop-38f)*scale
     val horizontalRange=(maxOffsetX-minOffsetX).coerceAtLeast(0f)
     val verticalRange=(maxOffsetY-minOffsetY).coerceAtLeast(0f)
-    val verticalThumb=(viewportSize.height/verticalContent.coerceAtLeast(1f)).coerceIn(0.035f,1f)
+    val verticalThumb=(verticalScrollbarSize.height.toFloat()/verticalContent.coerceAtLeast(1f)).coerceIn(0.035f,1f)
     val horizontalTrackWidth=scrollbarSize.width.toFloat().coerceAtLeast(1f)
     val minThumbFraction=(48f*density.density/horizontalTrackWidth).coerceAtMost(1f)
     val horizontalThumb=(scrollbarSize.width.toFloat()/horizontalContent.coerceAtLeast(1f)).coerceIn(minThumbFraction,1f)
@@ -474,7 +475,7 @@ private fun CalendarWorkspace(
                     val sw=columns*(mw+gap)-gap;val sh=heading+rows*(mh+24f)-24f;val vw=viewportSize.width.toFloat();val vh=viewportSize.height.toFloat()
                     val left=mw;val top=mh/2f+heading
                     val borderX=44f;val borderY=38f
-                    next=Offset(if((sw+2f*borderX)*s<=vw)(vw-(sw+2ff*borderX)*s)/2f-(left-borderX)*s else next.x.coerceIn(vw-(left+sw+borderX)*s,-(left-borderX)*s),if((sh+2f*borderY)*s<=vh)(vh-(sh+2f*borderY)*s)/2f-(top-borderY)*s else next.y.coerceIn(vh-(top+sh+borderY)*s,-(top-borderY)*s))
+                    next=Offset(if((sw+2f*borderX)*s<=vw)(vw-(sw+2f*borderX)*s)/2f-(left-borderX)*s else next.x.coerceIn(vw-(left+sw+borderX)*s,-(left-borderX)*s),if((sh+2f*borderY)*s<=vh)(vh-(sh+2f*borderY)*s)/2f-(top-borderY)*s else next.y.coerceIn(vh-(top+sh+borderY)*s,-(top-borderY)*s))
                     offset=next;scale=s
                 }
             }
@@ -692,14 +693,14 @@ private fun CalendarWorkspace(
     },confirmButton={TextButton(onClick={commitDiary();showNotes=false}){Text("Save")}},dismissButton={TextButton(onClick={showNotes=false}){Text("Cancel")}})
         Column(Modifier.width(25.dp).fillMaxHeight().background(barBg),horizontalAlignment=Alignment.CenterHorizontally) {
             Text("▲",fontSize=14.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(0f,100f)}.padding(vertical=3.dp))
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=8.dp,vertical=9.dp).background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(verticalRange,viewportSize) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal=8.dp,vertical=9.dp).onSizeChanged{verticalScrollbarSize=it}.background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(verticalRange,viewportSize,verticalScrollbarSize) {
                 detectTapGestures { tap ->
                     val fraction=(tap.y/size.height).coerceIn(0f,1f)
                     offset=Offset(offset.x,maxOffsetY-verticalRange*fraction)
                 }
             },contentAlignment=Alignment.TopCenter) {
-                Box(Modifier.fillMaxWidth().fillMaxHeight(verticalThumb).offset(y=with(density){(verticalThumbPos*viewportSize.height*(1f-verticalThumb)).toDp()}).pointerInput(verticalRange,verticalThumb,minOffsetY,maxOffsetY){
-                    detectDragGestures{change,drag->change.consume();val track=(size.height*(1f-verticalThumb)).coerceAtLeast(1f);offset=Offset(offset.x,(offset.y-drag.y/track*verticalRange).coerceIn(minOffsetY,maxOffsetY))}
+                Box(Modifier.fillMaxWidth().fillMaxHeight(verticalThumb).offset(y=with(density){(verticalThumbPos*verticalScrollbarSize.height*(1f-verticalThumb)).toDp()}).pointerInput(verticalRange,verticalThumb,minOffsetY,maxOffsetY){
+                    detectDragGestures{change,drag->change.consume();val track=(verticalScrollbarSize.height*(1f-verticalThumb)).coerceAtLeast(1f);offset=Offset(offset.x,(offset.y-drag.y/track*verticalRange).coerceIn(minOffsetY,maxOffsetY))}
                 }.background(Color.White,RoundedCornerShape(5.dp)))
             }
             Text("▼",fontSize=14.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(0f,-100f)}.padding(vertical=3.dp))
@@ -713,7 +714,7 @@ private fun CalendarWorkspace(
             Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=9.dp).clipToBounds().onSizeChanged{scrollbarSize=it}.background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(horizontalRange,viewportSize){
                 detectTapGestures{tap->val fraction=(tap.x/size.width).coerceIn(0f,1f);offset=Offset(maxOffsetX-horizontalRange*fraction,offset.y)}
             },contentAlignment=Alignment.CenterStart){
-                Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*scrollbarSize.width*(1f-horizontalThumb)).toDp()}).pointerInput(horizontalRange,horizontalThumb,scrollbarSize,minOffsetX,maxOffsetX){detectDragGestures{change,drag->change.consume();val track=(size.width*(1f-horizontalThumb)).coerceAtLeast(1f);offset=Offset((offset.x-drag.x/track*horizontalRange).coerceIn(minOffsetX,maxOffsetX),offset.y)}}.background(Color.White,RoundedCornerShape(5.dp)))
+                Box(Modifier.fillMaxWidth(horizontalThumb).fillMaxHeight().offset(x=with(density){(horizontalThumbPos*scrollbarSize.width*(1f-horizontalThumb)).toDp()}).pointerInput(horizontalRange,horizontalThumb,scrollbarSize,minOffsetX,maxOffsetX){detectDragGestures{change,drag->change.consume();val track=(scrollbarSize.width*(1f-horizontalThumb)).coerceAtLeast(1f);offset=Offset((offset.x-drag.x/track*horizontalRange).coerceIn(minOffsetX,maxOffsetX),offset.y)}}.background(Color.White,RoundedCornerShape(5.dp)))
             }
             Text("▶",fontSize=15.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(-100f,0f)}.padding(horizontal=5.dp))
             Column(Modifier.width(150.dp),horizontalAlignment=Alignment.End){
