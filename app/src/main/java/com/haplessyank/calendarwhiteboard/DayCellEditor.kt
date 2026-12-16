@@ -30,10 +30,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -143,7 +147,7 @@ internal fun DayCellEditor(
                             Spacer(Modifier.height((unit * 1.5f).dp))
                             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 1.5f).dp)) {
                                 Column(
-                                    Modifier.weight(0.32f).fillMaxHeight(),
+                                    Modifier.weight(0.27f).fillMaxHeight(),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     if (photos.isNotEmpty()) {
@@ -159,12 +163,26 @@ internal fun DayCellEditor(
                                         }
                                     }
                                 }
-                                Column(Modifier.weight(0.68f).fillMaxHeight()) {
+                                BoxWithConstraints(Modifier.weight(0.73f).fillMaxHeight()) {
+                                    val density = LocalDensity.current
+                                    val maxTextWidth = with(density) { (maxWidth - 14.dp).roundToPx().coerceAtLeast(1) }
+                                    val maxTextHeight = with(density) { (maxHeight - 14.dp).roundToPx().coerceAtLeast(1) }
+                                    val textMeasurer = rememberTextMeasurer()
+                                    val diaryStyle = TextStyle(color = Color(0xFF28323C), fontSize = (unit * 4.6f).sp, lineHeight = (unit * 5.4f).sp, textAlign = TextAlign.Start)
                                     BasicTextField(
                                         value = diary,
-                                        onValueChange = { diary = it; dirty = true },
+                                        onValueChange = { candidate ->
+                                            val layout = textMeasurer.measure(
+                                                text = AnnotatedString(candidate),
+                                                style = diaryStyle,
+                                                constraints = Constraints(maxWidth = maxTextWidth, maxHeight = maxTextHeight),
+                                                softWrap = true,
+                                                maxLines = Int.MAX_VALUE
+                                            )
+                                            if (!layout.didOverflowHeight && !layout.didOverflowWidth) { diary = candidate; dirty = true }
+                                        },
                                         modifier = Modifier.fillMaxSize().border(1.dp, Color(0xFFE0E0E0), RoundedCornerShape(5.dp)).padding(7.dp),
-                                        textStyle = TextStyle(color = Color(0xFF28323C), fontSize = (unit * 4.6f).sp, lineHeight = (unit * 5.4f).sp, textAlign = TextAlign.Start),
+                                        textStyle = diaryStyle,
                                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                         decorationBox = { inner ->
                                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
