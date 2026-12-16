@@ -258,7 +258,17 @@ internal fun DayCellEditor(
                                     val maxTextWidth = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
                                     val maxTextHeight = with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
                                     val textMeasurer = rememberTextMeasurer()
-                                    val diaryStyle = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 3.5f).sp, lineHeight = (unit * 4.1f).sp, letterSpacing = (unit * 0.025f).sp, textAlign = TextAlign.Start)
+                                    val diarySize = remember(diary, maxTextWidth, maxTextHeight, unit) {
+                                        var candidateSize = 3.5f
+                                        while (candidateSize > 1.6f) {
+                                            val candidateStyle = TextStyle(fontSize = (unit * candidateSize).sp, lineHeight = (unit * candidateSize * 1.18f).sp, letterSpacing = (unit * 0.025f).sp, textAlign = TextAlign.Start)
+                                            val measured = textMeasurer.measure(AnnotatedString(diary), style = candidateStyle, constraints = Constraints(maxWidth = maxTextWidth, maxHeight = maxTextHeight), softWrap = true, maxLines = Int.MAX_VALUE)
+                                            if (!measured.didOverflowHeight && !measured.didOverflowWidth) break
+                                            candidateSize -= 0.15f
+                                        }
+                                        candidateSize.coerceAtLeast(1.6f)
+                                    }
+                                    val diaryStyle = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * diarySize).sp, lineHeight = (unit * diarySize * 1.18f).sp, letterSpacing = (unit * 0.025f).sp, textAlign = TextAlign.Start)
                                     BasicTextField(
                                         value = diary,
                                         onValueChange = { candidate ->
@@ -276,7 +286,7 @@ internal fun DayCellEditor(
                                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                         decorationBox = { inner ->
                                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-                                                if (diary.isEmpty()) Text("Write about this day…", color = if (darkMode) Color.LightGray else Color.Gray, fontSize = (unit * 3.5f).sp)
+                                                if (diary.isEmpty()) Text("Write about this day…", color = if (darkMode) Color.LightGray else Color.Gray, fontSize = (unit * diarySize).sp)
                                                 inner()
                                             }
                                         }
