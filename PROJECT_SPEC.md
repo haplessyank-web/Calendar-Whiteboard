@@ -41,6 +41,13 @@ The reference drawing's colors are explanatory zone labels, not a final color pa
 - Show one photo at a time in the calendar cell; a tap on the photo cycles to the next photo for that date. The same one-tap cycling works in day-cell edit mode.
 - Photos are added from day-cell edit mode. The photo gallery is accessible only inside that mode and is used for full-size viewing, deletion, and reordering.
 - Gallery thumbnails are selected by tapping. When unlocked, long-press the selected thumbnail and drag to reorder; show a vertical insertion cursor. When locked, long-press the selected thumbnail to request deletion with confirmation. The gallery has a lock/unlock control matching manual timeline sorting.
+- Use Android's system Photo Picker (`PickMultipleVisualMedia`) for imports. Do not replace it with the document picker without approval; the document-picker experiment did not resolve the import crash.
+- Allow selecting up to ten photos in one import, but never more than ten total photos for one date. Ignore duplicates and add only the remaining available slots.
+- In the gallery, show the selected photo large against a black background, fit without stretching or cropping. Tapping the large image opens a separate full-screen viewer with a clear return-to-gallery action.
+- Keep thumbnails in a horizontally scrollable, centred strip. Place the lock/unlock control in a centred bar above the thumbnails. The gallery has its own Done control; hide the day-editor Done control while the gallery is open.
+- Keep photo adding on the main day-cell edit screen, not inside the gallery.
+- In the calendar cell, never stretch photos. Fit portrait photos to the available photo zone. Landscape photos may be centre-cropped to fill the portrait zone only when there are no event lines; when event lines are present, fit the entire image in the remaining space.
+- The app must not download sample photos or require internet access for any photo feature. The retired January 1, 2026 showcase test-photo experiment must not return.
 - Other file attachments are deferred and are not part of the current project scope.
 
 ## 4. Multi-day events
