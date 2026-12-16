@@ -369,7 +369,7 @@ internal fun DayCellEditor(
                                 ) {
                                     AsyncImage(model = uri, contentDescription = "Photo ${index + 1}", modifier = Modifier.fillMaxSize())
                                     if (dropIndex == index && dragIndex >= 0 && dragIndex != index) {
-                                        Box(Modifier.align(Alignment.CenterStart).width(3.dp).fillMaxHeight().background(Color(0xFF1976D2)))
+                                        Box(Modifier.align(if (dragIndex < index) Alignment.CenterEnd else Alignment.CenterStart).width(3.dp).fillMaxHeight().background(Color(0xFF1976D2)))
                                     }
                                 }
                             }
