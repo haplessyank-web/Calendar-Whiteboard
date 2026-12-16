@@ -1,8 +1,12 @@
 package com.haplessyank.calendarwhiteboard
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -378,6 +382,9 @@ private fun CalendarWorkspace(
     val holidayCache = remember(timeline.first,timeline.last) { (0 until count).flatMap { i -> val month=first.plusMonths(i.toLong()); (1..month.lengthOfMonth()).map { month.atDay(it) } }.associateWith { holidayLabels(it) } }
     var noteDates by remember(timeline.id) { mutableStateOf(noteDateSet(prefs)) }
     var noteContent by remember(timeline.id) { mutableStateOf(loadNoteContent(prefs)) }
+    var photoContent by remember(timeline.id) { mutableStateOf(loadPhotoContent(prefs)) }
+    var photoBitmaps by remember(timeline.id) { mutableStateOf<Map<LocalDate,Bitmap>>(emptyMap()) }
+    var photoIndexByDate by remember(timeline.id) { mutableStateOf<Map<LocalDate,Int>>(emptyMap()) }
     var notes by remember { mutableStateOf(listOf<String>()) }
     var draft by remember { mutableStateOf("") }
     var editIndex by remember { mutableIntStateOf(-1) }
@@ -432,6 +439,10 @@ private fun CalendarWorkspace(
     val horizontalThumb=(scrollbarSize.width.toFloat()/horizontalContent.coerceAtLeast(1f)).coerceIn(minThumbFraction,1f)
     val verticalThumbPos=if(verticalRange>0f)((maxOffsetY-offset.y)/verticalRange).coerceIn(0f,1f) else 0f
     val horizontalThumbPos=if(horizontalRange>0f)((maxOffsetX-offset.x)/horizontalRange).coerceIn(0f,1f) else 0f
+    LaunchedEffect(photoContent) {
+        val loaded=withContext(Dispatchers.IO) { photoContent.mapNotNull { (date,uris) -> uris.firstOrNull()?.let { uri -> decodePhotoThumbnail(context,uri)?.let { date to it } } }.toMap() }
+        photoBitmaps=loaded
+    }
     var dirty by remember(timeline.id) { mutableStateOf(false) }
     var showLeavePrompt by remember { mutableStateOf(false) }
     var saveStatus by remember { mutableStateOf("All edits saved") }
@@ -493,6 +504,8 @@ private fun CalendarWorkspace(
                             if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
                                 val date=month.atDay(day)
                                 selectedDate=date;selectedMonth=null
+                                val dayPhotos=photoContent[date].orEmpty()
+                                if(x%cw<12f&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;photoIndexByDate=photoIndexByDate+(date to ((current+1)%dayPhotos.size))}
                             }
                         }
                     }
@@ -701,7 +714,7 @@ private fun CalendarWorkspace(
         diaryText=readDiaryText(prefs,selectedDate!!),
         photoUris=readPhotoUris(prefs,selectedDate!!),
         onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
-        onSavePhotos={value->storePhotoUris(prefs,selectedDate!!,value);dirty=true;saveStatus="Unsaved changes";onTouched()},
+        onSavePhotos={value->storePhotoUris(prefs,selectedDate!!,value);photoContent=loadPhotoContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
         onClose={showDayCellEdit=false}
     )
     if(showNotes&&selectedDate!=null)AlertDialog(onDismissRequest={showNotes=false},title={Text("Diary — $selectedDate")},text={
@@ -865,6 +878,21 @@ private fun saveTimelines(prefs: android.content.SharedPreferences, items: List<
     items.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("first", it.first).put("last", it.last).put("columns",it.columns).put("color",it.color).put("lastEdited",it.lastEdited)) }
     prefs.edit().putString("timelines", a.toString()).apply()
 }
+
+private fun loadPhotoContent(p: android.content.SharedPreferences): Map<LocalDate,List<String>> =
+    p.all.keys.filter { it.startsWith("photos_") }.mapNotNull { key ->
+        val date=runCatching { LocalDate.parse(key.removePrefix("photos_")) }.getOrNull()
+        if(date==null) null else date to readPhotoUris(p,date)
+    }.filter { it.second.isNotEmpty() }.toMap()
+
+private fun decodePhotoThumbnail(context: Context, uriString: String): Bitmap? = runCatching {
+    val uri=android.net.Uri.parse(uriString)
+    val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
+    val sample=if(bounds.outWidth>256||bounds.outHeight>256) 4 else 1
+    val options=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.RGB_565 }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,options) }
+}.getOrNull()
 
 private fun readDiaryText(p: android.content.SharedPreferences, d: LocalDate): String =
     p.getString("notes_$d", null) ?: p.getString("note_$d", "") ?: ""
