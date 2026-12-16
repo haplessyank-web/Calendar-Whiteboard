@@ -9,6 +9,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -23,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -133,19 +135,20 @@ internal fun DayCellEditor(
     onEditDateShape: () -> Unit,
     onClose: () -> Unit
 ) {
-    var diary by remember(date) { mutableStateOf(diaryText) }
-    var photos by remember(date) { mutableStateOf(photoUris) }
-    var showGallery by remember { mutableStateOf(false) }
-    var showPhotoLimitNotice by remember { mutableStateOf(false) }
-    var selectedPhoto by remember { mutableIntStateOf(0) }
-    var unlocked by remember { mutableStateOf(false) }
-    var deleteIndex by remember { mutableIntStateOf(-1) }
+    var diary by rememberSaveable(date.toString()) { mutableStateOf(diaryText) }
+    var photos by rememberSaveable(date.toString()) { mutableStateOf(ArrayList(photoUris)) }
+    var showGallery by rememberSaveable(date.toString()) { mutableStateOf(false) }
+    var showPhotoFullscreen by rememberSaveable(date.toString()) { mutableStateOf(false) }
+    var showPhotoLimitNotice by rememberSaveable(date.toString()) { mutableStateOf(false) }
+    var selectedPhoto by rememberSaveable(date.toString()) { mutableIntStateOf(0) }
+    var unlocked by rememberSaveable(date.toString()) { mutableStateOf(false) }
+    var deleteIndex by rememberSaveable(date.toString()) { mutableIntStateOf(-1) }
     var dragIndex by remember { mutableIntStateOf(-1) }
     var dropIndex by remember { mutableIntStateOf(-1) }
     var dragDistance by remember { mutableFloatStateOf(0f) }
-    var dirty by remember(date) { mutableStateOf(false) }
-    var showUnsavedPrompt by remember { mutableStateOf(false) }
-    var editorEntered by remember { mutableStateOf(false) }
+    var dirty by rememberSaveable(date.toString()) { mutableStateOf(false) }
+    var showUnsavedPrompt by rememberSaveable(date.toString()) { mutableStateOf(false) }
+    var editorEntered by rememberSaveable(date.toString()) { mutableStateOf(false) }
     val editorScale by animateFloatAsState(if (editorEntered) 1f else 0.82f, animationSpec = tween(220), label = "day-cell-zoom")
     LaunchedEffect(Unit) { editorEntered = true }
     val context = LocalContext.current
@@ -162,7 +165,7 @@ internal fun DayCellEditor(
                     context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
             }
-            photos = (photos + additions).take(10)
+            photos = ArrayList((photos + additions).take(10))
             if (unique.size > remaining) showPhotoLimitNotice = true
             if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
             dirty = dirty || additions.isNotEmpty()
@@ -337,9 +340,9 @@ internal fun DayCellEditor(
                         if (photos.isNotEmpty()) {
                             Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), contentAlignment = Alignment.Center) {
                             AsyncImage(
-                                model = ImageRequest.Builder(context).data(photos[selectedPhoto.coerceIn(0, photos.lastIndex)]).size(1600).build(),
+                                model = ImageRequest.Builder(context).data(photos[selectedPhoto.coerceIn(0, photos.lastIndex)]).size(2048).build(),
                                 contentDescription = "Selected photo for $date",
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxSize().clickable { showPhotoFullscreen = true },
                                 contentScale = ContentScale.Fit
                             )
                             }
@@ -412,6 +415,30 @@ internal fun DayCellEditor(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (showPhotoFullscreen && photos.isNotEmpty()) {
+        Dialog(
+            onDismissRequest = { showPhotoFullscreen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(photos[selectedPhoto.coerceIn(0, photos.lastIndex)])
+                        .size(2048)
+                        .build(),
+                    contentDescription = "Full-screen photo for $date",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+                Button(
+                    onClick = { showPhotoFullscreen = false },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                ) { Text("Back to gallery") }
             }
         }
     }
