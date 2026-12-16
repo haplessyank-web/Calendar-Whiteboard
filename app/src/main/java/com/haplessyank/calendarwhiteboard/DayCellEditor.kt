@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -157,22 +156,30 @@ internal fun DayCellEditor(
     LaunchedEffect(Unit) { editorEntered = true }
     val context = LocalContext.current
 
+    var showPhotoImportError by rememberSaveable(date.toString()) { mutableStateOf(false) }
     val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
+        contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { selected ->
         if (selected.isNotEmpty()) {
-            val remaining = (10 - photos.size).coerceAtLeast(0)
-            val unique = selected.map { it.toString() }.distinct().filterNot { it in photos }
-            val additions = unique.take(remaining)
-            additions.forEach { uri ->
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            runCatching {
+                val remaining = (10 - photos.size).coerceAtLeast(0)
+                val unique = selected.map { it.toString() }.distinct().filterNot { it in photos }
+                val additions = unique.take(remaining)
+                additions.forEach { uriString ->
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            Uri.parse(uriString),
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
                 }
+                photos = ArrayList((photos + additions).take(10))
+                if (unique.size > remaining) showPhotoLimitNotice = true
+                if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
+                dirty = dirty || additions.isNotEmpty()
+            }.onFailure {
+                showPhotoImportError = true
             }
-            photos = ArrayList((photos + additions).take(10))
-            if (unique.size > remaining) showPhotoLimitNotice = true
-            if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
-            dirty = dirty || additions.isNotEmpty()
         }
     }
 
@@ -328,7 +335,7 @@ internal fun DayCellEditor(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f), enabled = photos.size < 10) {
+                            OutlinedButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f), enabled = photos.size < 10) {
                                 Text("＋ Add photo")
                             }
                             OutlinedButton(onClick = { showGallery = true }, modifier = Modifier.weight(1f), enabled = photos.isNotEmpty()) {
@@ -468,6 +475,15 @@ internal fun DayCellEditor(
             title = { Text("Photo limit reached") },
             text = { Text("Each day can have a maximum of 10 photos. Only the remaining available spaces were added.") },
             confirmButton = { TextButton(onClick = { showPhotoLimitNotice = false }) { Text("OK") } }
+        )
+    }
+
+    if (showPhotoImportError) {
+        AlertDialog(
+            onDismissRequest = { showPhotoImportError = false },
+            title = { Text("Photo could not be added") },
+            text = { Text("Android could not grant access to that image. Please try selecting it again from the system file picker.") },
+            confirmButton = { TextButton(onClick = { showPhotoImportError = false }) { Text("OK") } }
         )
     }
 
