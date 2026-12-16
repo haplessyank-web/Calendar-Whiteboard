@@ -46,6 +46,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import androidx.compose.foundation.Image
 import java.time.LocalDate
 
@@ -135,6 +136,7 @@ internal fun DayCellEditor(
     var diary by remember(date) { mutableStateOf(diaryText) }
     var photos by remember(date) { mutableStateOf(photoUris) }
     var showGallery by remember { mutableStateOf(false) }
+    var showPhotoLimitNotice by remember { mutableStateOf(false) }
     var selectedPhoto by remember { mutableIntStateOf(0) }
     var unlocked by remember { mutableStateOf(false) }
     var deleteIndex by remember { mutableIntStateOf(-1) }
@@ -152,13 +154,18 @@ internal fun DayCellEditor(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { selected ->
         if (selected.isNotEmpty()) {
-            val additions = selected.map { uri ->
-                runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                uri.toString()
+            val remaining = (10 - photos.size).coerceAtLeast(0)
+            val unique = selected.map { it.toString() }.distinct().filterNot { it in photos }
+            val additions = unique.take(remaining)
+            additions.forEach { uri ->
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
             }
-            photos = (photos + additions).distinct().take(10)
+            photos = (photos + additions).take(10)
+            if (unique.size > remaining) showPhotoLimitNotice = true
             if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
-            dirty = true
+            dirty = dirty || additions.isNotEmpty()
         }
     }
 
@@ -211,10 +218,10 @@ internal fun DayCellEditor(
                                     .clip(RoundedCornerShape(8.dp)).background(if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 1.2f).dp, top = (unit * 1.2f).dp, end = (unit * 1.2f).dp, bottom = (unit * 3.2f).dp)
                             ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.width((unit * 14f).dp).pointerInput(date) { detectTapGestures(onLongPress = { onEditDateShape() }) }, contentAlignment = Alignment.Center) {
-                                    Text(date.dayOfMonth.toString(), fontSize = (unit * 8.6f).sp, color = if (darkMode) Color.White else Color.Black, fontWeight = FontWeight.Medium)
+                                Box(Modifier.width((unit * 12f).dp).pointerInput(date) { detectTapGestures(onLongPress = { onEditDateShape() }) }, contentAlignment = Alignment.Center) {
+                                    Text(date.dayOfMonth.toString().padStart(2, '0'), fontSize = (unit * 8.6f).sp, color = if (darkMode) Color.White else Color.Black, fontWeight = FontWeight.Medium)
                                 }
-                                Spacer(Modifier.width((unit * 7f).dp))
+                                Spacer(Modifier.width((unit * 0.5f).dp))
                                 Column(Modifier.weight(1f)) {
                                     holidayLabels.forEach { label ->
                                         if (label.contains(" · ")) {
@@ -251,7 +258,8 @@ internal fun DayCellEditor(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     if (photos.isNotEmpty()) {
-                                        val photoPainter = rememberAsyncImagePainter(model = photos[selectedPhoto.coerceIn(0, photos.lastIndex)])
+                                        val previewRequest = remember(photos, selectedPhoto) { ImageRequest.Builder(context).data(photos[selectedPhoto.coerceIn(0, photos.lastIndex)]).size(768).build() }
+                                        val photoPainter = rememberAsyncImagePainter(model = previewRequest)
                                         val imageSize = photoPainter.intrinsicSize
                                         val isLandscape = imageSize.width.isFinite() && imageSize.height.isFinite() && imageSize.width > imageSize.height
                                         Image(
@@ -329,7 +337,7 @@ internal fun DayCellEditor(
                         if (photos.isNotEmpty()) {
                             Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), contentAlignment = Alignment.Center) {
                             AsyncImage(
-                                model = photos[selectedPhoto.coerceIn(0, photos.lastIndex)],
+                                model = ImageRequest.Builder(context).data(photos[selectedPhoto.coerceIn(0, photos.lastIndex)]).size(1600).build(),
                                 contentDescription = "Selected photo for $date",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Fit
@@ -420,6 +428,15 @@ internal fun DayCellEditor(
                     TextButton(onClick = { showUnsavedPrompt = false }) { Text("Cancel") }
                 }
             }
+        )
+    }
+
+    if (showPhotoLimitNotice) {
+        AlertDialog(
+            onDismissRequest = { showPhotoLimitNotice = false },
+            title = { Text("Photo limit reached") },
+            text = { Text("Each day can have a maximum of 10 photos. Only the remaining available spaces were added.") },
+            confirmButton = { TextButton(onClick = { showPhotoLimitNotice = false }) { Text("OK") } }
         )
     }
 
