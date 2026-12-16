@@ -1,3 +1,4 @@
+import kotlin.math.roundToInt
 package com.haplessyank.calendarwhiteboard
 
 import android.content.Intent
@@ -59,6 +60,9 @@ internal fun DayCellEditor(
     var deleteIndex by remember { mutableIntStateOf(-1) }
     var dragIndex by remember { mutableIntStateOf(-1) }
     var dropIndex by remember { mutableIntStateOf(-1) }
+    var dragDistance by remember { mutableFloatStateOf(0f) }
+    var dirty by remember(date) { mutableStateOf(false) }
+    var showUnsavedPrompt by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -73,18 +77,22 @@ internal fun DayCellEditor(
             }
             photos = (photos + additions).distinct().take(10)
             if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
-            onSavePhotos(photos)
+            dirty = true
         }
     }
 
     fun saveAndClose() {
         onSaveDiary(diary)
         onSavePhotos(photos)
+        dirty = false
         onClose()
+    }
+    fun requestClose() {
+        if (dirty) showUnsavedPrompt = true else onClose()
     }
 
     Dialog(
-        onDismissRequest = { saveAndClose() },
+        onDismissRequest = { requestClose() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(
@@ -103,7 +111,7 @@ internal fun DayCellEditor(
                             Text("DAY CELL", fontSize = 12.sp, color = Color.Gray, letterSpacing = 2.sp)
                             Text(date.toString(), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF202020))
                         }
-                        TextButton(onClick = { saveAndClose() }) { Text("✕  Close") }
+                        TextButton(onClick = { requestClose() }) { Text("✕  Close") }
                     }
                     Spacer(Modifier.height(8.dp))
                     if (!showGallery) {
@@ -155,7 +163,7 @@ internal fun DayCellEditor(
                                     Spacer(Modifier.height(5.dp))
                                     BasicTextField(
                                         value = diary,
-                                        onValueChange = { diary = it },
+                                        onValueChange = { diary = it; dirty = true },
                                         modifier = Modifier.fillMaxSize().border(1.dp, Color(0xFFE0E0E0), RoundedCornerShape(5.dp)).padding(7.dp),
                                         textStyle = TextStyle(color = Color(0xFF28323C), fontSize = 16.sp, lineHeight = 20.sp, textAlign = TextAlign.Start),
                                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -213,10 +221,11 @@ internal fun DayCellEditor(
                                         .pointerInput(index, unlocked, selectedPhoto, photos) {
                                             if (unlocked && selectedPhoto == index) {
                                                 detectDragGesturesAfterLongPress(
-                                                    onDragStart = { dragIndex = index; dropIndex = index },
+                                                    onDragStart = { dragIndex = index; dropIndex = index; dragDistance = 0f },
                                                     onDrag = { change, amount ->
                                                         change.consume()
-                                                        val step = (amount.x / (size.width + 7.dp.toPx())).toInt()
+                                                        dragDistance += amount.x
+                                                        val step = (dragDistance / (size.width + 7.dp.toPx())).roundToInt()
                                                         dropIndex = (index + step).coerceIn(0, photos.lastIndex)
                                                     },
                                                     onDragEnd = {
@@ -226,7 +235,7 @@ internal fun DayCellEditor(
                                                             reordered.add(dropIndex.coerceIn(0, reordered.size), moved)
                                                             photos = reordered
                                                             selectedPhoto = dropIndex
-                                                            onSavePhotos(photos)
+                                                            dirty = true
                                                         }
                                                         dragIndex = -1; dropIndex = -1
                                                     },
@@ -261,6 +270,21 @@ internal fun DayCellEditor(
         }
     }
 
+    if (showUnsavedPrompt) {
+        AlertDialog(
+            onDismissRequest = { showUnsavedPrompt = false },
+            title = { Text("Save day-cell changes?") },
+            text = { Text("Your diary or photo changes have not been saved.") },
+            confirmButton = { TextButton(onClick = { showUnsavedPrompt = false; saveAndClose() }) { Text("Save") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { showUnsavedPrompt = false; onClose() }) { Text("Discard") }
+                    TextButton(onClick = { showUnsavedPrompt = false }) { Text("Cancel") }
+                }
+            }
+        )
+    }
+
     if (deleteIndex >= 0) {
         AlertDialog(
             onDismissRequest = { deleteIndex = -1 },
@@ -271,7 +295,7 @@ internal fun DayCellEditor(
                     photos = photos.toMutableList().also { it.removeAt(deleteIndex) }
                     selectedPhoto = if (photos.isEmpty()) 0 else selectedPhoto.coerceIn(0, photos.lastIndex)
                     deleteIndex = -1
-                    onSavePhotos(photos)
+                    dirty = true
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { deleteIndex = -1 }) { Text("Cancel") } }
