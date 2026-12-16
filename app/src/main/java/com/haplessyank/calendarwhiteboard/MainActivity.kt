@@ -1056,18 +1056,18 @@ private fun seedShowcaseData(context:Context,id:String) {
     prefs.all.keys.filter { it.startsWith("notes_") || it.startsWith("note_") || it.startsWith("date_shape_") }.forEach { demo.remove(it) }
     demo.putString("first_month","2026-01").putString("last_month","2026-12").putInt("months_per_row",3)
     val examples=linkedMapOf(
-        "2026-01-05" to "Cold morning. Coffee, then a walk.",
-        "2026-01-22" to "Repaired the shelf and cleared the workbench.",
-        "2026-02-14" to "Dinner together. We took the long way home.",
-        "2026-03-08" to "First warm afternoon. Windows open, fresh air.",
-        "2026-04-06" to "Started the project. A few clear first steps.",
-        "2026-05-16" to "A long park walk. The camera came out.",
-        "2026-06-20" to "Summer began with a warm, golden evening.",
-        "2026-07-18" to "A day out, a new lunch spot, and a good photo.",
-        "2026-08-09" to "Reorganised the room. It feels calmer already.",
-        "2026-09-22" to "Autumn arrived. Cooler air and softer light.",
-        "2026-10-31" to "A quiet Halloween. Sweets by the front door.",
-        "2026-12-25" to "Christmas at home. Good food and familiar stories."
+        "2026-01-05" to "Coffee, then a cold walk.",
+        "2026-01-22" to "Cleared the workbench.",
+        "2026-02-14" to "Dinner and a long walk.",
+        "2026-03-08" to "First warm afternoon.",
+        "2026-04-06" to "Started a new project.",
+        "2026-05-16" to "Walked through the park.",
+        "2026-06-20" to "A warm summer evening.",
+        "2026-07-18" to "Lunch out. A photo to keep.",
+        "2026-08-09" to "The room feels calmer.",
+        "2026-09-22" to "Cool air and falling leaves.",
+        "2026-10-31" to "Sweets by the front door.",
+        "2026-12-25" to "Christmas at home together."
     )
     examples.forEach { (date,text) -> demo.putString("notes_$date",text) }
     demo.putString("events",writeEvents(listOf(
