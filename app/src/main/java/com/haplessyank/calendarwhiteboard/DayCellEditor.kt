@@ -135,7 +135,7 @@ internal fun DayCellEditor(
                             Column(
                                 Modifier.width(cellWidth).aspectRatio(44f / 38f)
                                     .border(1.dp, Color(0xFF9AA1A8), RoundedCornerShape(8.dp))
-                                    .clip(RoundedCornerShape(8.dp)).background(Color.White).padding((unit * 1.2f).dp)
+                                    .clip(RoundedCornerShape(8.dp)).background(Color.White).padding(start = (unit * 1.2f).dp, top = (unit * 1.2f).dp, end = (unit * 1.2f).dp, bottom = (unit * 3.2f).dp)
                             ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(date.dayOfMonth.toString(), fontSize = (unit * 8.6f).sp, color = Color.Black, fontWeight = FontWeight.Medium,
@@ -168,7 +168,7 @@ internal fun DayCellEditor(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height((unit * 9.7f).dp))
+                            Spacer(Modifier.height((unit * 8.5f).dp))
                             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 1.5f).dp)) {
                                 Column(
                                     Modifier.weight(0.27f).fillMaxHeight(),
