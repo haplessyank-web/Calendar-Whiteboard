@@ -760,6 +760,7 @@ private fun CalendarWorkspace(
         date=selectedDate!!,
         holidayLabels=holidayCache[selectedDate!!].orEmpty(),
         eventTitles=events.filter{selectedDate!!>=it.start&&selectedDate!!<=it.end}.sortedBy{it.id}.map{it.title to it.color},
+        darkMode=appTheme=="dark",
         diaryText=readDiaryText(prefs,selectedDate!!),
         photoUris=readPhotoUris(prefs,selectedDate!!),
         onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
