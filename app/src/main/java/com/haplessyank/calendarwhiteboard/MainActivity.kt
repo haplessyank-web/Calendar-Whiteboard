@@ -582,8 +582,8 @@ private fun CalendarWorkspace(
             }) {
             Canvas(Modifier.fillMaxSize()) {
                 val c = drawContext.canvas.nativeCanvas
-                val txt = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize = 13f }
-                val small = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.DKGRAY; textSize = 10f }
+                val txt = android.graphics.Paint(193).apply { color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize = 13f; textScaleX=1f; letterSpacing=0.015f }
+                val small = android.graphics.Paint(193).apply { color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.DKGRAY; textSize = 10f; textScaleX=1f; letterSpacing=0.015f }
                 val grid = android.graphics.Paint(3).apply { color = gridColor; style = android.graphics.Paint.Style.STROKE; strokeWidth = 1f }
                 val blueFill = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(70,92,118) else android.graphics.Color.rgb(222,238,255) }
                 val blueBorder = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(105,185,255) else android.graphics.Color.rgb(25,105,190); style = android.graphics.Paint.Style.STROKE; strokeWidth = 2.5f }
@@ -668,10 +668,10 @@ private fun CalendarWorkspace(
                                 val words=first.substringAfter(" ", "")
                                 val second=halves.getOrElse(1){""}
                                 holidayEmojiPaint.textSize=4.7f;holidayEmojiPaint.textScaleX=1f;holidayPaint.textSize=3.5f;holidayPaint.textScaleX=1f;holidayPaint.letterSpacing=0.02f
-                                val available=(cw-22f-holidayEmojiPaint.measureText(emoji)-2f).coerceAtLeast(2f)
                                 var size=3.5f
-                                while(size>1.0f&&holidayPaint.measureText(words)>available){size-=0.15f;holidayPaint.textSize=size}
-                                val startX=x+22f
+                                while(size>1.0f&&holidayPaint.measureText(words)>cw-holidayEmojiPaint.measureText(emoji)-6f){size-=0.15f;holidayPaint.textSize=size}
+                                val firstWidth=holidayEmojiPaint.measureText(emoji)+2f+holidayPaint.measureText(words)
+                                val startX=x+(cw-firstWidth)/2f
                                 val base=y+7f+holidayRow*5.3f
                                 c.drawText(emoji,startX,base,holidayEmojiPaint)
                                 c.drawText(words,startX+holidayEmojiPaint.measureText(emoji)+2f,base,holidayPaint)
