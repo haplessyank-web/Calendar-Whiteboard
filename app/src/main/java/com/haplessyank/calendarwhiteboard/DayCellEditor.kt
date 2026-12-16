@@ -342,7 +342,7 @@ internal fun DayCellEditor(
                             Row(
                                 Modifier.width(maxOf(maxWidth, contentWidth)).horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
+                                horizontalArrangement = Arrangement.spacedBy(thumbGap, Alignment.CenterHorizontally)
                             ) {
                             photos.forEachIndexed { index, uri ->
                                 Box(
