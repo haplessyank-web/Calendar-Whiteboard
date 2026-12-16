@@ -146,11 +146,9 @@ internal fun DayCellEditor(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { selected ->
         if (selected.isNotEmpty()) {
-            val additions = selected.mapNotNull { uri ->
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    uri.toString()
-                }.getOrNull()
+            val additions = selected.map { uri ->
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                uri.toString()
             }
             photos = (photos + additions).distinct().take(10)
             if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
