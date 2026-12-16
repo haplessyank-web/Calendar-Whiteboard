@@ -185,7 +185,10 @@ internal fun DayCellEditor(
                             Text("DAY CELL", fontSize = 12.sp, color = Color.Gray, letterSpacing = 2.sp)
                             Text(date.toString(), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF202020))
                         }
-                        TextButton(onClick = { requestClose() }) { Text("✕  Close") }
+                        Box(
+                            Modifier.size(42.dp).clip(RoundedCornerShape(50)).background(Color(0xFF444A50)).pointerInput(Unit) { detectTapGestures(onTap = { requestClose() }) },
+                            contentAlignment = Alignment.Center
+                        ) { Text("✕", fontSize = 20.sp, color = Color.White) }
                     }
                     Spacer(Modifier.height(8.dp))
                     if (!showGallery) {
