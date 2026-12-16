@@ -50,6 +50,68 @@ import java.time.LocalDate
  * attached to the selected timeline/date and never enters a timeline-wide photo gallery.
  */
 @Composable
+internal fun DiaryTextEditorDialog(
+    date: LocalDate,
+    initialText: String,
+    zoneWidthUnits: Float,
+    zoneHeightUnits: Float,
+    onTextChange: (String) -> Unit,
+    onSave: (String) -> Unit,
+    onCancel: () -> Unit
+) {
+    var text by remember(date) { mutableStateOf(initialText) }
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(Modifier.fillMaxSize().background(Color(0xE6000000)).padding(14.dp), contentAlignment = Alignment.Center) {
+            Surface(Modifier.fillMaxWidth().fillMaxHeight(), color = Color(0xFFF8F8F8), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxSize().padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Diary — " + date.toString(), Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF202020))
+                        TextButton(onClick = onCancel) { Text("Cancel") }
+                    }
+                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        val aspect = zoneWidthUnits / zoneHeightUnits.coerceAtLeast(1f)
+                        val zoneWidth = minOf(maxWidth, maxHeight * aspect)
+                        val unit = zoneWidth.value / zoneWidthUnits
+                        val density = LocalDensity.current
+                        val maxTextWidth = with(density) { zoneWidth.roundToPx().coerceAtLeast(1) }
+                        val maxTextHeight = with(density) { (zoneWidth.value / aspect).dp.roundToPx().coerceAtLeast(1) }
+                        val measurer = rememberTextMeasurer()
+                        val style = TextStyle(color = Color(0xFF28323C), fontSize = (unit * 4.6f).sp, lineHeight = (unit * 5.4f).sp, textAlign = TextAlign.Start)
+                        Box(Modifier.width(zoneWidth).aspectRatio(aspect).background(Color.White)) {
+                            BasicTextField(
+                                value = text,
+                                onValueChange = { candidate ->
+                                    val layout = measurer.measure(
+                                        text = AnnotatedString(candidate),
+                                        style = style,
+                                        constraints = Constraints(maxWidth = maxTextWidth, maxHeight = maxTextHeight),
+                                        softWrap = true,
+                                        maxLines = Int.MAX_VALUE
+                                    )
+                                    if (!layout.didOverflowHeight && !layout.didOverflowWidth) {
+                                        text = candidate
+                                        onTextChange(candidate)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                                textStyle = style,
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+                            )
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Button(onClick = { onSave(text) }) { Text("Save diary") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun DayCellEditor(
     date: LocalDate,
     holidayLabels: List<String>,
