@@ -96,13 +96,6 @@ internal fun DiaryTextEditorDialog(
                             BasicTextField(
                                 value = text,
                                 onValueChange = { candidate ->
-                                    val layout = measurer.measure(
-                                        text = AnnotatedString(candidate),
-                                        style = style,
-                                        constraints = Constraints(maxWidth = maxTextWidth, maxHeight = maxTextHeight),
-                                        softWrap = true,
-                                        maxLines = Int.MAX_VALUE
-                                    )
                                     if (candidate.length <= 120) {
                                         text = candidate
                                         onTextChange(candidate)
@@ -285,13 +278,6 @@ internal fun DayCellEditor(
                                     BasicTextField(
                                         value = diary,
                                         onValueChange = { candidate ->
-                                            val layout = textMeasurer.measure(
-                                                text = AnnotatedString(candidate),
-                                                style = diaryStyle,
-                                                constraints = Constraints(maxWidth = maxTextWidth, maxHeight = maxTextHeight),
-                                                softWrap = true,
-                                                maxLines = Int.MAX_VALUE
-                                            )
                                             if (candidate.length <= 120) { diary = candidate; dirty = true }
                                         },
                                         modifier = Modifier.fillMaxSize(),
