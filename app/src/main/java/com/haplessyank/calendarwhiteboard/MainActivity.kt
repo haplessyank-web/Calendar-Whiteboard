@@ -547,7 +547,7 @@ private fun CalendarWorkspace(
                                     val diaryTop=20f
                                     val es=6f/scale.coerceAtLeast(1f).pow(.35f)
                                     val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
-                                    val diaryBottom=(ch-3.2f-active.size*eg-es*.8f).coerceAtLeast(diaryTop)
+                                    val diaryBottom=(ch-3.2f-active.size*eg-es*.2f).coerceAtLeast(diaryTop)
                                     if(noteContent[date].orEmpty().isNotEmpty() && x%cw>=14f && localY>=diaryTop && localY<=diaryBottom){
                                         draft=readDiaryText(prefs,date);diaryZoneHeight=(diaryBottom-20f).coerceAtLeast(1f);showNotes=true
                                     } else {
@@ -676,7 +676,7 @@ private fun CalendarWorkspace(
                         val activeCount=events.count{date>=it.start&&date<=it.end}
                         val es=6f/scale.coerceAtLeast(1f).pow(.35f)
                         val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
-                        val diaryBottom=(ch-3.2f-activeCount*eg-es*.8f).coerceAtLeast(17f)
+                        val diaryBottom=(ch-3.2f-activeCount*eg-es*.2f).coerceAtLeast(17f)
                         val contentTop=y+maxOf(20f,holidayHeight+2f)
                         val contentBottom=y+diaryBottom
                         val photoBox=android.graphics.RectF(x+2f,contentTop,x+12f,contentBottom)
