@@ -33,15 +33,6 @@ jobs:
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 
-      - name: Download bundled showcase sample photos
-        run: |
-          mkdir -p app/src/main/res/drawable-nodpi
-          curl -fL 'https://images.unsplash.com/photo-1632335479115-1e3db2cdd262?auto=format&fit=crop&w=1200&q=82' -o app/src/main/res/drawable-nodpi/showcase_lake.jpg
-          curl -fL 'https://images.unsplash.com/photo-1735300022510-9ed02ca92f39?auto=format&fit=crop&w=1200&q=82' -o app/src/main/res/drawable-nodpi/showcase_ocean.jpg
-          curl -fL 'https://images.unsplash.com/photo-1658346368203-b9bc97e3fe56?auto=format&fit=crop&w=1200&q=82' -o app/src/main/res/drawable-nodpi/showcase_flowers.jpg
-          curl -fL 'https://images.unsplash.com/photo-1683456818303-805ca9045a7f?auto=format&fit=crop&w=1200&q=82' -o app/src/main/res/drawable-nodpi/showcase_sunset.jpg
-          curl -fL 'https://images.unsplash.com/photo-1563791877320-9a7190ccd0f5?auto=format&fit=crop&w=1200&q=82' -o app/src/main/res/drawable-nodpi/showcase_mountains.jpg
-
       - name: Build debug APK
         run: gradle assembleDebug
 
