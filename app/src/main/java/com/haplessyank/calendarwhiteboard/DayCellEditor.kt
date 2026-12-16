@@ -217,13 +217,12 @@ internal fun DayCellEditor(
                                     )
                                 }
                             }
-                            Spacer(Modifier.height((unit * 5.6f).dp))
+                            Spacer(Modifier.height((unit * 4.8f).dp))
                             if (eventTitles.isNotEmpty()) {
-                                Spacer(Modifier.height((unit * 0.5f).dp))
-                                eventTitles.forEach { (title, color) ->
-                                    Box(Modifier.fillMaxWidth().height((unit * 5f).dp), contentAlignment = Alignment.Center) {
+                                eventTitles.asReversed().forEach { (title, color) ->
+                                    Box(Modifier.fillMaxWidth().height((unit * 5f).dp), contentAlignment = Alignment.BottomCenter) {
                                         Box(Modifier.fillMaxWidth().height((unit * 0.6f).dp).background(Color(color)))
-                                        Text(title, Modifier.background(Color.White).padding(horizontal = 5.dp), color = Color(0xFF28323C), fontSize = (unit * 2.8f).sp, maxLines = 1)
+                                        Text(title, Modifier.align(Alignment.BottomCenter).offset(y = -(unit * 0.6f).dp).background(Color.White).padding(horizontal = 5.dp), color = Color(0xFF28323C), fontSize = (unit * 2.8f).sp, maxLines = 1)
                                     }
                                 }
                             }
