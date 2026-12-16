@@ -424,24 +424,25 @@ private fun CalendarWorkspace(
     val barMonthHeight=38f*7f+34f
     val barRows=(count+columns-1)/columns
     val gridWidth=columns*(44f*7f+48f)-48f
-    val gridHeight=72f+barRows*(barMonthHeight+24f)-24f
+    val gridHeight=barRows*(barMonthHeight+24f)-24f
     val gridLeft=44f*7f
     val gridTop=barMonthHeight/2f+72f
-    val gridRangeY=(gridHeight-72f+barMonthHeight/2f)
-    val verticalContent=(gridHeight+76f)*scale
+    val topMarginY=110f
+    val bottomMarginY=12f
+    val verticalContent=(gridHeight+topMarginY+bottomMarginY)*scale
     val horizontalContent=(gridWidth+88f)*scale
     val minOffsetX=viewportSize.width.toFloat()-(gridLeft+gridWidth+44f)*scale
     val maxOffsetX=-(gridLeft-44f)*scale
-    val minOffsetY=viewportSize.height.toFloat()-(gridTop+gridHeight+38f)*scale
-    val maxOffsetY=-(gridTop-38f)*scale
+    val minOffsetY=viewportSize.height.toFloat()-(gridTop+gridHeight+bottomMarginY)*scale
+    val maxOffsetY=-(gridTop-topMarginY)*scale
     val horizontalRange=(maxOffsetX-minOffsetX).coerceAtLeast(0f)
     val verticalRange=(maxOffsetY-minOffsetY).coerceAtLeast(0f)
-    val verticalThumb=(verticalScrollbarSize.height.toFloat()/verticalContent.coerceAtLeast(1f)).coerceIn(0.035f,1f)
+    val verticalThumb=if(verticalScrollbarSize.height>0&&verticalContent.isFinite()&&verticalContent>0f)(verticalScrollbarSize.height.toFloat()/verticalContent).coerceIn(0.035f,1f) else 1f
     val horizontalTrackWidth=scrollbarSize.width.toFloat().coerceAtLeast(1f)
-    val minThumbFraction=(48f*density.density/horizontalTrackWidth).coerceAtMost(1f)
-    val horizontalThumb=(scrollbarSize.width.toFloat()/horizontalContent.coerceAtLeast(1f)).coerceIn(minThumbFraction,1f)
-    val verticalThumbPos=if(verticalRange>0f)((maxOffsetY-offset.y)/verticalRange).coerceIn(0f,1f) else 0f
-    val horizontalThumbPos=if(horizontalRange>0f)((maxOffsetX-offset.x)/horizontalRange).coerceIn(0f,1f) else 0f
+    val minThumbFraction=(48f*density.density/horizontalTrackWidth).coerceIn(0f,1f)
+    val horizontalThumb=if(scrollbarSize.width>0&&horizontalContent.isFinite()&&horizontalContent>0f)(scrollbarSize.width.toFloat()/horizontalContent).coerceIn(minThumbFraction,1f) else 1f
+    val verticalThumbPos=if(verticalRange.isFinite()&&verticalRange>0f&&offset.y.isFinite())((maxOffsetY-offset.y)/verticalRange).coerceIn(0f,1f) else 0f
+    val horizontalThumbPos=if(horizontalRange.isFinite()&&horizontalRange>0f&&offset.x.isFinite())((maxOffsetX-offset.x)/horizontalRange).coerceIn(0f,1f) else 0f
     LaunchedEffect(photoContent) {
         val loaded=withContext(Dispatchers.IO) { photoContent.mapNotNull { (date,uris) -> val index=(photoIndexByDate[date]?:0).coerceIn(0,uris.lastIndex); decodePhotoThumbnail(context,uris[index])?.let { date to it } }.toMap() }
         photoBitmaps=loaded
@@ -463,12 +464,12 @@ private fun CalendarWorkspace(
     fun requestLeave() { if(showNotes){commitDiary();showNotes=false}; if(dirty) showLeavePrompt=true else onBack() }
     fun shiftBoard(dx:Float,dy:Float) {
         val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val rows=(count+columns-1)/columns
-        val gridW=(columns*(mw+gap)-gap)*scale;val gridH=(72f+rows*(mh+24f)-24f)*scale
+        val gridW=(columns*(mw+gap)-gap)*scale;val gridH=(rows*(mh+24f)-24f)*scale
         val left=mw*scale;val top=(mh/2f+72f)*scale
-        val borderX=44f*scale;val borderY=38f*scale
-        val minX=viewportSize.width-(left+gridW+borderX)*scale;val maxX=-(left-borderX)*scale
-        val minY=viewportSize.height-(top+gridH+borderY)*scale;val maxY=-(top-borderY)*scale
-        offset=Offset(if((gridW+2f*borderX)*scale<=viewportSize.width)(viewportSize.width-(gridW+2f*borderX)*scale)/2f-(left-borderX)*scale else (offset.x+dx).coerceIn(minX,maxX),if((gridH+2f*borderY)*scale<=viewportSize.height)(viewportSize.height-(gridH+2f*borderY)*scale)/2f-(top-borderY)*scale else (offset.y+dy).coerceIn(minY,maxY))
+        val borderX=44f*scale;val topBorderY=110f*scale;val bottomBorderY=12f*scale
+        val minX=viewportSize.width-(left+gridW+borderX);val maxX=-(left-borderX)
+        val minY=viewportSize.height-(top+gridH+bottomBorderY);val maxY=-(top-topBorderY)
+        offset=Offset(if(gridW+2f*borderX<=viewportSize.width)(viewportSize.width-(gridW+2f*borderX))/2f-(left-borderX) else (offset.x+dx).coerceIn(minX,maxX),if(gridH+topBorderY+bottomBorderY<=viewportSize.height)(viewportSize.height-(gridH+topBorderY+bottomBorderY))/2f-(top-topBorderY) else (offset.y+dy).coerceIn(minY,maxY))
     }
     BackHandler { requestLeave() }
     val boardBg = if(appTheme=="dark") Color(0xFF55585D) else Color.White
@@ -492,13 +493,12 @@ private fun CalendarWorkspace(
                 detectTransformGestures { center,pan,zoom,_ ->
                     val s=(scale*zoom).coerceIn(0.75f,48f)
                     var next=center-(center-offset)*(s/scale)+pan
-                    val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val xMargin=mw;val yMargin=mh/2f;val heading=72f
+                    val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val heading=72f
                     val rows=(count+columns-1)/columns
-                    val bw=columns*(mw+gap)-gap+2f*xMargin;val bh=heading+rows*(mh+24f)-24f+2f*yMargin
-                    val sw=columns*(mw+gap)-gap;val sh=heading+rows*(mh+24f)-24f;val vw=viewportSize.width.toFloat();val vh=viewportSize.height.toFloat()
+                    val sw=columns*(mw+gap)-gap;val sh=rows*(mh+24f)-24f;val vw=viewportSize.width.toFloat();val vh=viewportSize.height.toFloat()
                     val left=mw;val top=mh/2f+heading
-                    val borderX=44f;val borderY=38f
-                    next=Offset(if((sw+2f*borderX)*s<=vw)(vw-(sw+2f*borderX)*s)/2f-(left-borderX)*s else next.x.coerceIn(vw-(left+sw+borderX)*s,-(left-borderX)*s),if((sh+2f*borderY)*s<=vh)(vh-(sh+2f*borderY)*s)/2f-(top-borderY)*s else next.y.coerceIn(vh-(top+sh+borderY)*s,-(top-borderY)*s))
+                    val borderX=44f;val topBorderY=110f;val bottomBorderY=12f
+                    next=Offset(if((sw+2f*borderX)*s<=vw)(vw-(sw+2f*borderX)*s)/2f-(left-borderX)*s else next.x.coerceIn(vw-(left+sw+borderX)*s,-(left-borderX)*s),if((sh+topBorderY+bottomBorderY)*s<=vh)(vh-(sh+topBorderY+bottomBorderY)*s)/2f-(top-topBorderY)*s else next.y.coerceIn(vh-(top+sh+bottomBorderY)*s,-(top-topBorderY)*s))
                     offset=next;scale=s
                 }
             }
