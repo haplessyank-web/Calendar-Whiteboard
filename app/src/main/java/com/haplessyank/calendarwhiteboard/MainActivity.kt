@@ -668,19 +668,18 @@ private fun CalendarWorkspace(
                                 val words=first.substringAfter(" ", "")
                                 val second=halves.getOrElse(1){""}
                                 holidayEmojiPaint.textSize=4.7f;holidayEmojiPaint.textScaleX=1f;holidayPaint.textSize=3.5f;holidayPaint.textScaleX=1f;holidayPaint.letterSpacing=0.02f
+                                val emojiWidth=holidayEmojiPaint.measureText(emoji)
                                 var size=3.5f
-                                while(size>1.0f&&holidayPaint.measureText(words)>cw-holidayEmojiPaint.measureText(emoji)-6f){size-=0.15f;holidayPaint.textSize=size}
-                                val firstWidth=holidayEmojiPaint.measureText(emoji)+2f+holidayPaint.measureText(words)
-                                val startX=x+(cw-firstWidth)/2f
+                                val firstAvailable=(cw-22f-emojiWidth-2f).coerceAtLeast(2f)
+                                while(size>1.0f&&holidayPaint.measureText(words)>firstAvailable){size-=0.15f;holidayPaint.textSize=size}
                                 val base=y+7f+holidayRow*5.3f
-                                c.drawText(emoji,startX,base,holidayEmojiPaint)
-                                c.drawText(words,startX+holidayEmojiPaint.measureText(emoji)+2f,base,holidayPaint)
+                                c.drawText(emoji,x+22f,base,holidayEmojiPaint)
+                                c.drawText(words,x+22f+emojiWidth+2f,base,holidayPaint)
                                 holidayRow++
-                                holidayPaint.textAlign=android.graphics.Paint.Align.CENTER
-                                holidayPaint.textSize=3.5f
-                                while(holidayPaint.textSize>1.0f&&holidayPaint.measureText(second)>cw-4f)holidayPaint.textSize-=0.15f
-                                c.drawText(second,x+cw/2f,y+7f+holidayRow*5.3f,holidayPaint)
                                 holidayPaint.textAlign=android.graphics.Paint.Align.LEFT
+                                holidayPaint.textSize=3.5f
+                                while(holidayPaint.textSize>1.0f&&holidayPaint.measureText(second)>cw-26f)holidayPaint.textSize-=0.15f
+                                c.drawText(second,x+22f,y+7f+holidayRow*5.3f,holidayPaint)
                                 holidayRow++
                             } else {
                                 val emoji=label.substringBefore(" ")
@@ -702,12 +701,26 @@ private fun CalendarWorkspace(
                         val es=6f/scale.coerceAtLeast(1f).pow(.35f)
                         val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
                         val diaryBottom=(ch-3.2f-activeCount*eg-es*.2f).coerceAtLeast(17f)
-                        val contentTop=y+maxOf(20f,holidayHeight+2f)
+                        // Keep the photo immediately below the date/holiday header and
+                        // extend it to the event-lane boundary. Date decorations reserve
+                        // the space they actually occupy, rather than forcing every photo
+                        // to start at the same unnecessarily low position.
+                        val shapeBottom=if(shapeRaw==null)10f else runCatching {
+                            val sh=JSONObject(shapeRaw).optString("shape","none")
+                            7f+when(sh){"star"->11.2f;"square","hexagon"->8.1f;"circle"->8.8f;"triangle"->10.3f;else->3f}
+                        }.getOrDefault(18.2f)
+                        val contentTop=y+maxOf(13f,shapeBottom+1.5f,holidayHeight+4f)
                         val contentBottom=y+diaryBottom
                         val photoBox=android.graphics.RectF(x+2f,contentTop,x+18f,contentBottom)
                         val bitmap=photoBitmaps[date]
                         if(scale>=1.25f&&bitmap!=null&&photoBox.height()>3f){
-                            val ratio=maxOf(photoBox.width()/bitmap.width.toFloat(),photoBox.height()/bitmap.height.toFloat())
+                            // Portrait images always remain whole. Landscape images are
+                            // cropped only when there is no event lane; with event lanes
+                            // the reduced zone shows the complete image top-to-bottom.
+                            val showWholeImage=activeCount>0||bitmap.width<=bitmap.height
+                            val widthRatio=photoBox.width()/bitmap.width.toFloat()
+                            val heightRatio=photoBox.height()/bitmap.height.toFloat()
+                            val ratio=if(showWholeImage) minOf(widthRatio,heightRatio) else maxOf(widthRatio,heightRatio)
                             val dw=bitmap.width*ratio;val dh=bitmap.height*ratio
                             val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
                             c.save();c.clipRect(photoBox);c.drawBitmap(bitmap,null,dest,photoPaint);c.restore()
