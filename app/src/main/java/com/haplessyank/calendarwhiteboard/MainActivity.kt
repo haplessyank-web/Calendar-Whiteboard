@@ -590,14 +590,15 @@ private fun CalendarWorkspace(
                 val goldFill = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(93,78,49) else android.graphics.Color.rgb(255,248,225) }
                 val goldBorder = android.graphics.Paint(3).apply { color = if(appTheme=="dark") android.graphics.Color.rgb(222,178,88) else android.graphics.Color.rgb(190,125,25); style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f }
                 val marker = android.graphics.Paint(3).apply { color = android.graphics.Color.rgb(40,145,90) }
-                val holidayPaint = android.text.TextPaint(3).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=3.7f; textAlign=android.graphics.Paint.Align.LEFT; typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL) }
-                val holidayEmojiPaint = android.text.TextPaint(3).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=4.7f; textAlign=android.graphics.Paint.Align.LEFT }
+                val textFlags = android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.SUBPIXEL_TEXT_FLAG or android.graphics.Paint.LINEAR_TEXT_FLAG
+                val holidayPaint = android.text.TextPaint(textFlags).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=3.7f; textScaleX=1f; letterSpacing=0.02f; textAlign=android.graphics.Paint.Align.LEFT; typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL) }
+                val holidayEmojiPaint = android.text.TextPaint(textFlags).apply { color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize=4.7f; textScaleX=1f; letterSpacing=0.025f; textAlign=android.graphics.Paint.Align.LEFT }
                 val photoPaint = android.graphics.Paint(3).apply { isFilterBitmap=true; isAntiAlias=true }
-                val dateNumberPaint=android.text.TextPaint(3).apply{textSize=8.6f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)}
-                 val notePaint = android.text.TextPaint(3).apply {
+                val dateNumberPaint=android.text.TextPaint(textFlags).apply{textSize=8.6f;textScaleX=1f;letterSpacing=0f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)}
+                 val notePaint = android.text.TextPaint(textFlags).apply {
                     color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.rgb(45, 55, 65)
                     textScaleX = 1f
-                    letterSpacing = 0f
+                    letterSpacing = 0.025f
                     textSize = 7.2f
                     typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
                 }
@@ -605,7 +606,7 @@ private fun CalendarWorkspace(
                     style = android.graphics.Paint.Style.STROKE
                     strokeCap = android.graphics.Paint.Cap.ROUND
                 }
-                val eventTitlePaint = android.graphics.Paint(3).apply {
+                val eventTitlePaint = android.graphics.Paint(textFlags).apply {
                     textScaleX = 1f
                     letterSpacing = 0f
                     style = android.graphics.Paint.Style.FILL
@@ -637,7 +638,8 @@ private fun CalendarWorkspace(
                         if (selectedDate==date) { c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueFill); c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueBorder) }
                         val shapeRaw=prefs.getString("date_shape_$date",null)
                         val numberPaint=dateNumberPaint
-                        val cx=x+12f;val cy=y+11f;val baseline=cy+3.0f
+                        // Number and shape share a centre tucked close to the upper-left grid corner.
+                         val cx=x+7f;val cy=y+7f;val baseline=cy+3.0f
                         if(shapeRaw!=null) runCatching {
                             val so=JSONObject(shapeRaw);val sh=so.optString("shape","none");val fill=so.optBoolean("fill",false);val color=so.optInt("color",0xFFD63B35.toInt())
                             val sc=android.graphics.Paint(3).apply{this.color=color;style=if(fill)android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE;strokeWidth=1.5f}
@@ -665,28 +667,32 @@ private fun CalendarWorkspace(
                                 val emoji=first.substringBefore(" ")
                                 val words=first.substringAfter(" ", "")
                                 val second=halves.getOrElse(1){""}
-                                holidayEmojiPaint.textSize=4.7f;holidayPaint.textSize=3.5f
-                                val firstWidth=holidayEmojiPaint.measureText(emoji)+1f+holidayPaint.measureText(words)
-                                val startX=x+(cw-firstWidth)/2f
+                                holidayEmojiPaint.textSize=4.7f;holidayEmojiPaint.textScaleX=1f;holidayPaint.textSize=3.5f;holidayPaint.textScaleX=1f;holidayPaint.letterSpacing=0.02f
+                                val available=(cw-22f-holidayEmojiPaint.measureText(emoji)-2f).coerceAtLeast(2f)
+                                var size=3.5f
+                                while(size>1.0f&&holidayPaint.measureText(words)>available){size-=0.15f;holidayPaint.textSize=size}
+                                val startX=x+22f
                                 val base=y+7f+holidayRow*5.3f
                                 c.drawText(emoji,startX,base,holidayEmojiPaint)
-                                c.drawText(words,startX+holidayEmojiPaint.measureText(emoji)+1f,base,holidayPaint)
+                                c.drawText(words,startX+holidayEmojiPaint.measureText(emoji)+2f,base,holidayPaint)
                                 holidayRow++
                                 holidayPaint.textAlign=android.graphics.Paint.Align.CENTER
+                                holidayPaint.textSize=3.5f
+                                while(holidayPaint.textSize>1.0f&&holidayPaint.measureText(second)>cw-4f)holidayPaint.textSize-=0.15f
                                 c.drawText(second,x+cw/2f,y+7f+holidayRow*5.3f,holidayPaint)
                                 holidayPaint.textAlign=android.graphics.Paint.Align.LEFT
                                 holidayRow++
                             } else {
                                 val emoji=label.substringBefore(" ")
                                 val words=label.substringAfter(" ","")
-                                holidayEmojiPaint.textSize=4.7f
+                                holidayEmojiPaint.textSize=4.7f;holidayEmojiPaint.textScaleX=1f
                                 val emojiWidth=holidayEmojiPaint.measureText(emoji)
-                                var size=3.7f;holidayPaint.textSize=size
-                                val available=(cw-24f-emojiWidth-1f).coerceAtLeast(2f)
+                                var size=3.7f;holidayPaint.textSize=size;holidayPaint.textScaleX=1f;holidayPaint.letterSpacing=0.02f
+                                val available=(cw-22f-emojiWidth-2f).coerceAtLeast(2f)
                                 while(size>1.0f&&holidayPaint.measureText(words)>available){size-=0.2f;holidayPaint.textSize=size}
                                 val base=y+7f+holidayRow*5.3f
                                 c.drawText(emoji,x+22f,base,holidayEmojiPaint)
-                                c.drawText(words,x+22f+emojiWidth+1f,base,holidayPaint)
+                                c.drawText(words,x+22f+emojiWidth+2f,base,holidayPaint)
                                 holidayRow++
                             }
                         }
@@ -698,27 +704,29 @@ private fun CalendarWorkspace(
                         val diaryBottom=(ch-3.2f-activeCount*eg-es*.2f).coerceAtLeast(17f)
                         val contentTop=y+maxOf(20f,holidayHeight+2f)
                         val contentBottom=y+diaryBottom
-                        val photoBox=android.graphics.RectF(x+2f,contentTop,x+12f,contentBottom)
+                        val photoBox=android.graphics.RectF(x+2f,contentTop,x+18f,contentBottom)
                         val bitmap=photoBitmaps[date]
                         if(scale>=1.25f&&bitmap!=null&&photoBox.height()>3f){
-                            val ratio=minOf(photoBox.width()/bitmap.width.toFloat(),photoBox.height()/bitmap.height.toFloat())
+                            val ratio=maxOf(photoBox.width()/bitmap.width.toFloat(),photoBox.height()/bitmap.height.toFloat())
                             val dw=bitmap.width*ratio;val dh=bitmap.height*ratio
                             val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
-                            c.drawBitmap(bitmap,null,dest,photoPaint)
+                            c.save();c.clipRect(photoBox);c.drawBitmap(bitmap,null,dest,photoPaint);c.restore()
                         }
                         if(entries.isNotBlank()&&scale>=1.25f&&contentBottom>contentTop+1f){
-                            val diaryLeft=x+14f;val diaryRight=x+cw-2f
+                            val diaryLeft=x+20f;val diaryRight=x+cw-2f
                             val maxW=(diaryRight-diaryLeft).toInt().coerceAtLeast(4)
                             val maxH=(contentBottom-contentTop).toInt().coerceAtLeast(2)
-                            var size=4.6f
+                            var size=3.8f
                             var layout:android.text.StaticLayout
                             do {
-                                notePaint.textSize=size;notePaint.textScaleX=1f;notePaint.textAlign=android.graphics.Paint.Align.LEFT
+                                notePaint.textSize=size;notePaint.textScaleX=1f;notePaint.letterSpacing=0.025f;notePaint.textAlign=android.graphics.Paint.Align.LEFT
                                 layout=android.text.StaticLayout.Builder.obtain(entries,0,entries.length,notePaint,maxW)
                                     .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
-                                    .setLineSpacing(0f,1.0f).setIncludePad(false).build()
-                                if(layout.height<=maxH||size<=1.5f)break
-                                size-=0.2f
+                                    .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE)
+                                    .setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE)
+                                    .setLineSpacing(size*0.12f,1.0f).setIncludePad(false).build()
+                                if(layout.height<=maxH||size<=1.6f)break
+                                size-=0.15f
                             } while(size>1.5f)
                             c.save();c.clipRect(diaryLeft,contentTop,diaryRight,contentBottom);c.translate(diaryLeft,contentTop);layout.draw(c);c.restore()
                         } else if(date in noteDates)c.drawCircle(x+cw-6,y+7,2.5f,marker)
