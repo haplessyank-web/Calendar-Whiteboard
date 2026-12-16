@@ -137,10 +137,31 @@ internal fun DayCellEditor(
                             ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(date.dayOfMonth.toString(), fontSize = (unit * 8.6f).sp, color = Color.Black, fontWeight = FontWeight.Medium)
-                                Spacer(Modifier.width(12.dp))
+                                Spacer(Modifier.width((unit * 10f).dp))
                                 Column(Modifier.weight(1f)) {
                                     holidayLabels.forEach { label ->
-                                        Text(label, color = Color.Black, fontSize = 12.sp, maxLines = 1)
+                                        if (label.contains(" · ")) {
+                                            val parts = label.split(" · ", limit = 2)
+                                            val first = parts[0].trim()
+                                            val emoji = first.substringBefore(" ")
+                                            val words = first.substringAfter(" ", "")
+                                            val fitted = (20f / (words.length.coerceAtLeast(1) * 0.58f * 3.5f)).coerceIn(0.28f, 1f)
+                                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(emoji, fontSize = (unit * 4.7f).sp, maxLines = 1)
+                                                    Text(words, fontSize = (unit * 3.5f * fitted).sp, maxLines = 1, softWrap = false)
+                                                }
+                                                Text(parts.getOrElse(1) { "" }, fontSize = (unit * 3.2f).sp, maxLines = 1, softWrap = false)
+                                            }
+                                        } else {
+                                            val emoji = label.substringBefore(" ")
+                                            val words = label.substringAfter(" ", "")
+                                            val fitted = (20f / (words.length.coerceAtLeast(1) * 0.58f * 3.7f)).coerceIn(0.25f, 1f)
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(emoji, fontSize = (unit * 4.7f).sp, maxLines = 1)
+                                                Text(words, fontSize = (unit * 3.7f * fitted).sp, maxLines = 1, softWrap = false)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -163,10 +184,10 @@ internal fun DayCellEditor(
                                         }
                                     }
                                 }
-                                BoxWithConstraints(Modifier.weight(0.73f).fillMaxHeight()) {
+                                BoxWithConstraints(Modifier.weight(0.72f).fillMaxHeight()) {
                                     val density = LocalDensity.current
-                                    val maxTextWidth = with(density) { (maxWidth - 14.dp).roundToPx().coerceAtLeast(1) }
-                                    val maxTextHeight = with(density) { (maxHeight - 14.dp).roundToPx().coerceAtLeast(1) }
+                                    val maxTextWidth = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
+                                    val maxTextHeight = with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
                                     val textMeasurer = rememberTextMeasurer()
                                     val diaryStyle = TextStyle(color = Color(0xFF28323C), fontSize = (unit * 4.6f).sp, lineHeight = (unit * 5.4f).sp, textAlign = TextAlign.Start)
                                     BasicTextField(
@@ -181,7 +202,7 @@ internal fun DayCellEditor(
                                             )
                                             if (!layout.didOverflowHeight && !layout.didOverflowWidth) { diary = candidate; dirty = true }
                                         },
-                                        modifier = Modifier.fillMaxSize().border(1.dp, Color(0xFFE0E0E0), RoundedCornerShape(5.dp)).padding(7.dp),
+                                        modifier = Modifier.fillMaxSize(),
                                         textStyle = diaryStyle,
                                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                         decorationBox = { inner ->
