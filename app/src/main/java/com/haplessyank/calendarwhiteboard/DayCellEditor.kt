@@ -1,0 +1,279 @@
+package com.haplessyank.calendarwhiteboard
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
+import java.time.LocalDate
+
+/**
+ * Full-screen, date-scoped editor. The caller owns persistence so every change remains
+ * attached to the selected timeline/date and never enters a timeline-wide photo gallery.
+ */
+@Composable
+internal fun DayCellEditor(
+    date: LocalDate,
+    holidayLabels: List<String>,
+    eventTitles: List<String>,
+    diaryText: String,
+    photoUris: List<String>,
+    onSaveDiary: (String) -> Unit,
+    onSavePhotos: (List<String>) -> Unit,
+    onClose: () -> Unit
+) {
+    var diary by remember(date) { mutableStateOf(diaryText) }
+    var photos by remember(date) { mutableStateOf(photoUris) }
+    var showGallery by remember { mutableStateOf(false) }
+    var selectedPhoto by remember { mutableIntStateOf(0) }
+    var unlocked by remember { mutableStateOf(false) }
+    var deleteIndex by remember { mutableIntStateOf(-1) }
+    var dragIndex by remember { mutableIntStateOf(-1) }
+    var dropIndex by remember { mutableIntStateOf(-1) }
+    val context = LocalContext.current
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { selected ->
+        if (selected.isNotEmpty()) {
+            val additions = selected.mapNotNull { uri ->
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    uri.toString()
+                }.getOrNull()
+            }
+            photos = (photos + additions).distinct().take(10)
+            if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
+            onSavePhotos(photos)
+        }
+    }
+
+    fun saveAndClose() {
+        onSaveDiary(diary)
+        onSavePhotos(photos)
+        onClose()
+    }
+
+    Dialog(
+        onDismissRequest = { saveAndClose() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(
+            Modifier.fillMaxSize().background(Color(0xE6000000)).padding(14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                color = Color(0xFFF8F8F8),
+                shape = RoundedCornerShape(18.dp),
+                tonalElevation = 8.dp
+            ) {
+                Column(Modifier.fillMaxSize().padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("DAY CELL", fontSize = 12.sp, color = Color.Gray, letterSpacing = 2.sp)
+                            Text(date.toString(), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF202020))
+                        }
+                        TextButton(onClick = { saveAndClose() }) { Text("✕  Close") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    if (!showGallery) {
+                        // The preview preserves the day-cell's zones: date/holiday at top,
+                        // photo column beside the diary, and event lanes at the bottom.
+                        Column(
+                            Modifier.fillMaxWidth().weight(1f)
+                                .border(1.dp, Color(0xFF9AA1A8), RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(8.dp)).background(Color.White).padding(10.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(date.dayOfMonth.toString(), fontSize = 25.sp, color = Color.Black, fontWeight = FontWeight.Medium)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    holidayLabels.forEach { label ->
+                                        Text(label, color = Color.Black, fontSize = 12.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(
+                                    Modifier.weight(0.32f).fillMaxHeight(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    if (photos.isNotEmpty()) {
+                                        AsyncImage(
+                                            model = photos[selectedPhoto.coerceIn(0, photos.lastIndex)],
+                                            contentDescription = "Photo for $date",
+                                            modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(5.dp))
+                                        )
+                                    } else {
+                                        Box(Modifier.fillMaxWidth().weight(1f).border(1.dp, Color.LightGray, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+                                            Text("No photo", color = Color.Gray, fontSize = 12.sp)
+                                        }
+                                    }
+                                    TextButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, contentPadding = PaddingValues(2.dp)) {
+                                        Text("Add photo", fontSize = 12.sp)
+                                    }
+                                    if (photos.size > 1) {
+                                        TextButton(onClick = { showGallery = true }, contentPadding = PaddingValues(2.dp)) {
+                                            Text("Gallery · ${photos.size}", fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                                Column(Modifier.weight(0.68f).fillMaxHeight()) {
+                                    Text("DIARY", fontSize = 10.sp, color = Color.Gray, letterSpacing = 1.2.sp)
+                                    Spacer(Modifier.height(5.dp))
+                                    BasicTextField(
+                                        value = diary,
+                                        onValueChange = { diary = it },
+                                        modifier = Modifier.fillMaxSize().border(1.dp, Color(0xFFE0E0E0), RoundedCornerShape(5.dp)).padding(7.dp),
+                                        textStyle = TextStyle(color = Color(0xFF28323C), fontSize = 16.sp, lineHeight = 20.sp, textAlign = TextAlign.Start),
+                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                                        decorationBox = { inner ->
+                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                                                if (diary.isEmpty()) Text("Write about this day…", color = Color.Gray, fontSize = 16.sp)
+                                                inner()
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            if (eventTitles.isNotEmpty()) {
+                                Spacer(Modifier.height(8.dp))
+                                eventTitles.forEachIndexed { index, title ->
+                                    Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0xFF607487)))
+                                        Text(title, Modifier.background(Color.White).padding(horizontal = 5.dp), color = Color(0xFF28323C), fontSize = 11.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { showGallery = true }, modifier = Modifier.weight(1f), enabled = photos.isNotEmpty()) {
+                                Text("Photo gallery (${photos.size})")
+                            }
+                            Button(onClick = { saveAndClose() }, modifier = Modifier.weight(1f)) { Text("Save day") }
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("PHOTOS FOR ${date}", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF202020))
+                            IconButton(onClick = { unlocked = !unlocked; dragIndex = -1; dropIndex = -1 }) {
+                                Text(if (unlocked) "🔓" else "🔒", fontSize = 21.sp)
+                            }
+                            TextButton(onClick = { showGallery = false }) { Text("Done") }
+                        }
+                        if (photos.isNotEmpty()) {
+                            AsyncImage(
+                                model = photos[selectedPhoto.coerceIn(0, photos.lastIndex)],
+                                contentDescription = "Selected photo for $date",
+                                modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE5E7E9))
+                            )
+                        } else {
+                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text("No photos attached to this date.", color = Color.Gray) }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().height(112.dp).horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            photos.forEachIndexed { index, uri ->
+                                Box(
+                                    Modifier.width(82.dp).fillMaxHeight().padding(vertical = 8.dp)
+                                        .pointerInput(index, unlocked, selectedPhoto, photos) {
+                                            if (unlocked && selectedPhoto == index) {
+                                                detectDragGesturesAfterLongPress(
+                                                    onDragStart = { dragIndex = index; dropIndex = index },
+                                                    onDrag = { change, amount ->
+                                                        change.consume()
+                                                        val step = (amount.x / (size.width + 7.dp.toPx())).toInt()
+                                                        dropIndex = (index + step).coerceIn(0, photos.lastIndex)
+                                                    },
+                                                    onDragEnd = {
+                                                        if (dragIndex >= 0 && dropIndex >= 0 && dragIndex != dropIndex) {
+                                                            val reordered = photos.toMutableList()
+                                                            val moved = reordered.removeAt(dragIndex)
+                                                            reordered.add(dropIndex.coerceIn(0, reordered.size), moved)
+                                                            photos = reordered
+                                                            selectedPhoto = dropIndex
+                                                            onSavePhotos(photos)
+                                                        }
+                                                        dragIndex = -1; dropIndex = -1
+                                                    },
+                                                    onDragCancel = { dragIndex = -1; dropIndex = -1 }
+                                                )
+                                            } else {
+                                                detectTapGestures(
+                                                    onTap = { selectedPhoto = index },
+                                                    onLongPress = {
+                                                        if (!unlocked && selectedPhoto == index) deleteIndex = index
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        .border(if (selectedPhoto == index) 3.dp else 1.dp, if (selectedPhoto == index) Color(0xFF1976D2) else Color.LightGray, RoundedCornerShape(6.dp))
+                                        .clip(RoundedCornerShape(6.dp))
+                                ) {
+                                    AsyncImage(model = uri, contentDescription = "Photo ${index + 1}", modifier = Modifier.fillMaxSize())
+                                    if (dropIndex == index && dragIndex >= 0 && dragIndex != index) {
+                                        Box(Modifier.align(Alignment.CenterStart).width(3.dp).fillMaxHeight().background(Color(0xFF1976D2)))
+                                    }
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (unlocked) "Unlocked: long-press the selected thumbnail to reorder." else "Locked: long-press the selected thumbnail to delete.", Modifier.weight(1f), fontSize = 11.sp, color = Color.Gray)
+                            TextButton(onClick = { photoPicker.launch(arrayOf("image/*")) }, enabled = photos.size < 10) { Text("＋ Add") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (deleteIndex >= 0) {
+        AlertDialog(
+            onDismissRequest = { deleteIndex = -1 },
+            title = { Text("Delete this photo?") },
+            text = { Text("This photo will be removed from $date.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    photos = photos.toMutableList().also { it.removeAt(deleteIndex) }
+                    selectedPhoto = if (photos.isEmpty()) 0 else selectedPhoto.coerceIn(0, photos.lastIndex)
+                    deleteIndex = -1
+                    onSavePhotos(photos)
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deleteIndex = -1 }) { Text("Cancel") } }
+        )
+    }
+}
