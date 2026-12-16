@@ -882,7 +882,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
             if(existing.none{it.id=="showcase"||it.name=="Showcase Calendar"}) {
                 seedShowcaseData(context,"showcase")
                 val showcase=Timeline("showcase","Showcase Calendar","2026-01","2026-12",3,0xFF2878B8.toInt())
-                val updated=existing+showcase;saveTimelines(home,updated);home.edit().putBoolean("showcase_seeded",true).apply();return updated
+                val updated=existing+showcase;saveTimelines(home,updated);home.edit().putBoolean("showcase_seeded",true).putInt("showcase_content_version",2).apply();return updated
             }
             home.edit().putBoolean("showcase_seeded",true).apply()
         }
@@ -897,19 +897,12 @@ private fun loadTimelines(context: Context): List<Timeline> {
     val old = context.getSharedPreferences("calendar_notes", Context.MODE_PRIVATE)
     if(old.all.isEmpty()) {
         val id="showcase";val first="2026-01";val last="2026-12";val columns=3
-        val demo=context.getSharedPreferences("timeline_data_$id",Context.MODE_PRIVATE).edit()
-        demo.putString("first_month",first).putString("last_month",last).putInt("months_per_row",columns)
-        demo.putString("notes_2026-01-01",listOf("A fresh year, a clean page, and a chance to make a few good plans.","Today I started using this calendar as a shared place for plans, memories, and the little details worth keeping. A few short notes on ordinary days, longer entries when something memorable happens, and events that connect several days without cluttering every square.").joinToString("\u001e"))
-        demo.putString("notes_2026-02-14","A quiet day together — dinner, a long walk, and no need to rush.")
-        demo.putString("notes_2026-04-06",listOf("Started a new project.","Made a list of the first steps, set a realistic pace, and left room to change the plan once I know more.").joinToString("\u001e"))
-        demo.putString("notes_2026-07-18","A full day out. Took photos, found a new place to eat, and came home tired in the best way.")
-        demo.putString("events",writeEvents(listOf(Event(1L,"New year plans",LocalDate.parse("2026-01-01"),LocalDate.parse("2026-01-04"),0xFF2878B8.toInt()),Event(2L,"Winter project",LocalDate.parse("2026-01-03"),LocalDate.parse("2026-01-10"),0xFF27845A.toInt()),Event(3L,"Spring weekend",LocalDate.parse("2026-04-10"),LocalDate.parse("2026-04-12"),0xFFB96B27.toInt()),Event(4L,"Summer break",LocalDate.parse("2026-07-18"),LocalDate.parse("2026-07-24"),0xFFB94350.toInt()),Event(5L,"Family visit",LocalDate.parse("2026-07-21"),LocalDate.parse("2026-07-23"),0xFF7986CB.toInt()))))
-        demo.putString("date_shape_2026-01-01",JSONObject().put("shape","circle").put("color",0xFF2878B8.toInt()).put("fill",false).toString())
-        demo.putString("date_shape_2026-02-14",JSONObject().put("shape","star").put("color",0xFFE05A5A.toInt()).put("fill",true).toString())
-        demo.putString("date_shape_2026-04-06",JSONObject().put("shape","star").put("color",0xFFFFC857.toInt()).put("fill",true).toString())
-        demo.putString("date_shape_2026-07-18",JSONObject().put("shape","triangle").put("color",0xFF27845A.toInt()).put("fill",false).toString())
-        demo.apply();val showcase=Timeline(id,"Showcase Calendar",first,last,columns,0xFF2878B8.toInt());val initial=listOf(showcase)
-        saveTimelines(home,initial);home.edit().putString("last_timeline",id).putBoolean("showcase_seeded",true).putInt("showcase_content_version",2).apply();return initial
+        seedShowcaseData(context,id)
+        val showcase=Timeline(id,"Showcase Calendar",first,last,columns,0xFF2878B8.toInt())
+        val initial=listOf(showcase)
+        saveTimelines(home,initial)
+        home.edit().putString("last_timeline",id).putBoolean("showcase_seeded",true).putInt("showcase_content_version",2).apply()
+        return initial
     }
     // One-time migration: preserve the existing single-calendar data as the first timeline.
     val first = old.getString("first_month", "2026-01") ?: "2026-01"
