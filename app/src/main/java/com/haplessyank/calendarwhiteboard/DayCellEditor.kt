@@ -192,8 +192,10 @@ internal fun DayCellEditor(
                             Text("DAY CELL", fontSize = 12.sp, color = if (darkMode) Color.LightGray else Color.Gray, letterSpacing = 2.sp)
                             Text(date.toString(), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
                         }
-                        Button(onClick = { requestClose() }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
-                            Text("Done", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        if (!showGallery) {
+                            Button(onClick = { requestClose() }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
+                                Text("Done", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
