@@ -386,6 +386,7 @@ private fun CalendarWorkspace(
     var photoContent by remember(timeline.id) { mutableStateOf(loadPhotoContent(prefs)) }
     var photoBitmaps by remember(timeline.id) { mutableStateOf<Map<LocalDate,Bitmap>>(emptyMap()) }
     var photoIndexByDate by remember(timeline.id) { mutableStateOf<Map<LocalDate,Int>>(emptyMap()) }
+    var photoRefreshRequest by remember(timeline.id) { mutableStateOf<Pair<LocalDate,Int>?>(null) }
     var notes by remember { mutableStateOf(listOf<String>()) }
     var draft by remember { mutableStateOf("") }
     var editIndex by remember { mutableIntStateOf(-1) }
@@ -441,9 +442,17 @@ private fun CalendarWorkspace(
     val horizontalThumb=(scrollbarSize.width.toFloat()/horizontalContent.coerceAtLeast(1f)).coerceIn(minThumbFraction,1f)
     val verticalThumbPos=if(verticalRange>0f)((maxOffsetY-offset.y)/verticalRange).coerceIn(0f,1f) else 0f
     val horizontalThumbPos=if(horizontalRange>0f)((maxOffsetX-offset.x)/horizontalRange).coerceIn(0f,1f) else 0f
-    LaunchedEffect(photoContent,photoIndexByDate) {
+    LaunchedEffect(photoContent) {
         val loaded=withContext(Dispatchers.IO) { photoContent.mapNotNull { (date,uris) -> val index=(photoIndexByDate[date]?:0).coerceIn(0,uris.lastIndex); decodePhotoThumbnail(context,uris[index])?.let { date to it } }.toMap() }
         photoBitmaps=loaded
+    }
+    LaunchedEffect(photoRefreshRequest) {
+        val request=photoRefreshRequest
+        if(request!=null){
+            val uri=photoContent[request.first]?.getOrNull(request.second)
+            val bitmap=withContext(Dispatchers.IO){uri?.let{decodePhotoThumbnail(context,it)}}
+            photoBitmaps=if(bitmap==null)photoBitmaps-request.first else photoBitmaps+(request.first to bitmap)
+        }
     }
     var dirty by remember(timeline.id) { mutableStateOf(false) }
     var showLeavePrompt by remember { mutableStateOf(false) }
@@ -507,7 +516,7 @@ private fun CalendarWorkspace(
                                 val date=month.atDay(day)
                                 selectedDate=date;selectedMonth=null
                                 val dayPhotos=photoContent[date].orEmpty()
-                                if(x%cw<12f&&gy%ch>=20f&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;photoIndexByDate=photoIndexByDate+(date to ((current+1)%dayPhotos.size))}
+                                if(x%cw<12f&&gy%ch>=20f&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
                             }
                         }
                     }
@@ -762,7 +771,7 @@ private fun CalendarWorkspace(
         diaryText=readDiaryText(prefs,selectedDate!!),
         photoUris=readPhotoUris(prefs,selectedDate!!),
         onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
-        onSavePhotos={value->storePhotoUris(prefs,selectedDate!!,value);photoContent=loadPhotoContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
+        onSavePhotos={value->storePhotoUris(prefs,selectedDate!!,value);photoContent=loadPhotoContent(prefs);photoIndexByDate=photoIndexByDate+(selectedDate!! to 0);photoRefreshRequest=selectedDate!! to 0;dirty=true;saveStatus="Unsaved changes";onTouched()},
         onEditDateShape={showDayOptions=true},
         onClose={showDayCellEdit=false}
     )
