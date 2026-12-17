@@ -553,7 +553,7 @@ private fun CalendarWorkspace(
                             showDayCellEdit=true
                         }
                     }
-                }
+                })
             }) {
             Canvas(Modifier.fillMaxSize()) {
                 val c = drawContext.canvas.nativeCanvas
