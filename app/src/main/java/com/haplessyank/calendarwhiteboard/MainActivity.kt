@@ -440,9 +440,6 @@ private fun CalendarWorkspace(
     var photoBitmaps by remember(timeline.id) { mutableStateOf<Map<LocalDate,Bitmap>>(emptyMap()) }
     var photoIndexByDate by remember(timeline.id) { mutableStateOf<Map<LocalDate,Int>>(emptyMap()) }
     val monthRenderCache = remember(timeline.id) { MonthRenderCache() }
-    LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,selectedDate,selectedMonth,dateShape,dateShapeColor,dateShapeFill) {
-        monthRenderCache.clear()
-    }
     var photoRefreshRequest by remember(timeline.id) { mutableStateOf<Pair<LocalDate,Int>?>(null) }
     var showDayOptions by remember { mutableStateOf(false) }
     var showDayCellEdit by rememberSaveable(timeline.id) { mutableStateOf(false) }
@@ -467,6 +464,9 @@ private fun CalendarWorkspace(
     var eventEndField by remember { mutableStateOf(TextFieldValue("")) }
     fun setEventDates(start:String,end:String) { val sd=start.filter{it.isDigit()}.take(8);val ed=end.filter{it.isDigit()}.take(8);eventStart=formatDateDigits(sd);eventEnd=formatDateDigits(ed);eventStartField=TextFieldValue(sd,selection=TextRange(sd.length));eventEndField=TextFieldValue(ed,selection=TextRange(ed.length)) }
     var eventColor by remember { mutableIntStateOf(0) }
+    LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,selectedDate,selectedMonth,dateShape,dateShapeColor,dateShapeFill) {
+        monthRenderCache.clear()
+    }
     val colors = (listOf(0xFF7350B4.toInt(),0xFF237DBE.toInt(),0xFF28915A.toInt(),0xFFD27D23.toInt(),0xFFC3414B.toInt(),0xFF202020.toInt(),0xFF777777.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFFFFC857.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFFFFCDD2.toInt(),0xFFFFE0B2.toInt(),0xFFFFF9C4.toInt(),0xFFDCEDC8.toInt(),0xFFB2DFDB.toInt(),0xFFB3E5FC.toInt(),0xFFC5CAE9.toInt(),0xFFE1BEE7.toInt(),0xFFF8BBD0.toInt())+events.map{it.color}).distinct()
 
     var viewportSize by remember(timeline.id) { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
