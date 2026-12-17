@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -57,72 +59,6 @@ import java.time.LocalDate
  * Full-screen, date-scoped editor. The caller owns persistence so every change remains
  * attached to the selected timeline/date and never enters a timeline-wide photo gallery.
  */
-@Composable
-internal fun DiaryTextEditorDialog(
-    date: LocalDate,
-    initialText: String,
-    zoneWidthUnits: Float,
-    zoneHeightUnits: Float,
-    darkMode: Boolean,
-    onTextChange: (String) -> Unit,
-    onSave: (String) -> Unit,
-    onCancel: () -> Unit
-) {
-    var text by remember(date) { mutableStateOf(initialText) }
-    Dialog(
-        onDismissRequest = onCancel,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        Box(Modifier.fillMaxSize().background(Color(0xE6000000)).padding(14.dp), contentAlignment = Alignment.Center) {
-            Surface(Modifier.fillMaxWidth().fillMaxHeight(), color = if (darkMode) Color(0xFF3D4147) else Color(0xFFF8F8F8), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.fillMaxSize().padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Diary — " + date.toString(), Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
-                        TextButton(onClick = onCancel) { Text("Cancel") }
-                    }
-                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        val aspect = zoneWidthUnits / zoneHeightUnits.coerceAtLeast(1f)
-                        val zoneWidth = minOf(maxWidth, maxHeight * aspect)
-                        val unit = zoneWidth.value / zoneWidthUnits
-                        val density = LocalDensity.current
-                        val maxTextWidth = with(density) { zoneWidth.roundToPx().coerceAtLeast(1) }
-                        val maxTextHeight = with(density) { (zoneWidth.value / aspect).dp.roundToPx().coerceAtLeast(1) }
-                        val measurer = rememberTextMeasurer()
-                        val fittedSize = remember(text, maxTextWidth, maxTextHeight, unit) {
-                            var candidateSize = 3.5f
-                            while (candidateSize > 1.6f) {
-                                val testStyle = TextStyle(fontSize = (unit * candidateSize).sp, lineHeight = (unit * candidateSize * 1.18f).sp, letterSpacing = (unit * 0.025f).sp, textAlign = TextAlign.Start)
-                                val measured = measurer.measure(AnnotatedString(text), style = testStyle, constraints = Constraints(maxWidth = maxTextWidth, maxHeight = maxTextHeight), softWrap = true, maxLines = Int.MAX_VALUE)
-                                if (!measured.didOverflowHeight && !measured.didOverflowWidth) break
-                                candidateSize -= 0.15f
-                            }
-                            candidateSize.coerceAtLeast(1.6f)
-                        }
-                        val style = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * fittedSize).sp, lineHeight = (unit * fittedSize * 1.18f).sp, letterSpacing = (unit * 0.025f).sp, textAlign = TextAlign.Start)
-                        Box(Modifier.width(zoneWidth).aspectRatio(aspect).background(if (darkMode) Color(0xFF55585D) else Color.White)) {
-                            BasicTextField(
-                                value = text,
-                                onValueChange = { candidate ->
-                                    if (candidate.length <= 120) {
-                                        text = candidate
-                                        onTextChange(candidate)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxSize(),
-                                textStyle = style,
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-                            )
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Button(onClick = { onSave(text) }) { Text("Save diary") }
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 internal fun DayCellEditor(
     timelineId: String,
@@ -152,6 +88,9 @@ internal fun DayCellEditor(
     var dropIndex by remember { mutableIntStateOf(-1) }
     var dragDistance by remember { mutableFloatStateOf(0f) }
     var dirty by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
+    var photoDirty by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
+    var diaryEditing by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
+    val diaryFocusRequester = remember { FocusRequester() }
     var showUnsavedPrompt by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var editorEntered by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     val editorScale by animateFloatAsState(if (editorEntered) 1f else 0.82f, animationSpec = tween(220), label = "day-cell-zoom")
@@ -186,7 +125,7 @@ internal fun DayCellEditor(
             photos = ArrayList((photos + additions).take(10))
             if (unique.size > remaining) showPhotoLimitNotice = true
             if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
-            dirty = dirty || additions.isNotEmpty()
+            if (additions.isNotEmpty()) { dirty = true; photoDirty = true }
         }
     }
 
@@ -194,6 +133,7 @@ internal fun DayCellEditor(
         onSaveDiary(diary)
         onSavePhotos(photos)
         dirty = false
+        photoDirty = false
         onClose()
     }
     fun requestClose() {
@@ -221,6 +161,13 @@ internal fun DayCellEditor(
                             Text(date.toString(), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
                         }
                         if (!showGallery) {
+                            if (diaryEditing) {
+                                TextButton(onClick = {
+                                    onSaveDiary(diary)
+                                    diaryEditing = false
+                                    dirty = photoDirty
+                                }) { Text("Save diary") }
+                            }
                             Button(onClick = { requestClose() }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
                                 Text("Done", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                             }
@@ -317,7 +264,12 @@ internal fun DayCellEditor(
                                         onValueChange = { candidate ->
                                             if (candidate.length <= 120) { diary = candidate; dirty = true }
                                         },
-                                        modifier = Modifier.fillMaxSize(),
+                                        modifier = Modifier.fillMaxSize().focusRequester(diaryFocusRequester)
+                                            .pointerInput(diaryEditing) { detectTapGestures(onLongPress = {
+                                                diaryEditing = true
+                                                diaryFocusRequester.requestFocus()
+                                            }) },
+                                        readOnly = !diaryEditing,
                                         textStyle = diaryStyle,
                                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                         decorationBox = { inner ->
@@ -402,6 +354,7 @@ internal fun DayCellEditor(
                                                             photos = ArrayList(reordered)
                                                             selectedPhoto = dropIndex
                                                             dirty = true
+                                                            photoDirty = true
                                                         }
                                                         dragIndex = -1; dropIndex = -1; dragDistance = 0f
                                                     },
@@ -496,6 +449,7 @@ internal fun DayCellEditor(
                     selectedPhoto = if (photos.isEmpty()) 0 else selectedPhoto.coerceIn(0, photos.lastIndex)
                     deleteIndex = -1
                     dirty = true
+                    photoDirty = true
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { deleteIndex = -1 }) { Text("Cancel") } }
