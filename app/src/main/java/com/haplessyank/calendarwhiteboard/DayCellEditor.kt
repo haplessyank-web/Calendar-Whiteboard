@@ -1,6 +1,8 @@
 package com.haplessyank.calendarwhiteboard
 
 import kotlin.math.roundToInt
+import kotlin.math.cos
+import kotlin.math.sin
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -29,6 +31,12 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,6 +50,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
@@ -70,10 +80,14 @@ internal fun DayCellEditor(
     photoUris: List<String>,
     onSaveDiary: (String) -> Unit,
     onSavePhotos: (List<String>) -> Unit,
+    dateShape: String,
+    dateShapeColor: Int,
+    dateShapeFill: Boolean,
     onEditDateShape: () -> Unit,
     onClose: () -> Unit
 ) {
     var diary by rememberSaveable(timelineId, date.toString()) { mutableStateOf(diaryText) }
+    var diarySelection by remember(timelineId, date.toString()) { mutableStateOf(TextRange(diaryText.length)) }
     var photos by rememberSaveable(
         timelineId, date.toString(),
         stateSaver = listSaver<ArrayList<String>, String>(save = { it }, restore = { ArrayList(it) })
@@ -105,7 +119,7 @@ internal fun DayCellEditor(
     }
 
     // Keep the local editor copy synchronized with the timeline's persisted values.
-    LaunchedEffect(timelineId, date, diaryText) { diary = diaryText }
+    LaunchedEffect(timelineId, date, diaryText) { diary = diaryText; diarySelection = TextRange(diaryText.length) }
     LaunchedEffect(timelineId, date, photoUris) {
         val incoming = ArrayList(photoUris)
         if (incoming != photos) {
@@ -186,8 +200,62 @@ internal fun DayCellEditor(
                                     .clip(RoundedCornerShape(8.dp)).background(if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 1.2f).dp, top = (unit * 1.2f).dp, end = (unit * 1.2f).dp, bottom = (unit * 3.2f).dp)
                             ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.width((unit * 12f).dp).pointerInput(date) { detectTapGestures(onLongPress = { onEditDateShape() }) }, contentAlignment = Alignment.Center) {
-                                    Text(date.dayOfMonth.toString().padStart(2, '0'), fontSize = (unit * 8.6f).sp, color = if (darkMode) Color.White else Color.Black, fontWeight = FontWeight.Medium)
+                                val shapeLuminance = 0.299 * android.graphics.Color.red(dateShapeColor) +
+                                    0.587 * android.graphics.Color.green(dateShapeColor) +
+                                    0.114 * android.graphics.Color.blue(dateShapeColor)
+                                val numberColor = if (dateShape != "none" && dateShapeFill) {
+                                    if (shapeLuminance < 145) Color.White else Color.Black
+                                } else if (darkMode) Color.White else Color.Black
+                                Box(
+                                    Modifier.width((unit * 16f).dp).height((unit * 16f).dp)
+                                        .drawBehind {
+                                            val cx = unit * 7f.dp.toPx()
+                                            val cy = unit * 7f.dp.toPx()
+                                            val radius = unit * (if (dateShape == "star") 11.2f else when (dateShape) {
+                                                "square", "hexagon" -> 8.1f
+                                                "circle" -> 8.8f
+                                                "triangle" -> 8.8f
+                                                else -> 0f
+                                            }).dp.toPx()
+                                            val style = if (dateShapeFill) Fill else Stroke(width = unit * 1.5f.dp.toPx())
+                                            val shapeColor = Color(dateShapeColor)
+                                            when (dateShape) {
+                                                "circle" -> drawCircle(shapeColor, radius, Offset(cx, cy), style)
+                                                "square" -> drawRect(shapeColor, Offset(cx-radius, cy-radius), Size(radius*2, radius*2), style)
+                                                "triangle" -> {
+                                                    val path = Path().apply {
+                                                        moveTo(cx, cy-radius- unit*1.5f.dp.toPx())
+                                                        lineTo(cx+radius, cy+radius- unit*1.5f.dp.toPx())
+                                                        lineTo(cx-radius, cy+radius- unit*1.5f.dp.toPx())
+                                                        close()
+                                                    }
+                                                    drawPath(path, shapeColor, style)
+                                                }
+                                                "hexagon", "star" -> {
+                                                    val path = Path()
+                                                    val points = if (dateShape == "star") 10 else 6
+                                                    for (k in 0 until points) {
+                                                        val angle = if (dateShape == "star") Math.PI/5*k-Math.PI/2 else Math.PI/3*k
+                                                        val r = if (dateShape == "star" && k % 2 == 1) radius*.45f else radius
+                                                        val px = cx + (r*cos(angle)).toFloat()
+                                                        val py = cy + (r*sin(angle)).toFloat()
+                                                        if (k == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                                                    }
+                                                    path.close()
+                                                    drawPath(path, shapeColor, style)
+                                                }
+                                            }
+                                        }
+                                        .pointerInput(date) { detectTapGestures(onLongPress = { onEditDateShape() }) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        date.dayOfMonth.toString().padStart(2, '0'),
+                                        modifier = Modifier.offset(x = (-unit).dp, y = (-unit).dp),
+                                        fontSize = (unit * 8.6f).sp,
+                                        color = numberColor,
+                                        fontWeight = FontWeight.Medium
+                                    )
                                 }
                                 Spacer(Modifier.width((unit * 0.5f).dp))
                                 Column(Modifier.weight(1f)) {
@@ -249,43 +317,57 @@ internal fun DayCellEditor(
                                     val maxTextHeight = with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
                                     val textMeasurer = rememberTextMeasurer()
                                     val diarySize = remember(diary, maxTextWidth, maxTextHeight, unit) {
-                                        var candidateSize = 3.5f
-                                        while (candidateSize > 1.6f) {
+                                        var low = 1.6f
+                                        var high = 3.5f
+                                        repeat(5) {
+                                            val candidateSize = (low + high) / 2f
                                             val candidateStyle = TextStyle(fontSize = (unit * candidateSize).sp, lineHeight = (unit * candidateSize * 1.18f).sp, letterSpacing = (unit * 0.025f).sp, textAlign = TextAlign.Start)
                                             val measured = textMeasurer.measure(AnnotatedString(diary), style = candidateStyle, constraints = Constraints(maxWidth = maxTextWidth, maxHeight = maxTextHeight), softWrap = true, maxLines = Int.MAX_VALUE)
-                                            if (!measured.didOverflowHeight && !measured.didOverflowWidth) break
-                                            candidateSize -= 0.15f
+                                            if (!measured.didOverflowHeight && !measured.didOverflowWidth) low = candidateSize else high = candidateSize
                                         }
-                                        candidateSize.coerceAtLeast(1.6f)
+                                        low
                                     }
                                     val diaryStyle = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * diarySize).sp, lineHeight = (unit * diarySize * 1.18f).sp, letterSpacing = (unit * 0.025f).sp, textAlign = TextAlign.Start)
-                                    if (diaryEditing) {
-                                        BasicTextField(
-                                            value = diary,
-                                            onValueChange = { candidate ->
-                                                if (candidate.length <= 120) { diary = candidate; dirty = true }
-                                            },
-                                            modifier = Modifier.fillMaxSize().focusRequester(diaryFocusRequester),
-                                            textStyle = diaryStyle,
-                                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                                            decorationBox = { inner ->
-                                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-                                                    if (diary.isEmpty()) Text("Write about this day…", color = if (darkMode) Color.LightGray else Color.Gray, fontSize = (unit * diarySize).sp)
-                                                    inner()
-                                                }
-                                            }
-                                        )
-                                    } else {
-                                        Box(
-                                            Modifier.fillMaxSize(),
-                                            contentAlignment = Alignment.TopStart
-                                        ) {
+                                    Column(Modifier.fillMaxSize()) {
+                                        if (diaryEditing) {
                                             Text(
-                                                text = diary.ifEmpty { "Write about this day…" },
-                                                modifier = Modifier.fillMaxWidth(),
-                                                style = diaryStyle,
-                                                color = if (diary.isEmpty()) (if (darkMode) Color.LightGray else Color.Gray) else diaryStyle.color
+                                                "%03d/250".format(diary.length),
+                                                modifier = Modifier.align(Alignment.End),
+                                                fontSize = (unit * 2.4f).sp,
+                                                color = if (darkMode) Color.LightGray else Color.Gray,
+                                                textAlign = TextAlign.End
                                             )
+                                        }
+                                        Spacer(Modifier.height(if (diaryEditing) (unit * 0.5f).dp else 0.dp))
+                                        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
+                                            if (diaryEditing) {
+                                                BasicTextField(
+                                                    value = TextFieldValue(diary, selection = diarySelection),
+                                                    onValueChange = { candidate ->
+                                                        if (candidate.text.length <= 250) {
+                                                            diary = candidate.text
+                                                            diarySelection = candidate.selection
+                                                            dirty = true
+                                                        }
+                                                    },
+                                                    modifier = Modifier.fillMaxSize().focusRequester(diaryFocusRequester),
+                                                    textStyle = diaryStyle,
+                                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                                                    decorationBox = { inner ->
+                                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                                                            if (diary.isEmpty()) Text("Write about this day…", color = if (darkMode) Color.LightGray else Color.Gray, fontSize = (unit * diarySize).sp)
+                                                            inner()
+                                                        }
+                                                    }
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = diary.ifEmpty { "Write about this day…" },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    style = diaryStyle,
+                                                    color = if (diary.isEmpty()) (if (darkMode) Color.LightGray else Color.Gray) else diaryStyle.color
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -430,6 +512,7 @@ internal fun DayCellEditor(
                                 Spacer(Modifier.width(8.dp))
                                 Button(onClick = {
                                     showEditDiaryPrompt = false
+                                    diarySelection = TextRange(diary.length)
                                     diaryEditing = true
                                 }) { Text("Edit") }
                             }
