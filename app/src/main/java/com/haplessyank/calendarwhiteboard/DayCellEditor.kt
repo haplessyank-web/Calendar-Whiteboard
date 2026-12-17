@@ -268,7 +268,7 @@ internal fun DayCellEditor(
                                         val previewRequest = remember(photos, selectedPhoto) { ImageRequest.Builder(context).data(photos[selectedPhoto.coerceIn(0, photos.lastIndex)]).size(768).build() }
                                         val photoPainter = rememberAsyncImagePainter(model = previewRequest)
                                         val imageSize = photoPainter.intrinsicSize
-                                        val isLandscape = imageSize.isSpecified && imageSize.width.isFinite() && imageSize.height.isFinite() && imageSize.width > imageSize.height
+                                        val isLandscape = imageSize.width.isFinite() && imageSize.height.isFinite() && imageSize.width > 0f && imageSize.height > 0f && imageSize.width > imageSize.height
                                         Image(
                                             painter = photoPainter,
                                             contentDescription = "Photo for $date",
