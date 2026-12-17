@@ -125,6 +125,7 @@ internal fun DiaryTextEditorDialog(
 
 @Composable
 internal fun DayCellEditor(
+    timelineId: String,
     date: LocalDate,
     holidayLabels: List<String>,
     eventTitles: List<Pair<String,Int>>,
@@ -136,26 +137,39 @@ internal fun DayCellEditor(
     onEditDateShape: () -> Unit,
     onClose: () -> Unit
 ) {
-    var diary by rememberSaveable(date.toString()) { mutableStateOf(diaryText) }
+    var diary by rememberSaveable(timelineId, date.toString()) { mutableStateOf(diaryText) }
     var photos by rememberSaveable(
-        date.toString(),
+        timelineId, date.toString(),
         stateSaver = listSaver<ArrayList<String>, String>(save = { it }, restore = { ArrayList(it) })
     ) { mutableStateOf(ArrayList(photoUris)) }
-    var showGallery by rememberSaveable(date.toString()) { mutableStateOf(false) }
-    var showPhotoFullscreen by rememberSaveable(date.toString()) { mutableStateOf(false) }
-    var showPhotoLimitNotice by rememberSaveable(date.toString()) { mutableStateOf(false) }
-    var selectedPhoto by rememberSaveable(date.toString()) { mutableIntStateOf(0) }
-    var unlocked by rememberSaveable(date.toString()) { mutableStateOf(false) }
-    var deleteIndex by rememberSaveable(date.toString()) { mutableIntStateOf(-1) }
+    var showGallery by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
+    var showPhotoFullscreen by remember { mutableStateOf(false) }
+    var showPhotoLimitNotice by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
+    var selectedPhoto by rememberSaveable(timelineId, date.toString()) { mutableIntStateOf(0) }
+    var unlocked by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
+    var deleteIndex by rememberSaveable(timelineId, date.toString()) { mutableIntStateOf(-1) }
     var dragIndex by remember { mutableIntStateOf(-1) }
     var dropIndex by remember { mutableIntStateOf(-1) }
     var dragDistance by remember { mutableFloatStateOf(0f) }
-    var dirty by rememberSaveable(date.toString()) { mutableStateOf(false) }
-    var showUnsavedPrompt by rememberSaveable(date.toString()) { mutableStateOf(false) }
-    var editorEntered by rememberSaveable(date.toString()) { mutableStateOf(false) }
+    var dirty by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
+    var showUnsavedPrompt by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
+    var editorEntered by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     val editorScale by animateFloatAsState(if (editorEntered) 1f else 0.82f, animationSpec = tween(220), label = "day-cell-zoom")
     LaunchedEffect(Unit) { editorEntered = true }
     val context = LocalContext.current
+
+    // Keep the local editor copy synchronized with the timeline's persisted values.
+    LaunchedEffect(timelineId, date, diaryText) { diary = diaryText }
+    LaunchedEffect(timelineId, date, photoUris) {
+        val incoming = ArrayList(photoUris)
+        if (incoming != photos) {
+            photos = incoming
+            selectedPhoto = selectedPhoto.coerceIn(0, (incoming.size - 1).coerceAtLeast(0))
+        }
+    }
+    LaunchedEffect(showGallery) {
+        if (!showGallery) showPhotoFullscreen = false
+    }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
@@ -339,7 +353,7 @@ internal fun DayCellEditor(
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("PHOTOS FOR ${date}", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
-                            Button(onClick = { showGallery = false }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)) { Text("Done", fontSize = 16.sp) }
+                            Button(onClick = { showPhotoFullscreen = false; showGallery = false }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)) { Text("Done", fontSize = 16.sp) }
                         }
                         if (photos.isNotEmpty()) {
                             Box(Modifier.fillMaxWidth().weight(1f).background(Color.Black), contentAlignment = Alignment.Center) {
