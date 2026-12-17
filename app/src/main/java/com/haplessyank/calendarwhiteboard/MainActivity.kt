@@ -79,6 +79,37 @@ import kotlin.math.sin
 import kotlin.math.roundToInt
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
+private data class MonthTileKey(val month: YearMonth, val lod: Int, val x: Int, val y: Int)
+
+private class MonthRenderCache {
+    private val pictures = java.util.LinkedHashMap<YearMonth, android.graphics.Picture>(8,0.75f,true)
+    private val tiles = java.util.LinkedHashMap<MonthTileKey, Bitmap>(40,0.75f,true)
+    fun getPicture(month: YearMonth): android.graphics.Picture? = pictures[month]
+    fun putPicture(month: YearMonth, picture: android.graphics.Picture) {
+        pictures[month]=picture
+        while(pictures.size>6) {
+            val first=pictures.entries.iterator()
+            if(first.hasNext()) { first.next(); first.remove() } else break
+        }
+    }
+    fun getTile(key: MonthTileKey): Bitmap? = tiles[key]
+    fun putTile(key: MonthTileKey, bitmap: Bitmap) {
+        tiles.put(key,bitmap)?.let { if(it!==bitmap&&!it.isRecycled)it.recycle() }
+        while(tiles.size>36) {
+            val first=tiles.entries.iterator()
+            if(first.hasNext()) {
+                val old=first.next().value
+                first.remove()
+                if(!old.isRecycled)old.recycle()
+            } else break
+        }
+    }
+    fun clear() {
+        tiles.values.forEach { if(!it.isRecycled)it.recycle() }
+        tiles.clear()
+        pictures.clear()
+    }
+}
 private data class Timeline(val id: String, val name: String, val first: String, val last: String, val columns: Int, val color: Int = 0xFF7350B4.toInt(), val lastEdited: Long = System.currentTimeMillis())
 private fun randomTimelineColor(): Int = listOf(0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFF4D718A.toInt()).random()
 
@@ -408,6 +439,10 @@ private fun CalendarWorkspace(
     var photoContent by remember(timeline.id) { mutableStateOf(loadPhotoContent(prefs)) }
     var photoBitmaps by remember(timeline.id) { mutableStateOf<Map<LocalDate,Bitmap>>(emptyMap()) }
     var photoIndexByDate by remember(timeline.id) { mutableStateOf<Map<LocalDate,Int>>(emptyMap()) }
+    val monthRenderCache = remember(timeline.id) { MonthRenderCache() }
+    LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,selectedDate,selectedMonth,dateShape,dateShapeColor,dateShapeFill) {
+        monthRenderCache.clear()
+    }
     var photoRefreshRequest by remember(timeline.id) { mutableStateOf<Pair<LocalDate,Int>?>(null) }
     var showDayOptions by remember { mutableStateOf(false) }
     var showDayCellEdit by rememberSaveable(timeline.id) { mutableStateOf(false) }
@@ -556,7 +591,7 @@ private fun CalendarWorkspace(
                 })
             }) {
             Canvas(Modifier.fillMaxSize()) {
-                val c = drawContext.canvas.nativeCanvas
+                var c = drawContext.canvas.nativeCanvas
                 val txt = android.graphics.Paint(193).apply { color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize = 13f; textScaleX=1f; letterSpacing=0.015f }
                 val small = android.graphics.Paint(193).apply { color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.DKGRAY; textSize = 10f; textScaleX=1f; letterSpacing=0.015f }
                 val grid = android.graphics.Paint(3).apply { color = gridColor; style = android.graphics.Paint.Style.STROKE; strokeWidth = 1f }
@@ -599,204 +634,252 @@ private fun CalendarWorkspace(
                 val boardWidth=columns*(mw+gap)-gap
                 val headingPaint=android.graphics.Paint(3).apply{color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.rgb(35,35,35);textSize=titleSize;textScaleX=1f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL)}
                 c.drawText(timeline.name,boardWidth/2f,42f,headingPaint)
+                val tilePaint=android.graphics.Paint(3).apply{isFilterBitmap=true;isAntiAlias=true}
+                val lodScale=when { scale<=1f->1; scale<=2f->2; scale<=4f->4; scale<=8f->8; scale<=16f->16; scale<=32f->32; else->48 }
                 for (i in 0 until count) {
                     val m = first.plusMonths(i.toLong()); val col = i % columns; val row = i / columns
                     val l=col*(mw+gap);val t=heading+row*(mh+24f)
-                    if (selectedMonth == m) { c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldFill); c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldBorder) }
-                    txt.textSize = 17f; c.drawText(m.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + m.year,l,t+20,txt)
-                    txt.textSize = 10f
-                    listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat").forEachIndexed { d,s -> c.drawText(s,l+d*cw+3,t+31,small) }
-                    for (w in 0..5) for (d in 0..6) c.drawRect(l+d*cw,t+34+w*ch,l+(d+1)*cw,t+34+(w+1)*ch,grid)
-                    val off = m.atDay(1).dayOfWeek.value % 7
-                    for (d in 1..m.lengthOfMonth()) {
-                        val date=m.atDay(d); val slot=off+d-1; val x=l+(slot%7)*cw; val y=t+34+(slot/7)*ch
-                        if (selectedDate==date) { c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueFill); c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueBorder) }
-                        val shapeRaw=prefs.getString("date_shape_$date",null)
-                        val numberPaint=dateNumberPaint
-                        // Number and shape share a centre tucked close to the upper-left grid corner.
-                         val cx=x+7f;val cy=y+7f;val baseline=cy+3.0f
-                        if(shapeRaw!=null) runCatching {
-                            val so=JSONObject(shapeRaw);val sh=so.optString("shape","none");val fill=so.optBoolean("fill",false);val color=so.optInt("color",0xFFD63B35.toInt())
-                            val sc=android.graphics.Paint(3).apply{this.color=color;style=if(fill)android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE;strokeWidth=1.5f}
-                            val rr=when(sh){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f}
-                            when(sh) {
-                                "circle"->c.drawCircle(cx,cy,rr,sc)
-                                "square"->c.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,sc)
-                                "triangle"->{val lift=1.5f;val p=android.graphics.Path().apply{moveTo(cx,cy-rr-lift);lineTo(cx+rr,cy+rr-lift);lineTo(cx-rr,cy+rr-lift);close()};c.drawPath(p,sc)}
-                                "hexagon"->{val p=android.graphics.Path();for(k in 0..5){val angle=Math.PI/3*k;val px=cx+(rr*cos(angle)).toFloat();val py=cy+(rr*sin(angle)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}
-                                "star"->{val p=android.graphics.Path();for(k in 0..9){val angle=Math.PI/5*k-Math.PI/2;val rad=if(k%2==0)rr else rr*.45f;val px=cx+(rad*cos(angle)).toFloat();val py=cy+(rad*sin(angle)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}
-                            }
-                            val lum=.299*android.graphics.Color.red(color)+.587*android.graphics.Color.green(color)+.114*android.graphics.Color.blue(color)
-                            numberPaint.color=if(fill){if(lum<145)android.graphics.Color.WHITE else android.graphics.Color.BLACK}else if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
-                        }.also { if(it.isFailure) numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK }
-                        else numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
-                        c.drawText("%02d".format(d),cx,baseline,numberPaint)
-                        val holidayLines=holidayCache[date].orEmpty()
-                        holidayPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
-                        holidayEmojiPaint.color=holidayPaint.color
-                        var holidayRow=0
-                        holidayLines.forEach { label ->
-                            // All holiday and seasonal labels share one anchor immediately
-                            // after the two-digit date. The text is fitted to the remaining
-                            // width of this day cell so it cannot bleed into its neighbour.
-                            val holidayStartX = 12f
-                            if(label.contains(" · ")) {
-                                val halves=label.split(" · ",limit=2)
-                                val first=halves[0].trim()
-                                val emoji=first.substringBefore(" ")
-                                val words=first.substringAfter(" ", "")
-                                val second=halves.getOrElse(1){""}
-                                holidayEmojiPaint.textSize=4.7f
-                                holidayEmojiPaint.textScaleX=1f
-                                holidayPaint.textAlign=android.graphics.Paint.Align.LEFT
-                                holidayPaint.textSize=3.5f
-                                holidayPaint.textScaleX=1f
-                                holidayPaint.letterSpacing=0.02f
-                                val emojiWidth=holidayEmojiPaint.measureText(emoji)
-                                val firstAvailable=(cw-holidayStartX-emojiWidth-2f).coerceAtLeast(1f)
-                                var size=3.5f
-                                holidayPaint.textSize=size
-                                while(size>1.0f&&holidayPaint.measureText(words)>firstAvailable){size-=0.15f;holidayPaint.textSize=size}
-                                val fittedWords=android.text.TextUtils.ellipsize(words,holidayPaint,firstAvailable,android.text.TextUtils.TruncateAt.END).toString()
-                                val base=y+7f+holidayRow*5.3f
-                                c.drawText(emoji,x+holidayStartX,base,holidayEmojiPaint)
-                                c.drawText(fittedWords,x+holidayStartX+emojiWidth+2f,base,holidayPaint)
-                                holidayRow++
-                                val secondAvailable=(cw-holidayStartX-2f).coerceAtLeast(1f)
-                                holidayPaint.textSize=3.5f
-                                while(holidayPaint.textSize>1.0f&&holidayPaint.measureText(second)>secondAvailable)holidayPaint.textSize-=0.15f
-                                val fittedSecond=android.text.TextUtils.ellipsize(second,holidayPaint,secondAvailable,android.text.TextUtils.TruncateAt.END).toString()
-                                c.drawText(fittedSecond,x+holidayStartX,y+7f+holidayRow*5.3f,holidayPaint)
-                                holidayRow++
-                            } else {
-                                val emoji=label.substringBefore(" ")
-                                val words=label.substringAfter(" ","")
-                                holidayEmojiPaint.textSize=4.7f
-                                holidayEmojiPaint.textScaleX=1f
-                                holidayPaint.textAlign=android.graphics.Paint.Align.LEFT
-                                holidayPaint.textSize=3.7f
-                                holidayPaint.textScaleX=1f
-                                holidayPaint.letterSpacing=0.02f
-                                val emojiWidth=holidayEmojiPaint.measureText(emoji)
-                                val available=(cw-holidayStartX-emojiWidth-2f).coerceAtLeast(1f)
-                                var size=3.7f
-                                while(size>1.0f&&holidayPaint.measureText(words)>available){size-=0.2f;holidayPaint.textSize=size}
-                                val fittedWords=android.text.TextUtils.ellipsize(words,holidayPaint,available,android.text.TextUtils.TruncateAt.END).toString()
-                                val base=y+7f+holidayRow*5.3f
-                                c.drawText(emoji,x+holidayStartX,base,holidayEmojiPaint)
-                                c.drawText(fittedWords,x+holidayStartX+emojiWidth+2f,base,holidayPaint)
-                                holidayRow++
-                            }
+                    // Work only on the visible part of each month. Each month is an independent
+                    // recorded image block; its screen-sized raster tiles are cached by zoom level.
+                    val visibleLeft=((0f-offset.x)/scale-xMargin-l).coerceAtLeast(0f)
+                    val visibleTop=((0f-offset.y)/scale-yMargin-t).coerceAtLeast(0f)
+                    val visibleRight=((viewportSize.width.toFloat()-offset.x)/scale-xMargin-l).coerceAtMost(mw)
+                    val visibleBottom=((viewportSize.height.toFloat()-offset.y)/scale-yMargin-t).coerceAtMost(mh)
+                    if(visibleRight>visibleLeft && visibleBottom>visibleTop) {
+                        var picture=monthRenderCache.getPicture(m)
+                        if(picture==null) {
+                            picture=android.graphics.Picture()
+                            val oldCanvas=c
+                            val recording=picture.beginRecording(mw.roundToInt().coerceAtLeast(1),mh.roundToInt().coerceAtLeast(1))
+                            c=recording
+                            c.translate(-l,-t)
+                                                if (selectedMonth == m) { c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldFill); c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldBorder) }
+                                                txt.textSize = 17f; c.drawText(m.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + m.year,l,t+20,txt)
+                                                txt.textSize = 10f
+                                                listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat").forEachIndexed { d,s -> c.drawText(s,l+d*cw+3,t+31,small) }
+                                                for (w in 0..5) for (d in 0..6) c.drawRect(l+d*cw,t+34+w*ch,l+(d+1)*cw,t+34+(w+1)*ch,grid)
+                                                val off = m.atDay(1).dayOfWeek.value % 7
+                                                for (d in 1..m.lengthOfMonth()) {
+                                                    val date=m.atDay(d); val slot=off+d-1; val x=l+(slot%7)*cw; val y=t+34+(slot/7)*ch
+                                                    if (selectedDate==date) { c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueFill); c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueBorder) }
+                                                    val shapeRaw=prefs.getString("date_shape_$date",null)
+                                                    val numberPaint=dateNumberPaint
+                                                    // Number and shape share a centre tucked close to the upper-left grid corner.
+                                                     val cx=x+7f;val cy=y+7f;val baseline=cy+3.0f
+                                                    if(shapeRaw!=null) runCatching {
+                                                        val so=JSONObject(shapeRaw);val sh=so.optString("shape","none");val fill=so.optBoolean("fill",false);val color=so.optInt("color",0xFFD63B35.toInt())
+                                                        val sc=android.graphics.Paint(3).apply{this.color=color;style=if(fill)android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE;strokeWidth=1.5f}
+                                                        val rr=when(sh){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f}
+                                                        when(sh) {
+                                                            "circle"->c.drawCircle(cx,cy,rr,sc)
+                                                            "square"->c.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,sc)
+                                                            "triangle"->{val lift=1.5f;val p=android.graphics.Path().apply{moveTo(cx,cy-rr-lift);lineTo(cx+rr,cy+rr-lift);lineTo(cx-rr,cy+rr-lift);close()};c.drawPath(p,sc)}
+                                                            "hexagon"->{val p=android.graphics.Path();for(k in 0..5){val angle=Math.PI/3*k;val px=cx+(rr*cos(angle)).toFloat();val py=cy+(rr*sin(angle)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}
+                                                            "star"->{val p=android.graphics.Path();for(k in 0..9){val angle=Math.PI/5*k-Math.PI/2;val rad=if(k%2==0)rr else rr*.45f;val px=cx+(rad*cos(angle)).toFloat();val py=cy+(rad*sin(angle)).toFloat();if(k==0)p.moveTo(px,py)else p.lineTo(px,py)};p.close();c.drawPath(p,sc)}
+                                                        }
+                                                        val lum=.299*android.graphics.Color.red(color)+.587*android.graphics.Color.green(color)+.114*android.graphics.Color.blue(color)
+                                                        numberPaint.color=if(fill){if(lum<145)android.graphics.Color.WHITE else android.graphics.Color.BLACK}else if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                                                    }.also { if(it.isFailure) numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK }
+                                                    else numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                                                    c.drawText("%02d".format(d),cx,baseline,numberPaint)
+                                                    val holidayLines=holidayCache[date].orEmpty()
+                                                    holidayPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                                                    holidayEmojiPaint.color=holidayPaint.color
+                                                    var holidayRow=0
+                                                    holidayLines.forEach { label ->
+                                                        // All holiday and seasonal labels share one anchor immediately
+                                                        // after the two-digit date. The text is fitted to the remaining
+                                                        // width of this day cell so it cannot bleed into its neighbour.
+                                                        val holidayStartX = 12f
+                                                        if(label.contains(" · ")) {
+                                                            val halves=label.split(" · ",limit=2)
+                                                            val first=halves[0].trim()
+                                                            val emoji=first.substringBefore(" ")
+                                                            val words=first.substringAfter(" ", "")
+                                                            val second=halves.getOrElse(1){""}
+                                                            holidayEmojiPaint.textSize=4.7f
+                                                            holidayEmojiPaint.textScaleX=1f
+                                                            holidayPaint.textAlign=android.graphics.Paint.Align.LEFT
+                                                            holidayPaint.textSize=3.5f
+                                                            holidayPaint.textScaleX=1f
+                                                            holidayPaint.letterSpacing=0.02f
+                                                            val emojiWidth=holidayEmojiPaint.measureText(emoji)
+                                                            val firstAvailable=(cw-holidayStartX-emojiWidth-2f).coerceAtLeast(1f)
+                                                            var size=3.5f
+                                                            holidayPaint.textSize=size
+                                                            while(size>1.0f&&holidayPaint.measureText(words)>firstAvailable){size-=0.15f;holidayPaint.textSize=size}
+                                                            val fittedWords=android.text.TextUtils.ellipsize(words,holidayPaint,firstAvailable,android.text.TextUtils.TruncateAt.END).toString()
+                                                            val base=y+7f+holidayRow*5.3f
+                                                            c.drawText(emoji,x+holidayStartX,base,holidayEmojiPaint)
+                                                            c.drawText(fittedWords,x+holidayStartX+emojiWidth+2f,base,holidayPaint)
+                                                            holidayRow++
+                                                            val secondAvailable=(cw-holidayStartX-2f).coerceAtLeast(1f)
+                                                            holidayPaint.textSize=3.5f
+                                                            while(holidayPaint.textSize>1.0f&&holidayPaint.measureText(second)>secondAvailable)holidayPaint.textSize-=0.15f
+                                                            val fittedSecond=android.text.TextUtils.ellipsize(second,holidayPaint,secondAvailable,android.text.TextUtils.TruncateAt.END).toString()
+                                                            c.drawText(fittedSecond,x+holidayStartX,y+7f+holidayRow*5.3f,holidayPaint)
+                                                            holidayRow++
+                                                        } else {
+                                                            val emoji=label.substringBefore(" ")
+                                                            val words=label.substringAfter(" ","")
+                                                            holidayEmojiPaint.textSize=4.7f
+                                                            holidayEmojiPaint.textScaleX=1f
+                                                            holidayPaint.textAlign=android.graphics.Paint.Align.LEFT
+                                                            holidayPaint.textSize=3.7f
+                                                            holidayPaint.textScaleX=1f
+                                                            holidayPaint.letterSpacing=0.02f
+                                                            val emojiWidth=holidayEmojiPaint.measureText(emoji)
+                                                            val available=(cw-holidayStartX-emojiWidth-2f).coerceAtLeast(1f)
+                                                            var size=3.7f
+                                                            while(size>1.0f&&holidayPaint.measureText(words)>available){size-=0.2f;holidayPaint.textSize=size}
+                                                            val fittedWords=android.text.TextUtils.ellipsize(words,holidayPaint,available,android.text.TextUtils.TruncateAt.END).toString()
+                                                            val base=y+7f+holidayRow*5.3f
+                                                            c.drawText(emoji,x+holidayStartX,base,holidayEmojiPaint)
+                                                            c.drawText(fittedWords,x+holidayStartX+emojiWidth+2f,base,holidayPaint)
+                                                            holidayRow++
+                                                        }
+                                                    }
+                                                    val holidayHeight=if(holidayRow==0)0f else holidayRow*5.3f
+                                                    val entries=noteContent[date].orEmpty().firstOrNull().orEmpty()
+                                                    val activeCount=events.count{date>=it.start&&date<=it.end}
+                                                    val es=6f/scale.coerceAtLeast(1f).pow(.35f)
+                                                    val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
+                                                    val diaryBottom=(ch-3.2f-activeCount*eg-es*.2f).coerceAtLeast(17f)
+                                                    // Keep the photo immediately below the date/holiday header and
+                                                    // extend it to the event-lane boundary. Date decorations reserve
+                                                    // the space they actually occupy, rather than forcing every photo
+                                                    // to start at the same unnecessarily low position.
+                                                    val shapeBottom=if(shapeRaw==null)10f else runCatching {
+                                                        val sh=JSONObject(shapeRaw).optString("shape","none")
+                                                        7f+when(sh){"star"->11.2f;"square","hexagon"->8.1f;"circle"->8.8f;"triangle"->10.3f;else->3f}
+                                                    }.getOrDefault(18.2f)
+                                                    val contentTop=y+maxOf(13f,shapeBottom+1.5f,holidayHeight+4f)
+                                                    val contentBottom=y+diaryBottom
+                                                    val photoBox=android.graphics.RectF(x+2f,contentTop,x+18f,contentBottom)
+                                                    val bitmap=photoBitmaps[date]
+                                                    if(bitmap!=null&&photoBox.height()>3f){
+                                                        // Portrait images always remain whole. Landscape images are
+                                                        // cropped only when there is no event lane; with event lanes
+                                                        // the reduced zone shows the complete image top-to-bottom.
+                                                        val showWholeImage=activeCount>0||bitmap.width<=bitmap.height
+                                                        val widthRatio=photoBox.width()/bitmap.width.toFloat()
+                                                        val heightRatio=photoBox.height()/bitmap.height.toFloat()
+                                                        val ratio=if(showWholeImage) minOf(widthRatio,heightRatio) else maxOf(widthRatio,heightRatio)
+                                                        val dw=bitmap.width*ratio;val dh=bitmap.height*ratio
+                                                        val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
+                                                        c.save();c.clipRect(photoBox);c.drawBitmap(bitmap,null,dest,photoPaint);c.restore()
+                                                    }
+                                                    if(entries.isNotBlank()&&scale>=1.25f&&contentBottom>contentTop+1f){
+                                                        val diaryLeft=x+20f;val diaryRight=x+cw-2f
+                                                        val maxW=(diaryRight-diaryLeft).toInt().coerceAtLeast(4)
+                                                        val maxH=(contentBottom-contentTop).toInt().coerceAtLeast(2)
+                                                        var size=3.8f
+                                                        var layout:android.text.StaticLayout
+                                                        do {
+                                                            notePaint.textSize=size;notePaint.textScaleX=1f;notePaint.letterSpacing=0.025f;notePaint.textAlign=android.graphics.Paint.Align.LEFT
+                                                            layout=android.text.StaticLayout.Builder.obtain(entries,0,entries.length,notePaint,maxW)
+                                                                .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
+                                                                .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE)
+                                                                .setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE)
+                                                                .setLineSpacing(size*0.12f,1.0f).setIncludePad(false).build()
+                                                            if(layout.height<=maxH||size<=1.6f)break
+                                                            size-=0.15f
+                                                        } while(size>1.5f)
+                                                        c.save();c.clipRect(diaryLeft,contentTop,diaryRight,contentBottom);c.translate(diaryLeft,contentTop);layout.draw(c);c.restore()
+                                                    } else if(entries.isNotBlank() && contentBottom>contentTop+1f) {
+                                                        // At overview zoom, replace the diary marker with a short printed preview.
+                                                        // The complete diary layout remains visible at the existing close-zoom threshold.
+                                                        val preview=entries.substringBefore('\n').trim()
+                                                        notePaint.textSize=3.6f
+                                                        notePaint.textScaleX=1f
+                                                        notePaint.letterSpacing=0.015f
+                                                        notePaint.textAlign=android.graphics.Paint.Align.LEFT
+                                                        val previewWidth=(cw-22f).toInt().coerceAtLeast(4)
+                                                        val fitted=android.text.TextUtils.ellipsize(preview,notePaint,previewWidth.toFloat(),android.text.TextUtils.TruncateAt.END).toString()
+                                                        c.save()
+                                                        c.clipRect(x+20f,contentTop,x+cw-2f,contentBottom)
+                                                        c.drawText(fitted,x+20f,contentTop+4.2f,notePaint)
+                                                        c.restore()
+                                                    }
+                            
+                                                }
+                            
+                                                // Draw event tracks after the date cells so they cross the cell borders cleanly.
+                                                // Lane order is stable, and stroke width reduces as the user zooms in.
+                                                for (d in 1..m.lengthOfMonth()) {
+                                                    val date = m.atDay(d)
+                                                    val slot = off + d - 1
+                                                    val x = l + (slot % 7) * cw
+                                                    val y = t + 34 + (slot / 7) * ch
+                                                    val activeEvents = events.filter { date >= it.start && date <= it.end }.sortedBy { it.id }
+                                                    val stroke=6.0f/scale.coerceAtLeast(1f).pow(0.35f)
+                                                    val laneGap=maxOf(stroke*1.55f,5.0f/scale.coerceAtLeast(1f).pow(0.15f))
+                                                    activeEvents.forEachIndexed { lane, event ->
+                                                        val yy = y + ch - 3.2f - lane * laneGap
+                                                        eventPaint.color = event.color; eventPaint.strokeWidth = stroke
+                                                        c.drawLine(x, yy, x + cw, yy, eventPaint)
+                                                        val firstVisibleDate=maxOf(event.start,m.atDay(1))
+                                                        if(scale>=2.4f && event.title.isNotBlank() && date==firstVisibleDate) {
+                                                            val weekEnd=date.plusDays((6-slot%7).toLong())
+                                                            val segmentEnd=minOf(event.end,m.atEndOfMonth(),weekEnd)
+                                                            val segmentDays=(segmentEnd.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1)
+                                                            val segmentWidth=segmentDays*cw
+                                                            val availableWidth=(segmentWidth-2f).coerceAtLeast(8f)
+                                                            eventTitlePaint.textScaleX=1f;eventTitlePaint.letterSpacing=0.025f
+                                                            eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER
+                                                            eventTitlePaint.color=android.graphics.Color.WHITE;eventTitlePaint.style=android.graphics.Paint.Style.FILL
+                                                            var titleSize=5.6f
+                                                            eventTitlePaint.textSize=titleSize
+                                                            while(titleSize>3.2f && eventTitlePaint.measureText(event.title)>availableWidth-5f) {
+                                                                titleSize-=0.3f;eventTitlePaint.textSize=titleSize
+                                                            }
+                                                            val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(availableWidth-5f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString()
+                                                            val centerX=x+segmentWidth/2f
+                                                            // The final label pass below draws this above all event tracks.
+                                                        }                        }
+                                                }
+                                            // Redraw labels after all event segments to prevent later line strokes from covering text.
+                                            if(scale>=2.4f) {
+                                                val monthOff=m.atDay(1).dayOfWeek.value%7
+                                                for(day in 1..m.lengthOfMonth()) {
+                                                    val date=m.atDay(day);val slot=monthOff+day-1;val x=l+(slot%7)*cw;val y=t+34+(slot/7)*ch
+                                                    val activeEvents=events.filter{date>=it.start&&date<=it.end}.sortedBy{it.id}
+                                                    val stroke=6f/scale.coerceAtLeast(1f).pow(.35f);val laneGap=maxOf(stroke*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
+                                                    activeEvents.forEachIndexed{lane,event->if(event.title.isNotBlank()&&date==maxOf(event.start,m.atDay(1))){val weekEnd=date.plusDays((6-slot%7).toLong());val end=minOf(event.end,m.atEndOfMonth(),weekEnd);val days=(end.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1);val width=(days*cw-4f).coerceAtLeast(5f);eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER;eventTitlePaint.color=android.graphics.Color.WHITE;var size=3.4f;eventTitlePaint.textSize=size;while(size>2.2f&&eventTitlePaint.measureText(event.title)>width-2f){size-=.2f;eventTitlePaint.textSize=size};val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(width-2f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString();val yy=y+ch-3.2f-lane*laneGap;c.drawText(label,x+days*cw/2f,yy+size*.34f,eventTitlePaint)}}
+                                                }
+                                            }
+                            
+                            picture.endRecording()
+                            c=oldCanvas
+                            monthRenderCache.putPicture(m,picture)
                         }
-                        val holidayHeight=if(holidayRow==0)0f else holidayRow*5.3f
-                        val entries=noteContent[date].orEmpty().firstOrNull().orEmpty()
-                        val activeCount=events.count{date>=it.start&&date<=it.end}
-                        val es=6f/scale.coerceAtLeast(1f).pow(.35f)
-                        val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
-                        val diaryBottom=(ch-3.2f-activeCount*eg-es*.2f).coerceAtLeast(17f)
-                        // Keep the photo immediately below the date/holiday header and
-                        // extend it to the event-lane boundary. Date decorations reserve
-                        // the space they actually occupy, rather than forcing every photo
-                        // to start at the same unnecessarily low position.
-                        val shapeBottom=if(shapeRaw==null)10f else runCatching {
-                            val sh=JSONObject(shapeRaw).optString("shape","none")
-                            7f+when(sh){"star"->11.2f;"square","hexagon"->8.1f;"circle"->8.8f;"triangle"->10.3f;else->3f}
-                        }.getOrDefault(18.2f)
-                        val contentTop=y+maxOf(13f,shapeBottom+1.5f,holidayHeight+4f)
-                        val contentBottom=y+diaryBottom
-                        val photoBox=android.graphics.RectF(x+2f,contentTop,x+18f,contentBottom)
-                        val bitmap=photoBitmaps[date]
-                        if(bitmap!=null&&photoBox.height()>3f){
-                            // Portrait images always remain whole. Landscape images are
-                            // cropped only when there is no event lane; with event lanes
-                            // the reduced zone shows the complete image top-to-bottom.
-                            val showWholeImage=activeCount>0||bitmap.width<=bitmap.height
-                            val widthRatio=photoBox.width()/bitmap.width.toFloat()
-                            val heightRatio=photoBox.height()/bitmap.height.toFloat()
-                            val ratio=if(showWholeImage) minOf(widthRatio,heightRatio) else maxOf(widthRatio,heightRatio)
-                            val dw=bitmap.width*ratio;val dh=bitmap.height*ratio
-                            val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
-                            c.save();c.clipRect(photoBox);c.drawBitmap(bitmap,null,dest,photoPaint);c.restore()
-                        }
-                        if(entries.isNotBlank()&&scale>=1.25f&&contentBottom>contentTop+1f){
-                            val diaryLeft=x+20f;val diaryRight=x+cw-2f
-                            val maxW=(diaryRight-diaryLeft).toInt().coerceAtLeast(4)
-                            val maxH=(contentBottom-contentTop).toInt().coerceAtLeast(2)
-                            var size=3.8f
-                            var layout:android.text.StaticLayout
-                            do {
-                                notePaint.textSize=size;notePaint.textScaleX=1f;notePaint.letterSpacing=0.025f;notePaint.textAlign=android.graphics.Paint.Align.LEFT
-                                layout=android.text.StaticLayout.Builder.obtain(entries,0,entries.length,notePaint,maxW)
-                                    .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
-                                    .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE)
-                                    .setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE)
-                                    .setLineSpacing(size*0.12f,1.0f).setIncludePad(false).build()
-                                if(layout.height<=maxH||size<=1.6f)break
-                                size-=0.15f
-                            } while(size>1.5f)
-                            c.save();c.clipRect(diaryLeft,contentTop,diaryRight,contentBottom);c.translate(diaryLeft,contentTop);layout.draw(c);c.restore()
-                        } else if(entries.isNotBlank() && contentBottom>contentTop+1f) {
-                            // At overview zoom, replace the diary marker with a short printed preview.
-                            // The complete diary layout remains visible at the existing close-zoom threshold.
-                            val preview=entries.substringBefore('\n').trim()
-                            notePaint.textSize=3.6f
-                            notePaint.textScaleX=1f
-                            notePaint.letterSpacing=0.015f
-                            notePaint.textAlign=android.graphics.Paint.Align.LEFT
-                            val previewWidth=(cw-22f).toInt().coerceAtLeast(4)
-                            val fitted=android.text.TextUtils.ellipsize(preview,notePaint,previewWidth.toFloat(),android.text.TextUtils.TruncateAt.END).toString()
-                            c.save()
-                            c.clipRect(x+20f,contentTop,x+cw-2f,contentBottom)
-                            c.drawText(fitted,x+20f,contentTop+4.2f,notePaint)
-                            c.restore()
-                        }
-
-                    }
-
-                    // Draw event tracks after the date cells so they cross the cell borders cleanly.
-                    // Lane order is stable, and stroke width reduces as the user zooms in.
-                    for (d in 1..m.lengthOfMonth()) {
-                        val date = m.atDay(d)
-                        val slot = off + d - 1
-                        val x = l + (slot % 7) * cw
-                        val y = t + 34 + (slot / 7) * ch
-                        val activeEvents = events.filter { date >= it.start && date <= it.end }.sortedBy { it.id }
-                        val stroke=6.0f/scale.coerceAtLeast(1f).pow(0.35f)
-                        val laneGap=maxOf(stroke*1.55f,5.0f/scale.coerceAtLeast(1f).pow(0.15f))
-                        activeEvents.forEachIndexed { lane, event ->
-                            val yy = y + ch - 3.2f - lane * laneGap
-                            eventPaint.color = event.color; eventPaint.strokeWidth = stroke
-                            c.drawLine(x, yy, x + cw, yy, eventPaint)
-                            val firstVisibleDate=maxOf(event.start,m.atDay(1))
-                            if(scale>=2.4f && event.title.isNotBlank() && date==firstVisibleDate) {
-                                val weekEnd=date.plusDays((6-slot%7).toLong())
-                                val segmentEnd=minOf(event.end,m.atEndOfMonth(),weekEnd)
-                                val segmentDays=(segmentEnd.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1)
-                                val segmentWidth=segmentDays*cw
-                                val availableWidth=(segmentWidth-2f).coerceAtLeast(8f)
-                                eventTitlePaint.textScaleX=1f;eventTitlePaint.letterSpacing=0.025f
-                                eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER
-                                eventTitlePaint.color=android.graphics.Color.WHITE;eventTitlePaint.style=android.graphics.Paint.Style.FILL
-                                var titleSize=5.6f
-                                eventTitlePaint.textSize=titleSize
-                                while(titleSize>3.2f && eventTitlePaint.measureText(event.title)>availableWidth-5f) {
-                                    titleSize-=0.3f;eventTitlePaint.textSize=titleSize
+                        val logicalTile=512f/lodScale.toFloat()
+                        val firstTileX=floor(visibleLeft/logicalTile).toInt().coerceAtLeast(0)
+                        val firstTileY=floor(visibleTop/logicalTile).toInt().coerceAtLeast(0)
+                        val lastTileX=floor((visibleRight-0.001f).coerceAtLeast(0f)/logicalTile).toInt()
+                        val lastTileY=floor((visibleBottom-0.001f).coerceAtLeast(0f)/logicalTile).toInt()
+                        for(ty in firstTileY..lastTileY) for(tx in firstTileX..lastTileX) {
+                            val tileLeft=tx*logicalTile
+                            val tileTop=ty*logicalTile
+                            val tileWidth=minOf(logicalTile,mw-tileLeft)
+                            val tileHeight=minOf(logicalTile,mh-tileTop)
+                            if(tileWidth>0f&&tileHeight>0f) {
+                                val key=MonthTileKey(m,lodScale,tx,ty)
+                                var bitmap=monthRenderCache.getTile(key)
+                                if(bitmap==null) {
+                                    val bw=(tileWidth*lodScale).roundToInt().coerceAtLeast(1)
+                                    val bh=(tileHeight*lodScale).roundToInt().coerceAtLeast(1)
+                                    bitmap=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888)
+                                    val tileCanvas=android.graphics.Canvas(bitmap)
+                                    tileCanvas.scale(lodScale.toFloat(),lodScale.toFloat())
+                                    tileCanvas.translate(-tileLeft,-tileTop)
+                                    picture.draw(tileCanvas)
+                                    monthRenderCache.putTile(key,bitmap)
                                 }
-                                val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(availableWidth-5f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString()
-                                val centerX=x+segmentWidth/2f
-                                // The final label pass below draws this above all event tracks.
-                            }                        }
+                                c.drawBitmap(bitmap,null,android.graphics.RectF(l+tileLeft,t+tileTop,l+tileLeft+tileWidth,t+tileTop+tileHeight),tilePaint)
+                            }
+                        }
                     }
-                // Redraw labels after all event segments to prevent later line strokes from covering text.
-                if(scale>=2.4f) {
-                    val monthOff=m.atDay(1).dayOfWeek.value%7
-                    for(day in 1..m.lengthOfMonth()) {
-                        val date=m.atDay(day);val slot=monthOff+day-1;val x=l+(slot%7)*cw;val y=t+34+(slot/7)*ch
-                        val activeEvents=events.filter{date>=it.start&&date<=it.end}.sortedBy{it.id}
-                        val stroke=6f/scale.coerceAtLeast(1f).pow(.35f);val laneGap=maxOf(stroke*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
-                        activeEvents.forEachIndexed{lane,event->if(event.title.isNotBlank()&&date==maxOf(event.start,m.atDay(1))){val weekEnd=date.plusDays((6-slot%7).toLong());val end=minOf(event.end,m.atEndOfMonth(),weekEnd);val days=(end.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1);val width=(days*cw-4f).coerceAtLeast(5f);eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER;eventTitlePaint.color=android.graphics.Color.WHITE;var size=3.4f;eventTitlePaint.textSize=size;while(size>2.2f&&eventTitlePaint.measureText(event.title)>width-2f){size-=.2f;eventTitlePaint.textSize=size};val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(width-2f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString();val yy=y+ch-3.2f-lane*laneGap;c.drawText(label,x+days*cw/2f,yy+size*.34f,eventTitlePaint)}}
-                    }
-                }
                 }
                 c.restore()
             }
