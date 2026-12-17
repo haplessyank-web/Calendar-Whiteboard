@@ -1350,7 +1350,6 @@ private fun seedStressShowcaseData(context: Context, id: String) {
     // One deliberately rare three-way overlap, useful for checking stacked event tracks.
     val overlapStart = LocalDate.of(2026, 7, 17)
     val overlapEnd = LocalDate.of(2026, 7, 19)
-    events.add(Event(eventId++, "Special overlap A", overlapStart, overlapEnd, eventColors[1]))
     events.add(Event(eventId++, "Special overlap B", overlapStart, overlapEnd.minusDays(1), eventColors[4]))
     events.add(Event(eventId++, "Special overlap C", overlapStart.plusDays(1), overlapEnd, eventColors[5]))
     // A separate two-way overlap tests track separation without creating a dense calendar.
