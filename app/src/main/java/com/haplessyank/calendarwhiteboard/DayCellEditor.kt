@@ -243,7 +243,7 @@ internal fun DayCellEditor(
                                                         if (k == 0) path.moveTo(px, py) else path.lineTo(px, py)
                                                     }
                                                     path.close()
-                                                    drawPath(path, shapeColor, style)
+                                                    drawPath(path, shapeColor, style = style)
                                                 }
                                             }
                                         }
