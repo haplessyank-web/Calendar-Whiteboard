@@ -46,6 +46,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -99,7 +100,8 @@ private fun AppRoot() {
         }
     }
     var timelines by remember { mutableStateOf(loadTimelines(context)) }
-    var active by remember { mutableStateOf<Timeline?>(timelines.firstOrNull { it.id == homePrefs.getString("active_timeline", null) }) }
+    var activeTimelineId by rememberSaveable { mutableStateOf(homePrefs.getString("active_timeline", null)) }
+    val active = timelines.firstOrNull { it.id == activeTimelineId }
     var appTheme by remember { mutableStateOf(homePrefs.getString("app_theme", "dark") ?: "dark") }
 
     if (active == null) {
@@ -109,7 +111,7 @@ private fun AppRoot() {
             onThemeChange = { appTheme = it; homePrefs.edit().putString("app_theme", it).apply() },
             lastId = homePrefs.getString("last_timeline", null),
             onOpen = { timeline ->
-                active = timeline
+                activeTimelineId = timeline.id
                 homePrefs.edit().putString("last_timeline", timeline.id).putString("active_timeline",timeline.id).apply()
             },
             onCreate = { name, first, last, columns, color ->
@@ -119,12 +121,12 @@ private fun AppRoot() {
                     .putInt("months_per_row", item.columns).apply()
                 timelines = timelines + item
                 saveTimelines(homePrefs, timelines)
-                active = item
+                activeTimelineId = item.id
                 homePrefs.edit().putString("last_timeline", item.id).putString("active_timeline",item.id).apply()
             },
             onOpenLast = {
                 val last = timelines.firstOrNull { it.id == homePrefs.getString("last_timeline", null) }
-                if (last != null) { active = last; homePrefs.edit().putString("active_timeline",last.id).apply() }
+                if (last != null) { activeTimelineId = last.id; homePrefs.edit().putString("active_timeline",last.id).apply() }
             },
             onUpdate = { changed ->
                 timelines = timelines.map { if (it.id == changed.id) changed else it }
@@ -144,26 +146,28 @@ private fun AppRoot() {
             timeline = active!!,
             appTheme = appTheme,
             onThemeChange = { appTheme = it; homePrefs.edit().putString("app_theme", it).apply() },
-            onBack = { active = null; homePrefs.edit().remove("active_timeline").apply() },
+            onBack = { activeTimelineId = null; homePrefs.edit().remove("active_timeline").apply() },
             onRename = { newName ->
                 val updated = timelines.map { if (it.id == active!!.id) it.copy(name = newName) else it }
                 timelines = updated
                 saveTimelines(homePrefs, updated)
-                active = active!!.copy(name = newName, lastEdited = System.currentTimeMillis())
-                timelines = timelines.map { if (it.id == active!!.id) active!! else it }
+                val renamed = active!!.copy(name = newName, lastEdited = System.currentTimeMillis())
+                timelines = timelines.map { if (it.id == renamed.id) renamed else it }
                 saveTimelines(homePrefs, timelines)
             },
             onTouched = {
                 val updated = timelines.map { if (it.id == active!!.id) it.copy(lastEdited = System.currentTimeMillis()) else it }
                 timelines = updated; saveTimelines(homePrefs, updated)
-                active = active!!.copy(lastEdited = System.currentTimeMillis())
+                val touched = active!!.copy(lastEdited = System.currentTimeMillis())
+                timelines = timelines.map { if (it.id == touched.id) touched else it }
+                saveTimelines(homePrefs, timelines)
             },
             onColumnsChanged = { newColumns ->
                 val updated = timelines.map { if (it.id == active!!.id) it.copy(columns = newColumns) else it }
                 timelines = updated
                 saveTimelines(homePrefs, updated)
-                active = active!!.copy(columns = newColumns, lastEdited = System.currentTimeMillis())
-                timelines = timelines.map { if (it.id == active!!.id) active!! else it }
+                val changed = active!!.copy(columns = newColumns, lastEdited = System.currentTimeMillis())
+                timelines = timelines.map { if (it.id == changed.id) changed else it }
                 saveTimelines(homePrefs, timelines)
             }
         )
@@ -390,8 +394,10 @@ private fun CalendarWorkspace(
     val prefs = remember(timeline.id) { context.getSharedPreferences("timeline_data_${timeline.id}", Context.MODE_PRIVATE) }
     var scale by remember(timeline.id) { mutableFloatStateOf(1f) }
     var offset by remember(timeline.id) { mutableStateOf(Offset.Zero) }
-    var selectedDate by remember(timeline.id) { mutableStateOf<LocalDate?>(null) }
-    var selectedMonth by remember(timeline.id) { mutableStateOf<YearMonth?>(null) }
+    var selectedDateText by rememberSaveable(timeline.id) { mutableStateOf<String?>(null) }
+    val selectedDate = selectedDateText?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    var selectedMonthText by rememberSaveable(timeline.id) { mutableStateOf<String?>(null) }
+    val selectedMonth = selectedMonthText?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
     var columns by remember(timeline.id) { mutableIntStateOf(timeline.columns.coerceIn(1, 6)) }
     val first = YearMonth.parse(timeline.first)
     val last = YearMonth.parse(timeline.last)
@@ -404,12 +410,12 @@ private fun CalendarWorkspace(
     var photoIndexByDate by remember(timeline.id) { mutableStateOf<Map<LocalDate,Int>>(emptyMap()) }
     var photoRefreshRequest by remember(timeline.id) { mutableStateOf<Pair<LocalDate,Int>?>(null) }
     var notes by remember { mutableStateOf(listOf<String>()) }
-    var draft by remember { mutableStateOf("") }
+    var draft by rememberSaveable(timeline.id) { mutableStateOf("") }
     var editIndex by remember { mutableIntStateOf(-1) }
-    var showNotes by remember { mutableStateOf(false) }
+    var showNotes by rememberSaveable(timeline.id) { mutableStateOf(false) }
     var diaryZoneHeight by remember { mutableFloatStateOf(10f) }
     var showDayOptions by remember { mutableStateOf(false) }
-    var showDayCellEdit by remember { mutableStateOf(false) }
+    var showDayCellEdit by rememberSaveable(timeline.id) { mutableStateOf(false) }
     var editingEventId by remember { mutableStateOf<Long?>(null) }
     var confirmDeleteEvent by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
@@ -423,8 +429,8 @@ private fun CalendarWorkspace(
     var cfgCols by remember { mutableStateOf(columns.toString()) }
     var renameDraft by remember { mutableStateOf(timeline.name) }
     var events by remember(timeline.id) { mutableStateOf(readEvents(prefs.getString("events", "[]") ?: "[]")) }
-    var showEvent by remember { mutableStateOf(false) }
-    var eventName by remember { mutableStateOf("") }
+    var showEvent by rememberSaveable(timeline.id) { mutableStateOf(false) }
+    var eventName by rememberSaveable(timeline.id) { mutableStateOf("") }
     var eventStart by remember { mutableStateOf("") }
     var eventEnd by remember { mutableStateOf("") }
     var eventStartField by remember { mutableStateOf(TextFieldValue("")) }
@@ -526,11 +532,11 @@ private fun CalendarWorkspace(
                     val ly=pt.y-heading;val col=floor(pt.x/(mw+gap)).toInt();val row=floor(ly/(mh+24f)).toInt();val idx=row*columns+col
                     if(idx in 0 until count&&col in 0 until columns&&row>=0){
                         val x=pt.x-col*(mw+gap);val y=ly-row*(mh+24f);val month=first.plusMonths(idx.toLong())
-                        if(x>=0&&x<mw&&y>=0&&y<34f){selectedMonth=month;selectedDate=null}
+                        if(x>=0&&x<mw&&y>=0&&y<34f){selectedMonthText=m.toString()onth;selectedDateText=null}
                         else{val gy=y-34f;val day=floor(gy/ch).toInt()*7+floor(x/cw).toInt()-(month.atDay(1).dayOfWeek.value%7)+1
                             if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
                                 val date=month.atDay(day)
-                                selectedDate=date;selectedMonth=null
+                                selectedDateText=date.toString();selectedMonthText=null
                                 val dayPhotos=photoContent[date].orEmpty()
                                 if(x%cw<12f&&gy%ch>=20f&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
                             }
@@ -548,7 +554,7 @@ private fun CalendarWorkspace(
                             val date=month.atDay(day)
                             val localY=gy%ch
                             if(localY<=15f && x%cw<=21f){
-                                selectedDate=date;selectedMonth=null
+                                selectedDateText=date.toString();selectedMonthText=null
                                 val raw=prefs.getString("date_shape_$date",null)
                                 if(raw!=null)runCatching{val o=JSONObject(raw);dateShape=o.optString("shape","none");dateShapeColor=o.optInt("color",0xFFD63B35.toInt());dateShapeFill=o.optBoolean("fill",false)}else{dateShape="none";dateShapeFill=false}
                                 showDayOptions=true
@@ -563,12 +569,12 @@ private fun CalendarWorkspace(
                                     if(lane in active.indices && kotlin.math.abs(localY-lineY)<=hitTolerance) {
                                         val ev=active[lane]
                                         editingEventId=ev.id;eventName=ev.title;setEventDates(ev.start.toString(),ev.end.toString())
-                                        eventColor=colors.indexOf(ev.color).coerceAtLeast(0);selectedDate=null;selectedMonth=null;showEvent=true
+                                        eventColor=colors.indexOf(ev.color).coerceAtLeast(0);selectedDateText=null;selectedMonthText=null;showEvent=true
                                         eventHandled=true
                                     }
                                 }
                                 if(!eventHandled){
-                                    selectedDate=date;selectedMonth=null
+                                    selectedDateText=date.toString();selectedMonthText=null
                                     val diaryTop=20f
                                     val es=6f/scale.coerceAtLeast(1f).pow(.35f)
                                     val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
@@ -818,7 +824,8 @@ private fun CalendarWorkspace(
                 c.restore()
             }
         }
-    if(showDayCellEdit&&selectedDate!=null) DayCellEditor(
+    if(showDayCellEdit&&selectedDate!=null) key(timeline.id, selectedDate!!) { DayCellEditor(
+        timelineId=timeline.id,
         date=selectedDate!!,
         holidayLabels=holidayCache[selectedDate!!].orEmpty(),
         eventTitles=events.filter{selectedDate!!>=it.start&&selectedDate!!<=it.end}.sortedBy{it.id}.map{it.title to it.color},
@@ -829,7 +836,7 @@ private fun CalendarWorkspace(
         onSavePhotos={value->storePhotoUris(prefs,selectedDate!!,value);photoContent=loadPhotoContent(prefs);photoIndexByDate=photoIndexByDate+(selectedDate!! to 0);photoRefreshRequest=selectedDate!! to 0;dirty=true;saveStatus="Unsaved changes";onTouched()},
         onEditDateShape={showDayOptions=true},
         onClose={showDayCellEdit=false}
-    )
+    ) }
     if(showNotes&&selectedDate!=null) DiaryTextEditorDialog(
         date=selectedDate!!,
         initialText=draft,
