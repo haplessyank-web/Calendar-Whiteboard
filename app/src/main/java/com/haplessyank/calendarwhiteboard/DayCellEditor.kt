@@ -35,8 +35,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -91,7 +89,6 @@ internal fun DayCellEditor(
     var photoDirty by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var diaryEditing by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var showEditDiaryPrompt by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
-    val diaryFocusRequester = remember { FocusRequester() }
     var showUnsavedPrompt by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var editorEntered by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     val editorScale by animateFloatAsState(if (editorEntered) 1f else 0.82f, animationSpec = tween(220), label = "day-cell-zoom")
@@ -109,12 +106,6 @@ internal fun DayCellEditor(
     }
     LaunchedEffect(showGallery) {
         if (!showGallery) showPhotoFullscreen = false
-    }
-    // Wait until the BasicTextField has entered composition before requesting focus.
-    // Requesting it directly from the dialog button can crash because its focus target
-    // does not exist until the next composition pass.
-    LaunchedEffect(diaryEditing) {
-        if (diaryEditing) diaryFocusRequester.requestFocus()
     }
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -272,7 +263,7 @@ internal fun DayCellEditor(
                                             onValueChange = { candidate ->
                                                 if (candidate.length <= 120) { diary = candidate; dirty = true }
                                             },
-                                            modifier = Modifier.fillMaxSize().focusRequester(diaryFocusRequester),
+                                            modifier = Modifier.fillMaxSize(),
                                             textStyle = diaryStyle,
                                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                             decorationBox = { inner ->
@@ -405,6 +396,36 @@ internal fun DayCellEditor(
                     }
                 }
             }
+            if (showEditDiaryPrompt) {
+                Box(
+                    Modifier.fillMaxSize().background(Color(0x99000000)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(0.88f),
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (darkMode) Color(0xFF42464D) else Color.White,
+                        tonalElevation = 8.dp
+                    ) {
+                        Column(Modifier.padding(22.dp)) {
+                            Text("Edit diary?", fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                                color = if (darkMode) Color.White else Color(0xFF202020))
+                            Spacer(Modifier.height(10.dp))
+                            Text("Would you like to edit this day’s diary entry?",
+                                color = if (darkMode) Color(0xFFE0E0E0) else Color(0xFF333333))
+                            Spacer(Modifier.height(18.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { showEditDiaryPrompt = false }) { Text("Cancel") }
+                                Spacer(Modifier.width(8.dp))
+                                Button(onClick = {
+                                    showEditDiaryPrompt = false
+                                    diaryEditing = true
+                                }) { Text("Edit") }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -430,23 +451,6 @@ internal fun DayCellEditor(
                 ) { Text("Back to gallery") }
             }
         }
-    }
-
-    if (showEditDiaryPrompt) {
-        AlertDialog(
-            onDismissRequest = { showEditDiaryPrompt = false },
-            title = { Text("Edit diary?") },
-            text = { Text("Would you like to edit this day’s diary entry?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showEditDiaryPrompt = false
-                    diaryEditing = true
-                }) { Text("Edit") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditDiaryPrompt = false }) { Text("Cancel") }
-            }
-        )
     }
 
     if (showUnsavedPrompt) {
