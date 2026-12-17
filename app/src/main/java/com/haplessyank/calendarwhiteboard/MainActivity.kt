@@ -744,8 +744,8 @@ private fun CalendarWorkspace(
                                                     val holidayHeight=if(holidayRow==0)0f else holidayRow*5.3f
                                                     val entries=noteContent[date].orEmpty().firstOrNull().orEmpty()
                                                     val activeCount=events.count{date>=it.start&&date<=it.end}
-                                                    val es=6f/1f
-                                                    val eg=maxOf(es*1.55f,5f/1f)
+                                                    val es=6f/renderScale.coerceAtLeast(1f).pow(.35f)
+                                                    val eg=maxOf(es*1.55f,5f/renderScale.coerceAtLeast(1f).pow(.15f))
                                                     val diaryBottom=(ch-3.2f-activeCount*eg-es*.2f).coerceAtLeast(17f)
                                                     // Keep the photo immediately below the date/holiday header and
                                                     // extend it to the event-lane boundary. Date decorations reserve
@@ -814,8 +814,8 @@ private fun CalendarWorkspace(
                                                     val x = l + (slot % 7) * cw
                                                     val y = t + 34 + (slot / 7) * ch
                                                     val activeEvents = events.filter { date >= it.start && date <= it.end }.sortedBy { it.id }
-                                                    val stroke=6.0f/1f
-                                                    val laneGap=maxOf(stroke*1.55f,5.0f/1f)
+                                                    val stroke=6.0f/renderScale.coerceAtLeast(1f).pow(0.35f)
+                                                    val laneGap=maxOf(stroke*1.55f,5.0f/renderScale.coerceAtLeast(1f).pow(0.15f))
                                                     activeEvents.forEachIndexed { lane, event ->
                                                         val yy = y + ch - 3.2f - lane * laneGap
                                                         eventPaint.color = event.color; eventPaint.strokeWidth = stroke
@@ -846,7 +846,7 @@ private fun CalendarWorkspace(
                                                 for(day in 1..m.lengthOfMonth()) {
                                                     val date=m.atDay(day);val slot=monthOff+day-1;val x=l+(slot%7)*cw;val y=t+34+(slot/7)*ch
                                                     val activeEvents=events.filter{date>=it.start&&date<=it.end}.sortedBy{it.id}
-                                                    val stroke=6f/1f;val laneGap=maxOf(stroke*1.55f,5f/1f)
+                                                    val stroke=6f/renderScale.coerceAtLeast(1f).pow(.35f);val laneGap=maxOf(stroke*1.55f,5f/renderScale.coerceAtLeast(1f).pow(.15f))
                                                     activeEvents.forEachIndexed{lane,event->if(event.title.isNotBlank()&&date==maxOf(event.start,m.atDay(1))){val weekEnd=date.plusDays((6-slot%7).toLong());val end=minOf(event.end,m.atEndOfMonth(),weekEnd);val days=(end.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1);val width=(days*cw-4f).coerceAtLeast(5f);eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER;eventTitlePaint.color=android.graphics.Color.WHITE;var size=3.4f;eventTitlePaint.textSize=size;while(size>2.2f&&eventTitlePaint.measureText(event.title)>width-2f){size-=.2f;eventTitlePaint.textSize=size};val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(width-2f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString();val yy=y+ch-3.2f-lane*laneGap;c.drawText(label,x+days*cw/2f,yy+size*.34f,eventTitlePaint)}}
                                                 }
                                             }
