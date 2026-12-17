@@ -1008,7 +1008,16 @@ private fun loadTimelines(context: Context): List<Timeline> {
     val home = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE)
     val saved = home.getString("timelines", null)
     if (!saved.isNullOrBlank()) {
-        val existing=runCatching { val a=JSONArray(saved);(0 until a.length()).map { i -> val o=a.getJSONObject(i);Timeline(o.getString("id"),o.getString("name"),o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis())) } }.getOrDefault(emptyList())
+        var existing=runCatching { val a=JSONArray(saved);(0 until a.length()).map { i -> val o=a.getJSONObject(i);Timeline(o.getString("id"),o.getString("name"),o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis())) } }.getOrDefault(emptyList())
+        if(!home.getBoolean("stress_showcase_24m_v1",false)) {
+            if(existing.none{it.id=="stress24"}) {
+                seedStressShowcaseData(context,"stress24")
+                val stress=Timeline("stress24","24-Month Stress Test","2026-01","2027-12",3,0xFF455A64.toInt())
+                existing=existing+stress
+                saveTimelines(home,existing)
+                home.edit().putBoolean("stress_showcase_24m_v1",true).putString("last_timeline","stress24").remove("active_timeline").apply()
+            } else home.edit().putBoolean("stress_showcase_24m_v1",true).apply()
+        }
         if(!home.getBoolean("showcase_seeded",false)) {
             if(existing.none{it.id=="showcase"||it.name=="Showcase Calendar"}) {
                 seedShowcaseData(context,"showcase")
@@ -1035,9 +1044,11 @@ private fun loadTimelines(context: Context): List<Timeline> {
         val id="showcase";val first="2026-01";val last="2026-12";val columns=3
         seedShowcaseData(context,id)
         val showcase=Timeline(id,"Showcase Calendar",first,last,columns,0xFF2878B8.toInt())
-        val initial=listOf(showcase)
+        seedStressShowcaseData(context,"stress24")
+        val stress=Timeline("stress24","24-Month Stress Test","2026-01","2027-12",3,0xFF455A64.toInt())
+        val initial=listOf(showcase,stress)
         saveTimelines(home,initial)
-        home.edit().putString("last_timeline",id).putBoolean("showcase_seeded",true).putBoolean("showcase_long_entries_v1",true).putInt("showcase_content_version",2).apply()
+        home.edit().putString("last_timeline","stress24").putBoolean("showcase_seeded",true).putBoolean("showcase_long_entries_v1",true).putInt("showcase_content_version",2).putBoolean("stress_showcase_24m_v1",true).apply()
         return initial
     }
     // One-time migration: preserve the existing single-calendar data as the first timeline.
@@ -1056,9 +1067,10 @@ private fun loadTimelines(context: Context): List<Timeline> {
         }
     }
     data.putString("first_month", first).putString("last_month", last).putInt("months_per_row", columns).apply()
-    val initial = listOf(Timeline(id, "My First Timeline", first, last, columns))
+    seedStressShowcaseData(context,"stress24")
+    val initial = listOf(Timeline(id, "My First Timeline", first, last, columns),Timeline("stress24","24-Month Stress Test","2026-01","2027-12",3,0xFF455A64.toInt()))
     saveTimelines(home, initial)
-    home.edit().putString("last_timeline", id).apply()
+    home.edit().putString("last_timeline", "stress24").putBoolean("stress_showcase_24m_v1",true).apply()
     return initial
 }
 
@@ -1211,6 +1223,141 @@ private fun upgradeShowcaseDiaryEntries(context: Context, id: String) {
     replacements.forEach { (date, oldText, newText) ->
         if (prefs.getString("notes_$date", null) == oldText) edit.putString("notes_$date", newText)
     }
+    edit.apply()
+}
+
+
+/**
+ * Deterministic, offline-only stress timeline. It is created once under its own
+ * SharedPreferences namespace and never touches user timelines or photo data.
+ */
+private fun seedStressShowcaseData(context: Context, id: String) {
+    val prefs = context.getSharedPreferences("timeline_data_" + id, Context.MODE_PRIVATE)
+    if (prefs.getBoolean("stress_seed_complete_v1", false)) return
+
+    val edit = prefs.edit()
+    edit.putString("first_month", "2026-01")
+        .putString("last_month", "2027-12")
+        .putInt("months_per_row", 3)
+
+    val voices = listOf("Alex", "Morgan", "Jules", "Priya", "Sam", "Ren", "Casey", "Mira", "Theo", "Nico", "Avery", "Rowan")
+    val diaryLines = listOf(
+        "The kettle clicked at 6:42; rain tapped the glass while I planned the day. Small start, good mood.",
+        "Morgan found the old ticket in a coat pocket — faded ink, date still readable, memory suddenly vivid.",
+        "A quick note: 3 errands, 2 phone calls, 1 excellent pastry. The arithmetic of a decent afternoon.",
+        "Jules says the blue door has always been blue. I remember green. We may need to settle this with a photograph.",
+        "The workshop smelled of cedar, machine oil & warm dust. Nothing urgent; just puttering until supper.",
+        "Priya brought oranges, tea, and a story that began with “You will not believe this…” She was right.",
+        "Wind from the north, bright sky, 12°C. I took the longer route home and forgot to check the time.",
+        "A tiny victory: the stubborn hinge finally fits. Two screws left over; confidence remains cautiously high.",
+        "Sam's list: bread, batteries, stamps, lemons. My list: remember Sam's list. We managed 3 of 4.",
+        "The train was late (again), but the station musician played something lovely in D minor. Worth the wait.",
+        "Ren noticed the first blossom beside the fence. 🌱 I would have walked past it without looking.",
+        "Dinner at 19:15; everyone talked at once. Laughter, clattering plates, and absolutely no agreement on dessert.",
+        "Mira wrote “perhaps” in the margin, circled it twice, then smiled. A useful word for today.",
+        "A clear desk lasted 11 minutes. New record? Maybe. At least the important papers are now in one pile.",
+        "Theo repaired the lamp with a spare part and a great deal of patience. Light returned; applause was brief.",
+        "Nico's playlist jumped from jazz to synth to folk. Odd sequence, surprisingly perfect for the drive.",
+        "Clouds like torn paper over the rooftops; the evening went copper, violet, then almost black.",
+        "Avery measured twice, cut once, and still had to sand the edge. Craft is mostly patience, apparently.",
+        "Rowan left a note: “Back soon — don't let the coffee get cold.” I did. I made another pot.",
+        "The parcel arrived at 10:08, wrapped in too much tape and exactly the right amount of excitement.",
+        "We compared three maps, two routes, and one very confident guess. The scenic road won.",
+        "A good day for numbers: 4 shelves fitted, 0 splinters, 1 missing pencil (later found behind my ear).",
+        "The old song came on unexpectedly. I knew every word, including the one I always sing incorrectly.",
+        "No grand plans today. Read, tidy, walk, cook. Sometimes the ordinary sequence is the whole point.",
+        "A note to future me: check the weather before hanging laundry. The clouds were not subtle.",
+        "The little café was busy; a child counted every passing bus. We reached 27 before our drinks arrived.",
+        "“It'll only take five minutes,” said Casey. Forty minutes later, the cupboard door finally closed.",
+        "Bright labels, neat rows, tiny handwriting. The storage boxes look wonderfully organised (for now).",
+        "A warm hello from a stranger changed the whole walk. Funny how a moment can take up so much space.",
+        "Today contained: ½ a cake, 2 chapters, 1 long call, and a spectacular sunset. No complaints.",
+        "The plan changed twice; the day still worked. Keep this entry as evidence that flexibility helps.",
+        "Mira spotted a typo on the sign: “Fresh bred daily.” We laughed, then bought two loaves.",
+        "A quiet hour with the window open. Distant traffic, a ticking clock, and the softest rain.",
+        "The screws are M4 × 16, not M4 × 12. A small distinction with a very noticeable consequence.",
+        "Jules called at 21:03 to share a theory about the missing key. The theory was wrong; the call was welcome.",
+        "I wrote down the phrase “bright, but not loud” so I would remember it. It describes the afternoon perfectly.",
+        "A little chaos at breakfast: spilled milk, a burnt slice, and a rescued egg. Everyone survived."
+    )
+
+    val firstMonth = YearMonth.of(2026, 1)
+    val entryDays = listOf(2, 5, 8, 11, 14, 17, 20, 23, 26)
+    var entryIndex = 0
+    for (monthIndex in 0 until 24) {
+        val month = firstMonth.plusMonths(monthIndex.toLong())
+        for (day in entryDays) {
+            if (day <= month.lengthOfMonth()) {
+                val date = month.atDay(day)
+                val voice = voices[entryIndex % voices.size]
+                val line = diaryLines[entryIndex % diaryLines.size]
+                val prefix = if (entryIndex % 4 == 0) voice + " — " else if (entryIndex % 4 == 1) voice + ": " else ""
+                val suffix = when (entryIndex % 6) {
+                    0 -> " [ref " + (1000 + entryIndex) + "; ★]"
+                    1 -> " (note #" + (entryIndex + 1) + ")"
+                    2 -> " — saved for later."
+                    3 -> " ✓"
+                    else -> ""
+                }
+                val value = (prefix + line + suffix).take(248)
+                edit.putString("notes_" + date, value)
+                entryIndex++
+            }
+        }
+    }
+
+    val shapeNames = listOf("circle", "triangle", "square", "star", "hexagon")
+    val shapeColors = listOf(
+        0xFF2878B8.toInt(), 0xFF27845A.toInt(), 0xFFE05A5A.toInt(),
+        0xFFFFC857.toInt(), 0xFF7986CB.toInt(), 0xFFBA68C8.toInt(),
+        0xFF4DB6AC.toInt(), 0xFFB96B27.toInt()
+    )
+    var shapeIndex = 0
+    for (monthIndex in 0 until 24) {
+        val month = firstMonth.plusMonths(monthIndex.toLong())
+        for (day in listOf(1, 3, 6, 9, 12, 15, 18, 21, 24, 27)) {
+            if (day <= month.lengthOfMonth()) {
+                val date = month.atDay(day)
+                val shape = shapeNames[shapeIndex % shapeNames.size]
+                val color = shapeColors[shapeIndex % shapeColors.size]
+                val filled = shapeIndex % 2 == 0
+                edit.putString("date_shape_" + date, JSONObject()
+                    .put("shape", shape).put("color", color).put("fill", filled).toString())
+                shapeIndex++
+            }
+        }
+    }
+
+    val eventColors = listOf(
+        0xFF2878B8.toInt(), 0xFF27845A.toInt(), 0xFFB96B27.toInt(),
+        0xFFB94350.toInt(), 0xFF7986CB.toInt(), 0xFFBA68C8.toInt(),
+        0xFF4DB6AC.toInt(), 0xFF455A64.toInt()
+    )
+    val events = mutableListOf<Event>()
+    var eventId = 24000L
+    for (monthIndex in 0 until 24) {
+        val month = firstMonth.plusMonths(monthIndex.toLong())
+        events.add(Event(eventId++, listOf("Project notes", "Workshop week", "Reading sprint", "Home refresh", "Garden plans", "Research block")[monthIndex % 6],
+            month.atDay(4), month.atDay(6), eventColors[monthIndex % eventColors.size]))
+        events.add(Event(eventId++, listOf("Family visit", "Market weekend", "Long walk series", "Build & test", "Friends in town", "Quiet days")[monthIndex % 6],
+            month.atDay(17), month.atDay(19), eventColors[(monthIndex + 3) % eventColors.size]))
+        if (monthIndex % 4 == 2) {
+            val next = month.plusMonths(1)
+            events.add(Event(eventId++, "Across the month: " + month.month.name.lowercase().replaceFirstChar { it.uppercase() } + " → " + next.month.name.lowercase().replaceFirstChar { it.uppercase() },
+                month.atEndOfMonth().minusDays(2), next.atDay(2), eventColors[(monthIndex + 5) % eventColors.size]))
+        }
+    }
+    // One deliberately rare three-way overlap, useful for checking stacked event tracks.
+    val overlapStart = LocalDate.of(2026, 7, 17)
+    val overlapEnd = LocalDate.of(2026, 7, 19)
+    events.add(Event(eventId++, "Special overlap A", overlapStart, overlapEnd, eventColors[1]))
+    events.add(Event(eventId++, "Special overlap B", overlapStart, overlapEnd.minusDays(1), eventColors[4]))
+    events.add(Event(eventId++, "Special overlap C", overlapStart.plusDays(1), overlapEnd, eventColors[5]))
+    // A separate two-way overlap tests track separation without creating a dense calendar.
+    events.add(Event(eventId++, "Two-track test", LocalDate.of(2027, 2, 17), LocalDate.of(2027, 2, 18), eventColors[6]))
+
+    edit.putString("events", writeEvents(events))
+    edit.putBoolean("stress_seed_complete_v1", true)
     edit.apply()
 }
 
