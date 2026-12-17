@@ -79,14 +79,15 @@ import kotlin.math.sin
 import kotlin.math.roundToInt
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
+private data class MonthPictureKey(val month: YearMonth, val contentLevel: Int)
 private data class MonthTileKey(val month: YearMonth, val lod: Int, val x: Int, val y: Int)
 
 private class MonthRenderCache {
-    private val pictures = java.util.LinkedHashMap<YearMonth, android.graphics.Picture>(8,0.75f,true)
+    private val pictures = java.util.LinkedHashMap<MonthPictureKey, android.graphics.Picture>(8,0.75f,true)
     private val tiles = java.util.LinkedHashMap<MonthTileKey, Bitmap>(40,0.75f,true)
-    fun getPicture(month: YearMonth): android.graphics.Picture? = pictures[month]
-    fun putPicture(month: YearMonth, picture: android.graphics.Picture) {
-        pictures[month]=picture
+    fun getPicture(month: YearMonth, contentLevel: Int): android.graphics.Picture? = pictures[MonthPictureKey(month,contentLevel)]
+    fun putPicture(month: YearMonth, contentLevel: Int, picture: android.graphics.Picture) {
+        pictures[MonthPictureKey(month,contentLevel)]=picture
         while(pictures.size>6) {
             val first=pictures.entries.iterator()
             if(first.hasNext()) { first.next(); first.remove() } else break
@@ -635,7 +636,7 @@ private fun CalendarWorkspace(
                 val headingPaint=android.graphics.Paint(3).apply{color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.rgb(35,35,35);textSize=titleSize;textScaleX=1f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL)}
                 c.drawText(timeline.name,boardWidth/2f,42f,headingPaint)
                 val tilePaint=android.graphics.Paint(3).apply{isFilterBitmap=true;isAntiAlias=true}
-                val lodScale=when { scale<=1f->1; scale<=2f->2; scale<=4f->4; scale<=8f->8; scale<=16f->16; scale<=32f->32; else->48 }
+                val lodScale=when { scale<1.25f->1; scale<2.4f->2; scale<=4f->4; scale<=8f->8; scale<=16f->16; scale<=32f->32; else->48 }
                 for (i in 0 until count) {
                     val m = first.plusMonths(i.toLong()); val col = i % columns; val row = i / columns
                     val l=col*(mw+gap);val t=heading+row*(mh+24f)
@@ -646,13 +647,14 @@ private fun CalendarWorkspace(
                     val visibleRight=((viewportSize.width.toFloat()-offset.x)/scale-xMargin-l).coerceAtMost(mw)
                     val visibleBottom=((viewportSize.height.toFloat()-offset.y)/scale-yMargin-t).coerceAtMost(mh)
                     if(visibleRight>visibleLeft && visibleBottom>visibleTop) {
-                        var picture=monthRenderCache.getPicture(m)
+                        var picture=monthRenderCache.getPicture(m,lodScale)
                         if(picture==null) {
                             picture=android.graphics.Picture()
                             val oldCanvas=c
                             val recording=picture.beginRecording(mw.roundToInt().coerceAtLeast(1),mh.roundToInt().coerceAtLeast(1))
                             c=recording
                             c.translate(-l,-t)
+                            val renderScale=lodScale.toFloat()
                                                 if (selectedMonth == m) { c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldFill); c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldBorder) }
                                                 txt.textSize = 17f; c.drawText(m.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + m.year,l,t+20,txt)
                                                 txt.textSize = 10f
@@ -742,8 +744,8 @@ private fun CalendarWorkspace(
                                                     val holidayHeight=if(holidayRow==0)0f else holidayRow*5.3f
                                                     val entries=noteContent[date].orEmpty().firstOrNull().orEmpty()
                                                     val activeCount=events.count{date>=it.start&&date<=it.end}
-                                                    val es=6f/scale.coerceAtLeast(1f).pow(.35f)
-                                                    val eg=maxOf(es*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
+                                                    val es=6f/1f
+                                                    val eg=maxOf(es*1.55f,5f/1f)
                                                     val diaryBottom=(ch-3.2f-activeCount*eg-es*.2f).coerceAtLeast(17f)
                                                     // Keep the photo immediately below the date/holiday header and
                                                     // extend it to the event-lane boundary. Date decorations reserve
@@ -769,7 +771,7 @@ private fun CalendarWorkspace(
                                                         val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
                                                         c.save();c.clipRect(photoBox);c.drawBitmap(bitmap,null,dest,photoPaint);c.restore()
                                                     }
-                                                    if(entries.isNotBlank()&&scale>=1.25f&&contentBottom>contentTop+1f){
+                                                    if(entries.isNotBlank()&&renderScale>=1.25f&&contentBottom>contentTop+1f){
                                                         val diaryLeft=x+20f;val diaryRight=x+cw-2f
                                                         val maxW=(diaryRight-diaryLeft).toInt().coerceAtLeast(4)
                                                         val maxH=(contentBottom-contentTop).toInt().coerceAtLeast(2)
@@ -812,14 +814,14 @@ private fun CalendarWorkspace(
                                                     val x = l + (slot % 7) * cw
                                                     val y = t + 34 + (slot / 7) * ch
                                                     val activeEvents = events.filter { date >= it.start && date <= it.end }.sortedBy { it.id }
-                                                    val stroke=6.0f/scale.coerceAtLeast(1f).pow(0.35f)
+                                                    val stroke=6.0f/1f
                                                     val laneGap=maxOf(stroke*1.55f,5.0f/scale.coerceAtLeast(1f).pow(0.15f))
                                                     activeEvents.forEachIndexed { lane, event ->
                                                         val yy = y + ch - 3.2f - lane * laneGap
                                                         eventPaint.color = event.color; eventPaint.strokeWidth = stroke
                                                         c.drawLine(x, yy, x + cw, yy, eventPaint)
                                                         val firstVisibleDate=maxOf(event.start,m.atDay(1))
-                                                        if(scale>=2.4f && event.title.isNotBlank() && date==firstVisibleDate) {
+                                                        if(renderScale>=2.4f && event.title.isNotBlank() && date==firstVisibleDate) {
                                                             val weekEnd=date.plusDays((6-slot%7).toLong())
                                                             val segmentEnd=minOf(event.end,m.atEndOfMonth(),weekEnd)
                                                             val segmentDays=(segmentEnd.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1)
@@ -839,19 +841,19 @@ private fun CalendarWorkspace(
                                                         }                        }
                                                 }
                                             // Redraw labels after all event segments to prevent later line strokes from covering text.
-                                            if(scale>=2.4f) {
+                                            if(renderScale>=2.4f) {
                                                 val monthOff=m.atDay(1).dayOfWeek.value%7
                                                 for(day in 1..m.lengthOfMonth()) {
                                                     val date=m.atDay(day);val slot=monthOff+day-1;val x=l+(slot%7)*cw;val y=t+34+(slot/7)*ch
                                                     val activeEvents=events.filter{date>=it.start&&date<=it.end}.sortedBy{it.id}
-                                                    val stroke=6f/scale.coerceAtLeast(1f).pow(.35f);val laneGap=maxOf(stroke*1.55f,5f/scale.coerceAtLeast(1f).pow(.15f))
+                                                    val stroke=6f/1f;val laneGap=maxOf(stroke*1.55f,5f/1f)
                                                     activeEvents.forEachIndexed{lane,event->if(event.title.isNotBlank()&&date==maxOf(event.start,m.atDay(1))){val weekEnd=date.plusDays((6-slot%7).toLong());val end=minOf(event.end,m.atEndOfMonth(),weekEnd);val days=(end.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1);val width=(days*cw-4f).coerceAtLeast(5f);eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER;eventTitlePaint.color=android.graphics.Color.WHITE;var size=3.4f;eventTitlePaint.textSize=size;while(size>2.2f&&eventTitlePaint.measureText(event.title)>width-2f){size-=.2f;eventTitlePaint.textSize=size};val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(width-2f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString();val yy=y+ch-3.2f-lane*laneGap;c.drawText(label,x+days*cw/2f,yy+size*.34f,eventTitlePaint)}}
                                                 }
                                             }
                             
                             picture.endRecording()
                             c=oldCanvas
-                            monthRenderCache.putPicture(m,picture)
+                            monthRenderCache.putPicture(m,lodScale,picture)
                         }
                         val logicalTile=512f/lodScale.toFloat()
                         val firstTileX=floor(visibleLeft/logicalTile).toInt().coerceAtLeast(0)
