@@ -110,6 +110,12 @@ internal fun DayCellEditor(
     LaunchedEffect(showGallery) {
         if (!showGallery) showPhotoFullscreen = false
     }
+    // Wait until the BasicTextField has entered composition before requesting focus.
+    // Requesting it directly from the dialog button can crash because its focus target
+    // does not exist until the next composition pass.
+    LaunchedEffect(diaryEditing) {
+        if (diaryEditing) diaryFocusRequester.requestFocus()
+    }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
@@ -435,7 +441,6 @@ internal fun DayCellEditor(
                 TextButton(onClick = {
                     showEditDiaryPrompt = false
                     diaryEditing = true
-                    diaryFocusRequester.requestFocus()
                 }) { Text("Edit") }
             },
             dismissButton = {
