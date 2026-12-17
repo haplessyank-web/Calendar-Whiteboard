@@ -206,8 +206,9 @@ internal fun DayCellEditor(
                                 val numberColor = if (dateShape != "none" && dateShapeFill) {
                                     if (shapeLuminance < 145) Color.White else Color.Black
                                 } else if (darkMode) Color.White else Color.Black
+                                val numberPreviewWidth = if (dateShape == "none") 12f else 16f
                                 Box(
-                                    Modifier.width((unit * 16f).dp).height((unit * 16f).dp)
+                                    Modifier.width((unit * numberPreviewWidth).dp).height((unit * 16f).dp)
                                         .drawBehind {
                                             val cx = unit * 7f.dp.toPx()
                                             val cy = unit * 7f.dp.toPx()
@@ -251,7 +252,7 @@ internal fun DayCellEditor(
                                 ) {
                                     Text(
                                         date.dayOfMonth.toString().padStart(2, '0'),
-                                        modifier = Modifier.offset(x = (-unit).dp, y = (-unit).dp),
+                                        modifier = Modifier.offset(x = (if (dateShape == "none") unit else -unit).dp, y = (-unit).dp),
                                         fontSize = (unit * 8.6f).sp,
                                         color = numberColor,
                                         fontWeight = FontWeight.Medium
