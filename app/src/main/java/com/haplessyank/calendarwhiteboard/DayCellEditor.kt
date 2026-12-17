@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -94,6 +96,13 @@ internal fun DayCellEditor(
     val editorScale by animateFloatAsState(if (editorEntered) 1f else 0.82f, animationSpec = tween(220), label = "day-cell-zoom")
     LaunchedEffect(Unit) { editorEntered = true }
     val context = LocalContext.current
+    val diaryFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(diaryEditing) {
+        if (diaryEditing) {
+            androidx.compose.runtime.withFrameNanos { }
+            diaryFocusRequester.requestFocus()
+        }
+    }
 
     // Keep the local editor copy synchronized with the timeline's persisted values.
     LaunchedEffect(timelineId, date, diaryText) { diary = diaryText }
@@ -159,15 +168,8 @@ internal fun DayCellEditor(
                             Text(date.toString(), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
                         }
                         if (!showGallery) {
-                            if (diaryEditing) {
-                                TextButton(onClick = {
-                                    onSaveDiary(diary)
-                                    diaryEditing = false
-                                    dirty = photoDirty
-                                }) { Text("Save diary") }
-                            }
                             Button(onClick = { requestClose() }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
-                                Text("Done", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Finish editing day", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -263,7 +265,7 @@ internal fun DayCellEditor(
                                             onValueChange = { candidate ->
                                                 if (candidate.length <= 120) { diary = candidate; dirty = true }
                                             },
-                                            modifier = Modifier.fillMaxSize(),
+                                            modifier = Modifier.fillMaxSize().focusRequester(diaryFocusRequester),
                                             textStyle = diaryStyle,
                                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                             decorationBox = { inner ->
@@ -275,9 +277,7 @@ internal fun DayCellEditor(
                                         )
                                     } else {
                                         Box(
-                                            Modifier.fillMaxSize().pointerInput(timelineId, date) {
-                                                detectTapGestures(onLongPress = { showEditDiaryPrompt = true })
-                                            },
+                                            Modifier.fillMaxSize(),
                                             contentAlignment = Alignment.TopStart
                                         ) {
                                             Text(
@@ -309,7 +309,18 @@ internal fun DayCellEditor(
                             OutlinedButton(onClick = { showGallery = true }, modifier = Modifier.weight(1f), enabled = photos.isNotEmpty()) {
                                 Text("Gallery · ${photos.size}")
                             }
-                            Button(onClick = { saveAndClose() }, modifier = Modifier.weight(1f)) { Text("Save day") }
+                            Button(
+                                onClick = {
+                                    if (diaryEditing) {
+                                        onSaveDiary(diary)
+                                        diaryEditing = false
+                                        dirty = photoDirty
+                                    } else {
+                                        showEditDiaryPrompt = true
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text(if (diaryEditing) "Save diary" else "Edit diary") }
                         }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
