@@ -221,8 +221,8 @@ internal fun DayCellEditor(
                                             val style = if (dateShapeFill) Fill else Stroke(width = unit * 1.5f.dp.toPx())
                                             val shapeColor = Color(dateShapeColor)
                                             when (dateShape) {
-                                                "circle" -> drawCircle(shapeColor, radius, Offset(cx, cy), style)
-                                                "square" -> drawRect(shapeColor, Offset(cx-radius, cy-radius), Size(radius*2, radius*2), style)
+                                                "circle" -> drawCircle(shapeColor, radius, Offset(cx, cy), style = style)
+                                                "square" -> drawRect(shapeColor, Offset(cx-radius, cy-radius), Size(radius*2, radius*2), style = style)
                                                 "triangle" -> {
                                                     val path = Path().apply {
                                                         moveTo(cx, cy-radius- unit*1.5f.dp.toPx())
@@ -230,7 +230,7 @@ internal fun DayCellEditor(
                                                         lineTo(cx-radius, cy+radius- unit*1.5f.dp.toPx())
                                                         close()
                                                     }
-                                                    drawPath(path, shapeColor, style)
+                                                    drawPath(path, shapeColor, style = style)
                                                 }
                                                 "hexagon", "star" -> {
                                                     val path = Path()
