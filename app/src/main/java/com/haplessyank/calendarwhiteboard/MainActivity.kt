@@ -815,7 +815,7 @@ private fun CalendarWorkspace(
                                                     val y = t + 34 + (slot / 7) * ch
                                                     val activeEvents = events.filter { date >= it.start && date <= it.end }.sortedBy { it.id }
                                                     val stroke=6.0f/1f
-                                                    val laneGap=maxOf(stroke*1.55f,5.0f/scale.coerceAtLeast(1f).pow(0.15f))
+                                                    val laneGap=maxOf(stroke*1.55f,5.0f/1f)
                                                     activeEvents.forEachIndexed { lane, event ->
                                                         val yy = y + ch - 3.2f - lane * laneGap
                                                         eventPaint.color = event.color; eventPaint.strokeWidth = stroke
