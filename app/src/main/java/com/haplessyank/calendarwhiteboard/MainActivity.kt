@@ -221,7 +221,7 @@ private fun TimelineHome(
         Box(Modifier.fillMaxWidth().height(104.dp), contentAlignment=Alignment.Center) {
             Column(horizontalAlignment=Alignment.CenterHorizontally) {
                 Text("VIRTUAL",fontSize=13.sp,color=if(appTheme=="dark") Color.White else Color(0xFF777777),letterSpacing=4.sp)
-                Text("Calendar Diary",fontSize=34.sp,fontWeight=FontWeight.Light,color=if(appTheme=="dark") Color.White else Color(0xFF202020))
+                Text("Calendar Diary 2",fontSize=34.sp,fontWeight=FontWeight.Light,color=if(appTheme=="dark") Color.White else Color(0xFF202020))
             }
             Row(Modifier.align(Alignment.TopEnd),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.size(42.dp).background(if(appTheme=="dark")Color(0xFF414449) else Color.White,RoundedCornerShape(50)).clickable{themeChoice=appTheme;showSettings=true},contentAlignment=Alignment.Center){Text("⚙",fontSize=23.sp,color=if(appTheme=="dark")Color.White else Color(0xFF444444))}
@@ -735,7 +735,21 @@ private fun CalendarWorkspace(
                                 size-=0.15f
                             } while(size>1.5f)
                             c.save();c.clipRect(diaryLeft,contentTop,diaryRight,contentBottom);c.translate(diaryLeft,contentTop);layout.draw(c);c.restore()
-                        } else if(date in noteDates)c.drawCircle(x+cw-6,y+7,2.5f,marker)
+                        } else if(entries.isNotBlank() && contentBottom>contentTop+1f) {
+                            // At overview zoom, replace the diary marker with a short printed preview.
+                            // The complete diary layout remains visible at the existing close-zoom threshold.
+                            val preview=entries.substringBefore('\n').trim()
+                            notePaint.textSize=3.6f
+                            notePaint.textScaleX=1f
+                            notePaint.letterSpacing=0.015f
+                            notePaint.textAlign=android.graphics.Paint.Align.LEFT
+                            val previewWidth=(cw-22f).toInt().coerceAtLeast(4)
+                            val fitted=android.text.TextUtils.ellipsize(preview,notePaint,previewWidth.toFloat(),android.text.TextUtils.TruncateAt.END).toString()
+                            c.save()
+                            c.clipRect(x+20f,contentTop,x+cw-2f,contentBottom)
+                            c.drawText(fitted,x+20f,contentTop+4.2f,notePaint)
+                            c.restore()
+                        }
 
                     }
 
