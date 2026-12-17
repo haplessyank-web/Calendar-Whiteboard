@@ -532,7 +532,7 @@ private fun CalendarWorkspace(
                     val ly=pt.y-heading;val col=floor(pt.x/(mw+gap)).toInt();val row=floor(ly/(mh+24f)).toInt();val idx=row*columns+col
                     if(idx in 0 until count&&col in 0 until columns&&row>=0){
                         val x=pt.x-col*(mw+gap);val y=ly-row*(mh+24f);val month=first.plusMonths(idx.toLong())
-                        if(x>=0&&x<mw&&y>=0&&y<34f){selectedMonthText=m.toString()onth;selectedDateText=null}
+                        if(x>=0&&x<mw&&y>=0&&y<34f){selectedMonthText=month.toString();selectedDateText=null}
                         else{val gy=y-34f;val day=floor(gy/ch).toInt()*7+floor(x/cw).toInt()-(month.atDay(1).dayOfWeek.value%7)+1
                             if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
                                 val date=month.atDay(day)
@@ -743,7 +743,7 @@ private fun CalendarWorkspace(
                         val contentBottom=y+diaryBottom
                         val photoBox=android.graphics.RectF(x+2f,contentTop,x+18f,contentBottom)
                         val bitmap=photoBitmaps[date]
-                        if(scale>=1.25f&&bitmap!=null&&photoBox.height()>3f){
+                        if(bitmap!=null&&photoBox.height()>3f){
                             // Portrait images always remain whole. Landscape images are
                             // cropped only when there is no event lane; with event lanes
                             // the reduced zone shows the complete image top-to-bottom.
@@ -1020,14 +1020,23 @@ private fun loadPhotoContent(p: android.content.SharedPreferences): Map<LocalDat
     }.filter { it.second.isNotEmpty() }.toMap()
 
 private fun decodePhotoThumbnail(context: Context, uriString: String): Bitmap? = runCatching {
-    val uri=android.net.Uri.parse(uriString)
-    val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,bounds) }
+    val uri = android.net.Uri.parse(uriString)
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    // Bounds-only decoding intentionally returns null; a successfully opened stream
+    // and valid dimensions are what establish that the content URI is readable.
+    val boundsStream = context.contentResolver.openInputStream(uri)
         ?: error("Unable to open photo")
-    var sample=1
-    while(bounds.outWidth/sample>256 || bounds.outHeight/sample>256) sample*=2
-    val options=BitmapFactory.Options().apply { inSampleSize=sample; inPreferredConfig=Bitmap.Config.RGB_565 }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,options) }
+    boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("Unable to read photo dimensions")
+    var sample = 1
+    while (bounds.outWidth / sample > 256 || bounds.outHeight / sample > 256) sample *= 2
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inPreferredConfig = Bitmap.Config.RGB_565
+    }
+    val imageStream = context.contentResolver.openInputStream(uri)
+        ?: error("Unable to reopen photo")
+    imageStream.use { BitmapFactory.decodeStream(it, null, options) }
 }.getOrNull()
 
 private fun readDiaryText(p: android.content.SharedPreferences, d: LocalDate): String =
