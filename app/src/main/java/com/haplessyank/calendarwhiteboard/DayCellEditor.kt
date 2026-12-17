@@ -90,6 +90,7 @@ internal fun DayCellEditor(
     var dirty by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var photoDirty by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var diaryEditing by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
+    var showEditDiaryPrompt by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     val diaryFocusRequester = remember { FocusRequester() }
     var showUnsavedPrompt by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var editorEntered by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
@@ -259,26 +260,37 @@ internal fun DayCellEditor(
                                         candidateSize.coerceAtLeast(1.6f)
                                     }
                                     val diaryStyle = TextStyle(color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * diarySize).sp, lineHeight = (unit * diarySize * 1.18f).sp, letterSpacing = (unit * 0.025f).sp, textAlign = TextAlign.Start)
-                                    BasicTextField(
-                                        value = diary,
-                                        onValueChange = { candidate ->
-                                            if (candidate.length <= 120) { diary = candidate; dirty = true }
-                                        },
-                                        modifier = Modifier.fillMaxSize().focusRequester(diaryFocusRequester)
-                                            .pointerInput(diaryEditing) { detectTapGestures(onLongPress = {
-                                                diaryEditing = true
-                                                diaryFocusRequester.requestFocus()
-                                            }) },
-                                        readOnly = !diaryEditing,
-                                        textStyle = diaryStyle,
-                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                                        decorationBox = { inner ->
-                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-                                                if (diary.isEmpty()) Text("Write about this day…", color = if (darkMode) Color.LightGray else Color.Gray, fontSize = (unit * diarySize).sp)
-                                                inner()
+                                    if (diaryEditing) {
+                                        BasicTextField(
+                                            value = diary,
+                                            onValueChange = { candidate ->
+                                                if (candidate.length <= 120) { diary = candidate; dirty = true }
+                                            },
+                                            modifier = Modifier.fillMaxSize().focusRequester(diaryFocusRequester),
+                                            textStyle = diaryStyle,
+                                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                                            decorationBox = { inner ->
+                                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                                                    if (diary.isEmpty()) Text("Write about this day…", color = if (darkMode) Color.LightGray else Color.Gray, fontSize = (unit * diarySize).sp)
+                                                    inner()
+                                                }
                                             }
+                                        )
+                                    } else {
+                                        Box(
+                                            Modifier.fillMaxSize().pointerInput(timelineId, date) {
+                                                detectTapGestures(onLongPress = { showEditDiaryPrompt = true })
+                                            },
+                                            contentAlignment = Alignment.TopStart
+                                        ) {
+                                            Text(
+                                                text = diary.ifEmpty { "Write about this day…" },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                style = diaryStyle,
+                                                color = if (diary.isEmpty()) (if (darkMode) Color.LightGray else Color.Gray) else diaryStyle.color
+                                            )
                                         }
-                                    )
+                                    }
                                 }
                             }
                             Spacer(Modifier.height((unit * 1.2f).dp))
@@ -412,6 +424,24 @@ internal fun DayCellEditor(
                 ) { Text("Back to gallery") }
             }
         }
+    }
+
+    if (showEditDiaryPrompt) {
+        AlertDialog(
+            onDismissRequest = { showEditDiaryPrompt = false },
+            title = { Text("Edit diary?") },
+            text = { Text("Would you like to edit this day’s diary entry?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showEditDiaryPrompt = false
+                    diaryEditing = true
+                    diaryFocusRequester.requestFocus()
+                }) { Text("Edit") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditDiaryPrompt = false }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showUnsavedPrompt) {
