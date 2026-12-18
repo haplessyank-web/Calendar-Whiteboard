@@ -582,6 +582,24 @@ private fun CalendarWorkspace(
                         val day=floor(gy/ch).toInt()*7+floor(x/cw).toInt()-(month.atDay(1).dayOfWeek.value%7)+1
                         if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
                             val date=month.atDay(day)
+                            val activeEvents=events.filter{date>=it.start&&date<=it.end}.sortedBy{it.id}
+                            val eventRenderScale=when { scale<1.25f->1f; scale<2.4f->2f; scale<3f->3f; scale<=4f->4f; scale<=8f->8f; scale<=16f->16f; scale<=32f->32f; else->48f }
+                            val eventStroke=6f/eventRenderScale.coerceAtLeast(1f).pow(.35f)
+                            val eventLaneGap=maxOf(eventStroke*1.55f,5f/eventRenderScale.coerceAtLeast(1f).pow(.15f))
+                            val eventCellY=34f+(slot/7)*ch
+                            val hitLane=activeEvents.mapIndexed{lane,event->lane to (eventCellY+ch-3.2f-lane*eventLaneGap)}
+                                .minByOrNull{ kotlin.math.abs(y-it.second) }
+                            val hitEvent=hitLane?.takeIf{kotlin.math.abs(y-kotlin.math.second(kotlin.Pair(0,0f)))<0f}
+                            val matchedEvent=hitLane?.takeIf{ kotlin.math.abs(y-it.second)<=maxOf(eventStroke*1.7f,3.5f) }?.let{activeEvents.getOrNull(it.first)}
+                            if(matchedEvent!=null){
+                                selectedDateText=date.toString();selectedMonthText=null
+                                editingEventId=matchedEvent.id
+                                eventName=matchedEvent.title
+                                setEventDates(matchedEvent.start.toString(),matchedEvent.end.toString())
+                                eventColor=colors.indexOf(matchedEvent.color).coerceAtLeast(0)
+                                showEvent=true
+                                return@detectTapGestures
+                            }
                             selectedDateText=date.toString();selectedMonthText=null
                             val rawShape=prefs.getString("date_shape_$date",null)
                             if(rawShape!=null)runCatching{val shapeObject=JSONObject(rawShape);dateShape=shapeObject.optString("shape","none");dateShapeColor=shapeObject.optInt("color",0xFFD63B35.toInt());dateShapeFill=shapeObject.optBoolean("fill",false)}else{dateShape="none";dateShapeFill=false}
@@ -636,7 +654,7 @@ private fun CalendarWorkspace(
                 val headingPaint=android.graphics.Paint(3).apply{color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.rgb(35,35,35);textSize=titleSize;textScaleX=1f;textAlign=android.graphics.Paint.Align.CENTER;typeface=android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL)}
                 c.drawText(timeline.name,boardWidth/2f,42f,headingPaint)
                 val tilePaint=android.graphics.Paint(3).apply{isFilterBitmap=true;isAntiAlias=true}
-                val lodScale=when { scale<1.25f->1; scale<2.4f->2; scale<=4f->4; scale<=8f->8; scale<=16f->16; scale<=32f->32; else->48 }
+                val lodScale=when { scale<1.25f->1; scale<2.4f->2; scale<3f->3; scale<=4f->4; scale<=8f->8; scale<=16f->16; scale<=32f->32; else->48 }
                 for (i in 0 until count) {
                     val m = first.plusMonths(i.toLong()); val col = i % columns; val row = i / columns
                     val l=col*(mw+gap);val t=heading+row*(mh+24f)
@@ -771,7 +789,7 @@ private fun CalendarWorkspace(
                                                         val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
                                                         c.save();c.clipRect(photoBox);c.drawBitmap(bitmap,null,dest,photoPaint);c.restore()
                                                     }
-                                                    if(entries.isNotBlank()&&renderScale>=1.25f&&contentBottom>contentTop+1f){
+                                                    if(entries.isNotBlank()&&scale>=3f&&contentBottom>contentTop+1f){
                                                         val diaryLeft=x+20f;val diaryRight=x+cw-2f
                                                         val maxW=(diaryRight-diaryLeft).toInt().coerceAtLeast(4)
                                                         val maxH=(contentBottom-contentTop).toInt().coerceAtLeast(2)
@@ -869,16 +887,23 @@ private fun CalendarWorkspace(
                                 val key=MonthTileKey(m,lodScale,tx,ty)
                                 var bitmap=monthRenderCache.getTile(key)
                                 if(bitmap==null) {
-                                    val bw=(tileWidth*lodScale).roundToInt().coerceAtLeast(1)
-                                    val bh=(tileHeight*lodScale).roundToInt().coerceAtLeast(1)
+                                    // Render a small bleed beyond each tile edge. Adjacent tiles then
+                                    // overlap with identical source pixels instead of exposing sampling seams.
+                                    val bleed=2f/lodScale.toFloat()
+                                    val bw=((tileWidth+2f*bleed)*lodScale).roundToInt().coerceAtLeast(1)
+                                    val bh=((tileHeight+2f*bleed)*lodScale).roundToInt().coerceAtLeast(1)
                                     bitmap=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888)
                                     val tileCanvas=android.graphics.Canvas(bitmap)
                                     tileCanvas.scale(lodScale.toFloat(),lodScale.toFloat())
-                                    tileCanvas.translate(-tileLeft,-tileTop)
+                                    tileCanvas.translate(-(tileLeft-bleed),-(tileTop-bleed))
                                     picture.draw(tileCanvas)
                                     monthRenderCache.putTile(key,bitmap)
                                 }
-                                c.drawBitmap(bitmap,null,android.graphics.RectF(l+tileLeft,t+tileTop,l+tileLeft+tileWidth,t+tileTop+tileHeight),tilePaint)
+                                val bleed=2f/lodScale.toFloat()
+                                c.save()
+                                c.clipRect(l,t,l+mw,t+mh)
+                                c.drawBitmap(bitmap,null,android.graphics.RectF(l+tileLeft-bleed,t+tileTop-bleed,l+tileLeft+tileWidth+bleed,t+tileTop+tileHeight+bleed),tilePaint)
+                                c.restore()
                             }
                         }
                     }
@@ -900,7 +925,7 @@ private fun CalendarWorkspace(
         onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
         onSavePhotos={value->storePhotoUris(prefs,selectedDate!!,value);photoContent=loadPhotoContent(prefs);photoIndexByDate=photoIndexByDate+(selectedDate!! to 0);photoRefreshRequest=selectedDate!! to 0;dirty=true;saveStatus="Unsaved changes";onTouched()},
         onEditDateShape={showDayOptions=true},
-        onClose={showDayCellEdit=false}
+        onClose={prefs.edit().commit();dirty=false;saveStatus="All edits saved";showDayCellEdit=false}
     ) }
         Column(Modifier.width(25.dp).fillMaxHeight().background(barBg),horizontalAlignment=Alignment.CenterHorizontally) {
             Text("▲",fontSize=14.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(0f,100f)}.padding(vertical=3.dp))
@@ -1096,7 +1121,7 @@ private fun decodePhotoThumbnail(context: Context, uriString: String): Bitmap? =
     boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("Unable to read photo dimensions")
     var sample = 1
-    while (bounds.outWidth / sample > 256 || bounds.outHeight / sample > 256) sample *= 2
+    while (bounds.outWidth / sample > 512 || bounds.outHeight / sample > 512) sample *= 2
     val options = BitmapFactory.Options().apply {
         inSampleSize = sample
         inPreferredConfig = Bitmap.Config.RGB_565
