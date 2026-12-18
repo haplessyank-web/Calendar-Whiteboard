@@ -513,7 +513,7 @@ private fun CalendarWorkspace(
     var saveStatus by remember { mutableStateOf("All edits saved") }
     fun saveNow() { prefs.edit().commit(); dirty=false; saveStatus="All edits saved" }
     LaunchedEffect(dirty) { if(dirty) { delay(30_000); prefs.edit().commit(); dirty=false; saveStatus="All edits saved" } }
-    fun requestLeave() { if(dirty) showLeavePrompt=true else onBack() }
+    fun requestLeave() { saveNow(); showLeavePrompt=false; onBack() }
     fun shiftBoard(dx:Float,dy:Float) {
         val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val rows=(count+columns-1)/columns
         val gridW=(columns*(mw+gap)-gap)*scale;val gridH=(rows*(mh+24f)-24f)*scale
@@ -590,7 +590,6 @@ private fun CalendarWorkspace(
                             val eventCellY=34f+(eventDaySlot/7)*ch
                             val hitLane=activeEvents.mapIndexed{lane,event->lane to (eventCellY+ch-3.2f-lane*eventLaneGap)}
                                 .minByOrNull{ kotlin.math.abs(y-it.second) }
-                            val hitEvent=hitLane?.takeIf{kotlin.math.abs(y-kotlin.math.second(kotlin.Pair(0,0f)))<0f}
                             val matchedEvent=hitLane?.takeIf{ kotlin.math.abs(y-it.second)<=maxOf(eventStroke*1.7f,3.5f) }?.let{activeEvents.getOrNull(it.first)}
                             if(matchedEvent!=null){
                                 selectedDateText=date.toString();selectedMonthText=null
@@ -974,7 +973,6 @@ private fun CalendarWorkspace(
         Box{OutlinedButton(onClick={titleSizeMenu=true}){Text(when(titleSize){30f->"Small (current)";34f->"Medium";38f->"Large";44f->"Extra large";else->"Largest"})};DropdownMenu(expanded=titleSizeMenu,onDismissRequest={titleSizeMenu=false}){listOf(30f,34f,38f,44f,50f).forEachIndexed{i,v->DropdownMenuItem(text={Text(listOf("Small (current)","Medium","Large","Extra large","Largest")[i])},onClick={titleSize=v;titleSizeMenu=false})}}}
     }},confirmButton={TextButton(onClick={if(renameDraft.isNotBlank()&&renameDraft.trim()!=timeline.name)onRename(renameDraft.trim());prefs.edit().putFloat("title_size",titleSize).apply();dirty=true;saveStatus="Unsaved changes";showTitleOptions=false}){Text("Save")}},dismissButton={TextButton(onClick={showTitleOptions=false}){Text("Cancel")}})
 
-    if(showLeavePrompt) AlertDialog(onDismissRequest={showLeavePrompt=false},title={Text("Leave timeline?")},text={Text("Would you like to save before leaving?")},confirmButton={TextButton(onClick={saveNow();showLeavePrompt=false;onBack()}){Text("Save and leave")}},dismissButton={TextButton(onClick={showLeavePrompt=false;onBack()}){Text("Leave anyway")}})
 
     if (showSettings) AlertDialog(
         onDismissRequest = { showSettings = false },
