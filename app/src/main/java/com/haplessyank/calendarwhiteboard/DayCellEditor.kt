@@ -158,7 +158,8 @@ internal fun DayCellEditor(
         onClose()
     }
     fun requestClose() {
-        if (dirty) showUnsavedPrompt = true else onClose()
+        // Leaving day-cell edit mode always saves the current diary and photo list.
+        saveAndClose()
     }
 
     Dialog(
