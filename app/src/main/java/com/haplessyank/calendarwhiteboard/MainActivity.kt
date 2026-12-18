@@ -586,7 +586,8 @@ private fun CalendarWorkspace(
                             val eventRenderScale=when { scale<1.25f->1f; scale<2.4f->2f; scale<3f->3f; scale<=4f->4f; scale<=8f->8f; scale<=16f->16f; scale<=32f->32f; else->48f }
                             val eventStroke=6f/eventRenderScale.coerceAtLeast(1f).pow(.35f)
                             val eventLaneGap=maxOf(eventStroke*1.55f,5f/eventRenderScale.coerceAtLeast(1f).pow(.15f))
-                            val eventCellY=34f+(slot/7)*ch
+                            val eventDaySlot=(month.atDay(1).dayOfWeek.value%7)+day-1
+                            val eventCellY=34f+(eventDaySlot/7)*ch
                             val hitLane=activeEvents.mapIndexed{lane,event->lane to (eventCellY+ch-3.2f-lane*eventLaneGap)}
                                 .minByOrNull{ kotlin.math.abs(y-it.second) }
                             val hitEvent=hitLane?.takeIf{kotlin.math.abs(y-kotlin.math.second(kotlin.Pair(0,0f)))<0f}
