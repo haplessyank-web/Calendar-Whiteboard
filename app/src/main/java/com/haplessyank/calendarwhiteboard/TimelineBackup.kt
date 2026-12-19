@@ -319,7 +319,7 @@ internal object TimelineBackup {
             if (!editor.commit()) throw IllegalStateException("Timeline data could not be saved.")
             return BackupTimelineInfo(
                 newId, displayedName, imported.first, imported.last,
-                imported.columns, imported.color, System.currentTimeMillis()
+                imported.columns, imported.color, imported.lastEdited
             )
         } catch (error: Exception) {
             prefs.edit().clear().commit()
@@ -415,7 +415,7 @@ internal object TimelineBackup {
     }
 
     private fun safeName(value: String): String {
-        val cleaned = value.replace(Regex("[^A-Za-z0-9._ -]"), "_")
+        val cleaned = value.replace(Regex("[^A-Za-z0-9._ ()-]"), "_")
             .trim().trim('_', '.')
         return cleaned.take(80).ifBlank { "Timeline" }
     }
