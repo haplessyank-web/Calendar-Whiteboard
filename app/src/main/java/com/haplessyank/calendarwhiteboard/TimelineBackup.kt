@@ -394,7 +394,7 @@ internal object TimelineBackup {
             val uri = Uri.fromFile(file).toString()
             if (uri !in retained) runCatching { file.delete() }
         }
-        directory.listFiles()?.takeIf { it.isEmpty() }?.let { runCatching { it.delete() } }
+        directory.listFiles()?.takeIf { it.isEmpty() }?.let { runCatching { directory.delete() } }
     }
 
     private fun encodePreference(value: Any?): JSONObject = when (value) {
