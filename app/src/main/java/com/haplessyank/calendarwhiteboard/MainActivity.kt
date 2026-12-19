@@ -632,7 +632,8 @@ private fun CalendarWorkspace(
     val backupScope = rememberCoroutineScope()
     var backupNotice by remember { mutableStateOf<String?>(null) }
     var showBackupNotice by remember { mutableStateOf(false) }
-    val exportTimelineBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    val exportTimelineBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
         if (uri != null) {
             val descriptor = BackupTimelineInfo(timeline.id, timeline.name, timeline.first, timeline.last, timeline.columns, timeline.color, timeline.lastEdited)
             backupScope.launch {
