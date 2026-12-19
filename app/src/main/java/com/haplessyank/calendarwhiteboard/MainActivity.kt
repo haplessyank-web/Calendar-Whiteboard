@@ -562,19 +562,6 @@ private fun TimelineHome(
         confirmButton={TextButton(onClick={showBackupNotice=false}){Text("OK")}}
     )
 
-    if (pngExporting) AlertDialog(
-        onDismissRequest = { },
-        title = { Text("Exporting timeline PNG") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                LinearProgressIndicator(progress = { pngProgress / 100f }, modifier = Modifier.fillMaxWidth())
-                Text("$pngProgress%")
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { pngExportJob?.cancel() }) { Text("Cancel") }
-        }
-    )
 }
 private fun backupDocumentsUri(): Uri =
     DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
@@ -673,6 +660,24 @@ private fun CalendarWorkspace(
         }
     }
 
+
+    var scale by remember(timeline.id) { mutableFloatStateOf(1f) }
+    var offset by remember(timeline.id) { mutableStateOf(Offset.Zero) }
+    var selectedDateText by rememberSaveable(timeline.id) { mutableStateOf<String?>(null) }
+    val selectedDate = selectedDateText?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    var selectedMonthText by rememberSaveable(timeline.id) { mutableStateOf<String?>(null) }
+    val selectedMonth = selectedMonthText?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+    var columns by remember(timeline.id) { mutableIntStateOf(timeline.columns.coerceIn(1, 6)) }
+    val first = YearMonth.parse(timeline.first)
+    val last = YearMonth.parse(timeline.last)
+    val count = (((last.year - first.year) * 12) + last.monthValue - first.monthValue + 1).coerceIn(1, 240)
+    val holidayCache = remember(timeline.first,timeline.last) { (0 until count).flatMap { i -> val month=first.plusMonths(i.toLong()); (1..month.lengthOfMonth()).map { month.atDay(it) } }.associateWith { holidayLabels(it) } }
+    var noteDates by remember(timeline.id) { mutableStateOf(noteDateSet(prefs)) }
+    var noteContent by remember(timeline.id) { mutableStateOf(loadNoteContent(prefs)) }
+    var photoContent by remember(timeline.id) { mutableStateOf(loadPhotoContent(prefs)) }
+    var photoBitmaps by remember(timeline.id) { mutableStateOf<Map<LocalDate,Bitmap>>(emptyMap()) }
+    var photoIndexByDate by remember(timeline.id) { mutableStateOf<Map<LocalDate,Int>>(emptyMap()) }
+
     var pngExporting by remember { mutableStateOf(false) }
     var pngProgress by remember { mutableIntStateOf(0) }
     var pngExportJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -708,22 +713,6 @@ private fun CalendarWorkspace(
             }
         }
     }
-    var scale by remember(timeline.id) { mutableFloatStateOf(1f) }
-    var offset by remember(timeline.id) { mutableStateOf(Offset.Zero) }
-    var selectedDateText by rememberSaveable(timeline.id) { mutableStateOf<String?>(null) }
-    val selectedDate = selectedDateText?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    var selectedMonthText by rememberSaveable(timeline.id) { mutableStateOf<String?>(null) }
-    val selectedMonth = selectedMonthText?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
-    var columns by remember(timeline.id) { mutableIntStateOf(timeline.columns.coerceIn(1, 6)) }
-    val first = YearMonth.parse(timeline.first)
-    val last = YearMonth.parse(timeline.last)
-    val count = (((last.year - first.year) * 12) + last.monthValue - first.monthValue + 1).coerceIn(1, 240)
-    val holidayCache = remember(timeline.first,timeline.last) { (0 until count).flatMap { i -> val month=first.plusMonths(i.toLong()); (1..month.lengthOfMonth()).map { month.atDay(it) } }.associateWith { holidayLabels(it) } }
-    var noteDates by remember(timeline.id) { mutableStateOf(noteDateSet(prefs)) }
-    var noteContent by remember(timeline.id) { mutableStateOf(loadNoteContent(prefs)) }
-    var photoContent by remember(timeline.id) { mutableStateOf(loadPhotoContent(prefs)) }
-    var photoBitmaps by remember(timeline.id) { mutableStateOf<Map<LocalDate,Bitmap>>(emptyMap()) }
-    var photoIndexByDate by remember(timeline.id) { mutableStateOf<Map<LocalDate,Int>>(emptyMap()) }
     val monthRenderCache = remember(timeline.id) { MonthRenderCache() }
     var renderRevision by remember(timeline.id) { mutableIntStateOf(0) }
     var photoRefreshRequest by remember(timeline.id) { mutableStateOf<Pair<LocalDate,Int>?>(null) }
@@ -1368,6 +1357,20 @@ private fun CalendarWorkspace(
         title={Text("Backup")},
         text={Text(backupNotice ?: "")},
         confirmButton={TextButton(onClick={showBackupNotice=false}){Text("OK")}}
+    )
+
+    if (pngExporting) AlertDialog(
+        onDismissRequest = { },
+        title = { Text("Exporting timeline PNG") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LinearProgressIndicator(progress = { pngProgress / 100f }, modifier = Modifier.fillMaxWidth())
+                Text("$pngProgress%")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { pngExportJob?.cancel() }) { Text("Cancel") }
+        }
     )
     if(showDayOptions)AlertDialog(onDismissRequest={showDayOptions=false},title={Text("Day options — $selectedDate")},text={Column(verticalArrangement=Arrangement.spacedBy(9.dp)){Text("Date number decoration");Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("none","circle","triangle","square","star","hexagon").forEach{v->FilterChip(selected=dateShape==v,onClick={dateShape=v},label={Text(v.replaceFirstChar{it.uppercase()})})}};Text("Color");colors.chunked(7).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{col->Box(Modifier.size(25.dp).background(Color(col),RoundedCornerShape(50)).clickable{dateShapeColor=col},contentAlignment=Alignment.Center){if(dateShapeColor==col)Text("✓",color=Color.White)}}}};Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=dateShapeFill,onCheckedChange={dateShapeFill=it});Text("Solid fill (unchecked = outline)")}}},confirmButton={TextButton(onClick={selectedDate?.let{d->if(dateShape=="none")prefs.edit().remove("date_shape_$d").apply()else prefs.edit().putString("date_shape_$d",JSONObject().put("shape",dateShape).put("color",dateShapeColor).put("fill",dateShapeFill).toString()).apply()};dirty=true;saveStatus="Unsaved changes";showDayOptions=false}){Text("Save")}},dismissButton={TextButton(onClick={showDayOptions=false}){Text("Cancel")}})
 }
