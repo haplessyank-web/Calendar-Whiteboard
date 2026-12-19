@@ -388,7 +388,9 @@ internal object TimelineBackup {
                 val source = File(uri.path ?: return@runCatching value).canonicalFile
                 if (!source.path.startsWith(root.path + File.separator)) return@runCatching value
                 if (source.name.startsWith("${index}_")) return@runCatching value
-                val target = File(root, "${index}_${UUID.randomUUID()}.img")
+                val stablePhotoId = source.name.substringAfter("_").substringBeforeLast(".img")
+                    .takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+                val target = File(root, "${index}_${stablePhotoId}.img")
                 if (source.renameTo(target)) Uri.fromFile(target).toString() else value
             }.getOrDefault(value)
         }
