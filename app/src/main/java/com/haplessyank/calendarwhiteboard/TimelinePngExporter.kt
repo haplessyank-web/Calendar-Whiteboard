@@ -26,7 +26,6 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlinx.coroutines.ensureActive
 
 /**
  * A standalone flattened renderer. It deliberately does not use the live Canvas,
@@ -91,7 +90,7 @@ internal object TimelinePngExporter {
             }.getOrDefault(emptyList()).sortedBy { it.id }
 
             for (index in 0 until count) {
-                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                kotlinx.coroutines.yield()
                 val month=first.plusMonths(index.toLong())
                 val left=xMargin+(index%columns)*(mw+gap)
                 val top=yMargin+heading+(index/columns)*(mh+24f)
@@ -207,7 +206,7 @@ internal object TimelinePngExporter {
                             val width=(days*cw-4f).coerceAtLeast(5f)
                             eventTitlePaint.textSize=3.4f
                             while(eventTitlePaint.textSize>2.2f&&eventTitlePaint.measureText(event.title)>width-2f)eventTitlePaint.textSize-=.2f
-                            val label=TextUtils.ellipsize(event.title,eventTitlePaint,(width-2f).coerceAtLeast(2f),TextUtils.TruncateAt.END).toString()
+                            val label=TextUtils.ellipsize(event.title,TextPaint(eventTitlePaint),(width-2f).coerceAtLeast(2f),TextUtils.TruncateAt.END).toString()
                             canvas.drawText(label,x+days*cw/2f,y+ch-3.2f-lane*laneGap+eventTitlePaint.textSize*.34f,eventTitlePaint)
                         }
                     }
