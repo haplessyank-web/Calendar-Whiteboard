@@ -546,7 +546,7 @@ private fun TimelineHome(
     }){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={confirmDelete=null}){Text("Cancel")}})
     if(showSettings) AlertDialog(
         onDismissRequest={showSettings=false},
-        title={Row(verticalAlignment=Alignment.CenterVertically){Text("Settings",fontWeight=FontWeight.SemiBold);Spacer(Modifier.weight(1f));Button(onClick={homePrefs.edit().putString("app_theme",themeChoice).commit();showSettings=false;context.findActivity()?.finish()},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E),contentColor=Color.White),contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){Text("Save and exit app",fontSize=11.sp,maxLines=1)}}},
+        title={Row(verticalAlignment=Alignment.CenterVertically){Text("Settings",fontWeight=FontWeight.SemiBold);Spacer(Modifier.weight(1f));Button(onClick={context.getSharedPreferences("calendar_home",Context.MODE_PRIVATE).edit().putString("app_theme",themeChoice).commit();showSettings=false;context.findActivity()?.finish()},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E),contentColor=Color.White),contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){Text("Save and exit app",fontSize=11.sp,maxLines=1)}}},
         text={
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Text("App theme")
