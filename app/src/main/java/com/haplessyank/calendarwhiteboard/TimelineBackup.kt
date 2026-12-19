@@ -118,8 +118,20 @@ internal object TimelineBackup {
                             if (uriText.isBlank()) continue
                             val entryName = "photos/$timelineIndex/$date/$photoIndex.bin"
                             val uri = Uri.parse(uriText)
-                            val photoStream = context.contentResolver.openInputStream(uri)
-                                ?: throw IllegalStateException("A photo for $date could not be opened. No backup was created.")
+                            val photoId = if (uri.scheme == "file") {
+                                File(uri.path ?: "").nameWithoutExtension
+                            } else {
+                                "photo-${photoIndex + 1}"
+                            }
+                            val photoStream = try {
+                                context.contentResolver.openInputStream(uri)
+                                    ?: throw IllegalStateException("The photo stream could not be opened.")
+                            } catch (error: Exception) {
+                                throw IllegalStateException(
+                                    "Backup stopped: timeline \"${timeline.name}\", date $date, photo ${photoIndex + 1} (ID $photoId) could not be read. No backup was created and the original timeline was not changed. ${error.message ?: "The photo file may be missing."}",
+                                    error
+                                )
+                            }
                             zip.putNextEntry(ZipEntry(entryName))
                             photoStream.use { it.copyTo(zip) }
                             zip.closeEntry()
@@ -372,39 +384,17 @@ internal object TimelineBackup {
         }
     }
 
-    fun normalizePrivatePhotoNames(
-        context: Context,
-        timelineId: String,
-        date: String,
-        uris: List<String>
-    ): List<String> {
-        val directory = File(context.filesDir, "timeline_photos/$timelineId/$date")
-        if (!directory.exists()) directory.mkdirs()
-        val root = directory.canonicalFile
-        return uris.mapIndexed { index, value ->
-            runCatching {
-                val uri = Uri.parse(value)
-                if (uri.scheme != "file") return@runCatching value
-                val source = File(uri.path ?: return@runCatching value).canonicalFile
-                if (!source.path.startsWith(root.path + File.separator)) return@runCatching value
-                if (source.name.startsWith("${index}_")) return@runCatching value
-                val stablePhotoId = source.name.substringAfter("_").substringBeforeLast(".img")
-                    .takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
-                val target = File(root, "${index}_${stablePhotoId}.img")
-                if (source.renameTo(target)) Uri.fromFile(target).toString() else value
-            }.getOrDefault(value)
-        }
-    }
-
     fun cleanupDatePhotos(context: Context, timelineId: String, date: String, retainedUris: List<String>) {
-        val directory = File(context.filesDir, "timeline_photos/$timelineId/$date").canonicalFile
-        if (!directory.isDirectory) return
+        val timelineRoot = File(context.filesDir, "timeline_photos/$timelineId").canonicalFile
+        val directory = File(timelineRoot, date).canonicalFile
+        // Refuse malformed paths or links that would escape this timeline's private folder.
+        if (!directory.path.startsWith(timelineRoot.path + File.separator) || !directory.isDirectory) return
         val retained = retainedUris.toSet()
         directory.listFiles()?.forEach { file ->
             val uri = Uri.fromFile(file).toString()
-            if (uri !in retained) file.delete()
+            if (uri !in retained) runCatching { file.delete() }
         }
-        directory.listFiles()?.takeIf { it.isEmpty() }?.let { directory.delete() }
+        directory.listFiles()?.takeIf { it.isEmpty() }?.let { runCatching { it.delete() } }
     }
 
     private fun encodePreference(value: Any?): JSONObject = when (value) {
