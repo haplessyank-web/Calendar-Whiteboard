@@ -118,7 +118,7 @@ private class MonthRenderCache {
         pictures.clear()
     }
 }
-private data class Timeline(val id: String, val name: String, val first: String, val last: String, val columns: Int, val color: Int = 0xFF7350B4.toInt(), val lastEdited: Long = System.currentTimeMillis())
+private data class Timeline(val id: String, val name: String, val first: String, val last: String, val columns: Int, val color: Int = 0xFF7350B4.toInt(), val lastEdited: Long = System.currentTimeMillis(), val createdAt: Long? = id.toLongOrNull())
 private fun uniqueTimelineId(existing: List<Timeline>): String {
     val used = existing.map { it.id }.toHashSet()
     var candidate = System.currentTimeMillis()
@@ -479,7 +479,7 @@ private fun TimelineHome(
     if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},title={Text("Edit Timeline")},text={
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true)
-            Text(formatCreated(editTarget?.id ?: "", editTarget?.lastEdited ?: 0L),fontSize=12.sp,color=Color.Gray)
+            Text(formatCreated(editTarget?.createdAt),fontSize=12.sp,color=Color.Gray)
             Text(formatEdited(editTarget?.lastEdited ?: 0L),fontSize=12.sp,color=Color.Gray)
             Text("Tile color",fontSize=13.sp,color=Color.Gray)
             Column(verticalArrangement=Arrangement.spacedBy(6.dp)){palette.chunked(6).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){row.forEach{color->Box(Modifier.size(29.dp).background(Color(color),RoundedCornerShape(50.dp)).clickable{editColor=color},contentAlignment=Alignment.Center){if(editColor==color)Text("✓",color=Color.White)}}}}}
@@ -623,10 +623,10 @@ private fun formatEdited(millis: Long): String {
     return "Edited $d\n$t"
 }
 
-private fun formatCreated(id: String, fallback: Long): String {
-    val created = id.toLongOrNull()?.takeIf { it > 0L } ?: fallback
-    val d=java.text.SimpleDateFormat("MMM d, yyyy",Locale.getDefault()).format(java.util.Date(created))
-    val t=java.text.SimpleDateFormat("h:mm a",Locale.getDefault()).format(java.util.Date(created))
+private fun formatCreated(createdAt: Long?): String {
+    if (createdAt == null || createdAt <= 0L) return "Creation date unavailable"
+    val d=java.text.SimpleDateFormat("MMM d, yyyy",Locale.getDefault()).format(java.util.Date(createdAt))
+    val t=java.text.SimpleDateFormat("h:mm a",Locale.getDefault()).format(java.util.Date(createdAt))
     return "Created $d\n$t"
 }
 
@@ -1399,7 +1399,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
     val home = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE)
     val saved = home.getString("timelines", null)
     if (!saved.isNullOrBlank()) {
-        var existing=runCatching { val a=JSONArray(saved);(0 until a.length()).map { i -> val o=a.getJSONObject(i);Timeline(o.getString("id"),o.getString("name"),o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis())) } }.getOrDefault(emptyList())
+        var existing=runCatching { val a=JSONArray(saved);(0 until a.length()).map { i -> val o=a.getJSONObject(i);val id=o.getString("id");Timeline(id,o.getString("name"),o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis()),if(o.has("createdAt"))o.optLong("createdAt") else id.toLongOrNull()) } }.getOrDefault(emptyList())
         if(!home.getBoolean("stress_showcase_24m_v1",false)) {
             if(existing.none{it.id=="stress24"}) {
                 seedStressShowcaseData(context,"stress24")
@@ -1467,7 +1467,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
 
 private fun saveTimelines(prefs: android.content.SharedPreferences, items: List<Timeline>) {
     val a = JSONArray()
-    items.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("first", it.first).put("last", it.last).put("columns",it.columns).put("color",it.color).put("lastEdited",it.lastEdited)) }
+    items.forEach { val o=JSONObject().put("id", it.id).put("name", it.name).put("first", it.first).put("last", it.last).put("columns",it.columns).put("color",it.color).put("lastEdited",it.lastEdited);if(it.createdAt!=null)o.put("createdAt",it.createdAt);a.put(o) }
     prefs.edit().putString("timelines", a.toString()).apply()
 }
 
