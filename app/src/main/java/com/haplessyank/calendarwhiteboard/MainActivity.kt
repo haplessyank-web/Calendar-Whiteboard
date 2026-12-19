@@ -355,11 +355,11 @@ private fun TimelineHome(
     var confirmDelete by remember { mutableStateOf<Timeline?>(null) }
     val palette = listOf(0xFF7350B4.toInt(),0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFFFFC857.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFFFFCDD2.toInt(),0xFFFFE0B2.toInt(),0xFFFFF9C4.toInt(),0xFFDCEDC8.toInt(),0xFFB2DFDB.toInt(),0xFFB3E5FC.toInt(),0xFFC5CAE9.toInt(),0xFFE1BEE7.toInt(),0xFFF8BBD0.toInt())
     val createRangeCount = if (wholeYear) {
-        if (yearInput.toIntOrNull()?.let { it in 2000..2100 } == true) 12 else 1
+        if (yearInput.toIntOrNull()?.let { it in 1..9999 } == true) 12 else 1
     } else {
         val a = runCatching { YearMonth.parse(first.trim()) }.getOrNull()
         val b = runCatching { YearMonth.parse(last.trim()) }.getOrNull()
-        if (a != null && b != null && a.year in 2000..2100 && b.year in 2000..2100 && !b.isBefore(a)) ((b.year-a.year)*12+b.monthValue-a.monthValue+1).coerceAtLeast(1) else 1
+        if (a != null && b != null && a.year in 1..9999 && b.year in 1..9999 && !b.isBefore(a)) ((b.year-a.year)*12+b.monthValue-a.monthValue+1).coerceAtLeast(1) else 1
     }
     val maxCreateColumns = createRangeCount.coerceAtMost(6)
     LaunchedEffect(maxCreateColumns) { if (columns > maxCreateColumns) columns = maxCreateColumns }
@@ -470,11 +470,11 @@ private fun TimelineHome(
             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
         }
     },confirmButton={TextButton(onClick={
-        val y=yearInput.toIntOrNull()?.takeIf{it in 2000..2100}
+        val y=yearInput.toIntOrNull()?.takeIf{it in 1..9999}
         val a:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,1)}else runCatching{YearMonth.parse(first.trim())}.getOrNull()
         val b:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,12)}else runCatching{YearMonth.parse(last.trim())}.getOrNull()
         val count=if(a!=null&&b!=null)(b.year-a.year)*12+b.monthValue-a.monthValue+1 else 0
-        when {name.isBlank()->error="Please give this timeline a name.";a==null||b==null||b.isBefore(a)->error=if(wholeYear)"Enter a year from 2000 to 2100." else "Enter a valid date range using YYYY-MM.";a.year !in 2000..2100 || b.year !in 2000..2100->error="Timeline dates must be between January 2000 and December 2100.";count>240->error="A timeline can contain up to 240 months (20 years).";else->{onCreate(name.trim(),a,b,columns,createColor);showCreate=false}}
+        when {name.isBlank()->error="Please give this timeline a name.";a==null||b==null||b.isBefore(a)->error=if(wholeYear)"Enter a year from 0001 to 9999." else "Enter a valid date range using YYYY-MM.";a.year !in 1..9999 || b.year !in 1..9999->error="Timeline dates must be between January 0001 and December 9999.";count>240->error="A timeline can contain up to 240 months (20 years).";else->{onCreate(name.trim(),a,b,columns,createColor);showCreate=false}}
     }){Text("Create")}},dismissButton={TextButton(onClick={showCreate=false}){Text("Cancel")}})
     if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},title={Text("Edit Timeline")},text={
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -1551,13 +1551,11 @@ private fun easterSunday(year:Int):LocalDate {
     val a=year%19;val b=year/100;val c=year%100;val d=b/4;val e=b%4;val f=(b+8)/25;val g=(b-f+1)/3;val h=(19*a+b-d-g+15)%30;val i=c/4;val k=c%4;val l=(32+2*e+2*i-h-k)%7;val m=(a+11*h+22*l)/451;val month=(h+l-7*m+114)/31;val day=(h+l-7*m+114)%31+1
     return LocalDate.of(year,month,day)
 }
-private fun observedDate(date:LocalDate)=when(date.dayOfWeek){DayOfWeek.SATURDAY->date.minusDays(1);DayOfWeek.SUNDAY->date.plusDays(1);else->date}
 private fun nthWeekday(year:Int,month:Int,day:DayOfWeek,n:Int)=LocalDate.of(year,month,1).with(TemporalAdjusters.dayOfWeekInMonth(n,day))
 private fun lastWeekday(year:Int,month:Int,day:DayOfWeek)=LocalDate.of(year,month,1).with(TemporalAdjusters.lastInMonth(day))
 
 /** Meeus' offline equinox/solstice calculation, converted from Terrestrial Time
- * to UTC and then to the device's local calendar date. Valid for this app's
- * 2000–2100 calendar range. */
+ * to UTC and then to the device's local calendar date. */
 private val astronomicalSeasonCache = java.util.concurrent.ConcurrentHashMap<Int,List<LocalDate>>()
 private fun astronomicalSeasonDates(year:Int):List<LocalDate> = astronomicalSeasonCache.computeIfAbsent(year) {
     val y=(year-2000)/1000.0
@@ -1589,13 +1587,12 @@ private fun astronomicalSeasonDates(year:Int):List<LocalDate> = astronomicalSeas
     }
 }
 internal fun holidayLabels(date:LocalDate):List<String> {
-    if (date.year !in 2000..2100) return emptyList()
     val y=date.year;val easter=easterSunday(y);val seasons=astronomicalSeasonDates(y)
     val holidays=mutableListOf<Pair<LocalDate,String>>()
-    holidays.add(observedDate(LocalDate.of(y,1,1)) to "🎆 New Year’s Day")
-    if(y>=2021) holidays.add(observedDate(LocalDate.of(y,6,19)) to "🕊️ Juneteenth")
+    holidays.add(LocalDate.of(y,1,1) to "🎆 New Year’s Day")
+    if(y>=2021) holidays.add(LocalDate.of(y,6,19) to "🕊️ Juneteenth")
     holidays.add(LocalDate.of(y,7,4) to "🇺🇸 Independence Day")
-    holidays.add(observedDate(LocalDate.of(y,11,11)) to "🎖️ Veterans Day")
+    holidays.add(LocalDate.of(y,11,11) to "🎖️ Veterans Day")
     holidays.add(LocalDate.of(y,12,25) to "🎄 Christmas Day")
     holidays.add(nthWeekday(y,1,DayOfWeek.MONDAY,3) to "🕊️ Martin Luther King Jr. Day")
     holidays.add(nthWeekday(y,2,DayOfWeek.MONDAY,3) to "🏛️ Presidents’ Day")
