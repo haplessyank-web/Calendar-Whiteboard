@@ -53,20 +53,29 @@ internal object TimelinePngExporter {
         val boardHeight=heading+rows*(mh+24f)-24f
         val logicalWidth=2f*xMargin+boardWidth
         val logicalHeight=2f*yMargin+boardHeight
-        // Higher-density output for legible text across long timelines.
-        // RGB_565 halves working memory; a bounded full image avoids risking an OOM
-        // on older tablets while providing roughly 4x logical rendering density.
-        val scale=min(4.5f, min(24000f/max(logicalWidth,logicalHeight), kotlin.math.sqrt(80_000_000f/(logicalWidth*logicalHeight))))
-            .coerceAtLeast(0.35f)
-        val width=(logicalWidth*scale).roundToInt().coerceAtLeast(1)
-        val height=(logicalHeight*scale).roundToInt().coerceAtLeast(1)
-        val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.RGB_565)
+        // Render at twice the previous linear resolution. Horizontal strips keep
+        // working memory bounded independently of the final PNG dimensions.
+        val scale = min(8f, 30000f / max(logicalWidth, logicalHeight)).coerceAtLeast(0.35f)
+        val width = (logicalWidth * scale).roundToInt().coerceAtLeast(1)
+        val height = (logicalHeight * scale).roundToInt().coerceAtLeast(1)
+        val bandHeight = 1024
+        val bandCount = (height + bandHeight - 1) / bandHeight
+        val dark = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE).getString("app_theme","dark") != "light"
         try {
-            val dark = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE).getString("app_theme","dark") != "light"
-            val canvas=Canvas(bitmap)
-            canvas.drawColor(if(dark) android.graphics.Color.rgb(85,88,93) else android.graphics.Color.WHITE)
-            canvas.save()
-            canvas.scale(scale,scale)
+            context.contentResolver.openOutputStream(destination, "w")?.use { output ->
+                val png = StreamingPngWriter(output, 100L * 1024L * 1024L)
+                png.begin(width, height)
+                for (bandIndex in 0 until bandCount) {
+                    kotlinx.coroutines.yield()
+                    val bandTop = bandIndex * bandHeight
+                    val thisBandHeight = min(bandHeight, height - bandTop)
+                    val bitmap = Bitmap.createBitmap(width, thisBandHeight, Bitmap.Config.RGB_565)
+                    try {
+                        val canvas = Canvas(bitmap)
+                        canvas.drawColor(if(dark) android.graphics.Color.rgb(85,88,93) else android.graphics.Color.WHITE)
+                        canvas.save()
+                        canvas.scale(scale, scale)
+                        canvas.translate(0f, -bandTop / scale)
             val fg=if(dark) android.graphics.Color.WHITE else android.graphics.Color.BLACK
             val titleSize=prefs.getFloat("title_size",30f)
             val title=Paint(3).apply { color=fg; textSize=titleSize; textAlign=Paint.Align.CENTER; typeface=android.graphics.Typeface.create("serif",0) }
@@ -212,18 +221,18 @@ internal object TimelinePngExporter {
                         }
                     }
                 }
-                onProgress(((index+1)*90/count).coerceIn(1,90))
+                onProgress((bandIndex * 90 / bandCount + (index + 1) * 90 / count / bandCount).coerceIn(1,90))
             }
-            canvas.restore()
-            kotlinx.coroutines.yield()
-            onProgress(94)
-            context.contentResolver.openOutputStream(destination,"w")?.use { output ->
-                if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,output)) error("PNG encoding failed.")
-                output.flush()
+                        canvas.restore()
+                        png.writeStrip(bitmap)
+                    } finally {
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                    }
+                    onProgress((94 + ((bandIndex + 1) * 5 / bandCount)).coerceAtMost(99))
+                }
+                png.finish()
+                onProgress(100)
             } ?: error("The selected destination could not be opened.")
-            onProgress(100)
-        } finally {
-            if(!bitmap.isRecycled) bitmap.recycle()
         }
     }
 
