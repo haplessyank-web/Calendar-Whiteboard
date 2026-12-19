@@ -613,7 +613,7 @@ private fun TimelineHome(
 
     if(showBackupNotice) AlertDialog(
         onDismissRequest={showBackupNotice=false},
-        title={Text("Backup")},
+        title={Text(if(backupNotice?.startsWith("Import")==true) "Import report" else "Backup")},
         text={Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState())){Text(backupNotice ?: "")}},
         confirmButton={TextButton(onClick={showBackupNotice=false}){Text("OK")}}
     )
@@ -1360,7 +1360,7 @@ private fun CalendarWorkspace(
 
     if (showSettings) AlertDialog(
         onDismissRequest = { showSettings = false },
-        title = { Row(verticalAlignment=Alignment.CenterVertically){Text("Calendar Settings",fontWeight=FontWeight.SemiBold);Spacer(Modifier.weight(1f));Button(onClick={val n=cfgCols.toIntOrNull();if(n!=null&&n in 1..6){onThemeChange(themeChoice);columns=n;prefs.edit().putInt("months_per_row",n).commit();onColumnsChanged(n);offset=Offset.Zero;scale=1f;saveNow();context.findActivity()?.finish()}},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E),contentColor=Color.White),contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){Text("Save and exit app",fontSize=11.sp,maxLines=1)}} },
+        title = { Row(verticalAlignment=Alignment.CenterVertically){Text("Calendar Settings",fontWeight=FontWeight.SemiBold);Spacer(Modifier.weight(1f));Button(onClick={val n=cfgCols.toIntOrNull();if(n!=null&&n in 1..6){onThemeChange(themeChoice);if(n!=columns){columns=n;prefs.edit().putInt("months_per_row",n).commit();onColumnsChanged(n);offset=Offset.Zero;scale=1f};saveNow();context.findActivity()?.finish()}},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E),contentColor=Color.White),contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){Text("Save and exit app",fontSize=11.sp,maxLines=1)}} },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("App theme")
@@ -1394,10 +1394,13 @@ private fun CalendarWorkspace(
             val n = cfgCols.toIntOrNull()
             if (n != null && n in 1..6) {
                 onThemeChange(themeChoice)
-                columns = n
-                prefs.edit().putInt("months_per_row", n).apply()
-                onColumnsChanged(n)
-                offset = Offset.Zero; scale = 1f; showSettings = false
+                if(n != columns) {
+                    columns = n
+                    prefs.edit().putInt("months_per_row", n).apply()
+                    onColumnsChanged(n)
+                    offset = Offset.Zero; scale = 1f
+                }
+                showSettings = false
             }
         }) { Text("Save") } },
         dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Cancel") } }
@@ -1460,7 +1463,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
     val home = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE)
     val saved = home.getString("timelines", null)
     if (!saved.isNullOrBlank()) {
-        var existing=runCatching { val a=JSONArray(saved);(0 until a.length()).map { i -> val o=a.getJSONObject(i);val id=o.getString("id");Timeline(id,o.getString("name"),o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis()),if(o.has("createdAt"))o.optLong("createdAt") else id.toLongOrNull(),if(o.has("importedAt"))o.optLong("importedAt") else null) } }.getOrDefault(emptyList())
+        var existing=runCatching { val a=JSONArray(saved);(0 until a.length()).map { i -> val o=a.getJSONObject(i);val id=o.getString("id");val name=o.getString("name");val legacyImported=name.endsWith(" (B)")&&!o.has("importedAt");Timeline(id,name,o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis()),if(legacyImported)null else if(o.has("createdAt"))o.optLong("createdAt") else id.toLongOrNull(),if(o.has("importedAt"))o.optLong("importedAt") else if(legacyImported)id.toLongOrNull() else null) } }.getOrDefault(emptyList())
         if(!home.getBoolean("stress_showcase_24m_v1",false)) {
             if(existing.none{it.id=="stress24"}) {
                 seedStressShowcaseData(context,"stress24")
