@@ -26,6 +26,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.ensureActive
 
 /**
  * A standalone flattened renderer. It deliberately does not use the live Canvas,
@@ -38,6 +39,7 @@ internal object TimelinePngExporter {
         context: Context,
         timeline: ExportTimeline,
         destination: Uri,
+        selectedPhotos: Map<String, Int>,
         onProgress: (Int) -> Unit
     ) {
         val prefs = context.getSharedPreferences("timeline_data_${timeline.id}", Context.MODE_PRIVATE)
@@ -60,11 +62,11 @@ internal object TimelinePngExporter {
         val height=(logicalHeight*scale).roundToInt().coerceAtLeast(1)
         val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
         try {
+            val dark = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE).getString("app_theme","dark") != "light"
             val canvas=Canvas(bitmap)
-            canvas.drawColor(if(prefs.getString("app_theme","dark")=="light") android.graphics.Color.WHITE else android.graphics.Color.rgb(85,88,93))
+            canvas.drawColor(if(dark) android.graphics.Color.rgb(85,88,93) else android.graphics.Color.WHITE)
             canvas.save()
             canvas.scale(scale,scale)
-            val dark = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE).getString("app_theme","dark") != "light"
             val fg=if(dark) android.graphics.Color.WHITE else android.graphics.Color.BLACK
             val titleSize=prefs.getFloat("title_size",30f)
             val title=Paint(3).apply { color=fg; textSize=titleSize; textAlign=Paint.Align.CENTER; typeface=android.graphics.Typeface.create("serif",0) }
@@ -149,7 +151,8 @@ internal object TimelinePngExporter {
                     val contentTop=y+max(13f,max(shapeBottom+1.5f,(if(holidayRows==0)0f else holidayRows*5.3f)+4f))
                     val contentBottom=y+diaryBottom
                     val uris=runCatching{val a=JSONArray(prefs.getString("photos_$date","[]")?:"[]");(0 until a.length()).map{a.optString(it)}}.getOrDefault(emptyList())
-                    val photoUri=uris.firstOrNull()
+                    val photoIndex=(selectedPhotos[date.toString()] ?: 0).coerceIn(0,(uris.size-1).coerceAtLeast(0))
+                    val photoUri=uris.getOrNull(photoIndex)
                     if(!photoUri.isNullOrBlank()&&contentBottom>contentTop+3f) {
                         val photo=runCatching {
                             val uri=Uri.parse(photoUri)
