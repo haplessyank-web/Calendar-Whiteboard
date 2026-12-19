@@ -313,7 +313,7 @@ internal object TimelineBackup {
                 if (!dateDir.exists() && !dateDir.mkdirs()) {
                     throw IllegalStateException("Unable to prepare photo storage for ${photo.date}.")
                 }
-                val target = File(dateDir, "${photo.index}_${UUID.randomUUID()}.img")
+                val target = File(dateDir, "${UUID.randomUUID()}.img")
                 FileInputStream(File(imported.stagingRoot, photo.entry)).use { source ->
                     FileOutputStream(target).use { destination -> source.copyTo(destination) }
                 }
