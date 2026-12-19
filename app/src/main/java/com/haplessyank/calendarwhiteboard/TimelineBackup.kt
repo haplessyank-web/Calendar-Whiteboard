@@ -353,6 +353,28 @@ internal object TimelineBackup {
         }
     }
 
+    fun normalizePrivatePhotoNames(
+        context: Context,
+        timelineId: String,
+        date: String,
+        uris: List<String>
+    ): List<String> {
+        val directory = File(context.filesDir, "timeline_photos/$timelineId/$date")
+        if (!directory.exists()) directory.mkdirs()
+        val root = directory.canonicalFile
+        return uris.mapIndexed { index, value ->
+            runCatching {
+                val uri = Uri.parse(value)
+                if (uri.scheme != "file") return@runCatching value
+                val source = File(uri.path ?: return@runCatching value).canonicalFile
+                if (!source.path.startsWith(root.path + File.separator)) return@runCatching value
+                if (source.name.startsWith("${index}_")) return@runCatching value
+                val target = File(root, "${index}_${UUID.randomUUID()}.img")
+                if (source.renameTo(target)) Uri.fromFile(target).toString() else value
+            }.getOrDefault(value)
+        }
+    }
+
     fun cleanupDatePhotos(context: Context, timelineId: String, date: String, retainedUris: List<String>) {
         val directory = File(context.filesDir, "timeline_photos/$timelineId/$date").canonicalFile
         if (!directory.isDirectory) return
