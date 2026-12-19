@@ -1,6 +1,7 @@
 package com.haplessyank.calendarwhiteboard
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
@@ -131,6 +132,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { MaterialTheme { Surface(Modifier.fillMaxSize(), color = Color.White) { AppRoot() } } }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
     }
 }
 
@@ -334,8 +339,8 @@ private fun TimelineHome(
     var themeChoice by remember { mutableStateOf(appTheme) }
     var editTarget by remember { mutableStateOf<Timeline?>(null) }
     var name by remember { mutableStateOf("") }
-    var first by remember { mutableStateOf("2026-01") }
-    var last by remember { mutableStateOf("2026-12") }
+    var first by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("2026-01")) }
+    var last by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("2026-12")) }
     var wholeYear by remember { mutableStateOf(false) }
     var yearInput by remember { mutableStateOf("2026") }
     var sortMode by remember { mutableStateOf(context.getSharedPreferences("calendar_home",Context.MODE_PRIVATE).getString("timeline_sort","manual") ?: "manual") }
@@ -349,15 +354,18 @@ private fun TimelineHome(
     var columns by remember { mutableIntStateOf(3) }
     var createColor by remember { mutableIntStateOf(0xFF7350B4.toInt()) }
     var error by remember { mutableStateOf("") }
+    var showCreateValidation by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf("") }
     var editColor by remember { mutableIntStateOf(0xFF7350B4.toInt()) }
+    var showEditValidation by remember { mutableStateOf(false) }
+    var editValidationField by remember { mutableStateOf("Timeline title") }
     var confirmDelete by remember { mutableStateOf<Timeline?>(null) }
     val palette = listOf(0xFF7350B4.toInt(),0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFFFFC857.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFFFFCDD2.toInt(),0xFFFFE0B2.toInt(),0xFFFFF9C4.toInt(),0xFFDCEDC8.toInt(),0xFFB2DFDB.toInt(),0xFFB3E5FC.toInt(),0xFFC5CAE9.toInt(),0xFFE1BEE7.toInt(),0xFFF8BBD0.toInt())
     val createRangeCount = if (wholeYear) {
         if (yearInput.toIntOrNull()?.let { it in 1..9999 } == true) 12 else 1
     } else {
-        val a = runCatching { YearMonth.parse(first.trim()) }.getOrNull()
-        val b = runCatching { YearMonth.parse(last.trim()) }.getOrNull()
+        val a = runCatching { YearMonth.parse(first.text.trim()) }.getOrNull()
+        val b = runCatching { YearMonth.parse(last.text.trim()) }.getOrNull()
         if (a != null && b != null && a.year in 1..9999 && b.year in 1..9999 && !b.isBefore(a)) ((b.year-a.year)*12+b.monthValue-a.monthValue+1).coerceAtLeast(1) else 1
     }
     val maxCreateColumns = createRangeCount.coerceAtMost(6)
@@ -462,7 +470,7 @@ private fun TimelineHome(
             OutlinedTextField(name,{name=it},label={Text("Timeline name")},singleLine=true)
             Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=wholeYear,onCheckedChange={wholeYear=it});Text("Create whole year")}
             if(wholeYear) OutlinedTextField(yearInput,{yearInput=it.filter{ch->ch.isDigit()}.take(4)},label={Text("Year (YYYY)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
-            else { OutlinedTextField(first,{first=formatMonthDigits(it)},label={Text("First month (YYYY-MM)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(last,{last=formatMonthDigits(it)},label={Text("Last month (YYYY-MM)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number)) }
+            else { OutlinedTextField(first,{first=monthFieldChange(it)},label={Text("First month (YYYY-MM)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(last,{last=monthFieldChange(it)},label={Text("Last month (YYYY-MM)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number)) }
             Text("Timeline color",fontSize=13.sp,color=Color.Gray)
             Column(verticalArrangement=Arrangement.spacedBy(6.dp)){palette.chunked(6).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){row.forEach{color->Box(Modifier.size(29.dp).background(Color(color),RoundedCornerShape(50.dp)).clickable{createColor=color},contentAlignment=Alignment.Center){if(createColor==color)Text("✓",color=Color.White)}}}}}
             Text("Months per row",fontSize=13.sp,color=Color.Gray)
@@ -474,10 +482,21 @@ private fun TimelineHome(
         val a:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,1)}else runCatching{YearMonth.parse(first.trim())}.getOrNull()
         val b:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,12)}else runCatching{YearMonth.parse(last.trim())}.getOrNull()
         val count=if(a!=null&&b!=null)(b.year-a.year)*12+b.monthValue-a.monthValue+1 else 0
-        when {name.isBlank()->error="Please give this timeline a name.";a==null||b==null||b.isBefore(a)->error=if(wholeYear)"Enter a year from 0001 to 9999." else "Enter a valid date range using YYYY-MM.";a.year !in 1..9999 || b.year !in 1..9999->error="Timeline dates must be between January 0001 and December 9999.";count>24->error="A timeline can contain up to 24 months (2 years).";else->{onCreate(name.trim(),a,b,columns,createColor);showCreate=false}}
+        error = when {
+            name.isBlank() -> "Timeline name is required. Please enter a name."
+            wholeYear && y == null -> "Year is invalid. Enter a four-digit year from 0001 to 9999."
+            !wholeYear && a == null -> "First month is invalid. Enter a valid month using YYYY-MM."
+            !wholeYear && b == null -> "Last month is invalid. Enter a valid month using YYYY-MM."
+            a == null || b == null || b.isBefore(a) -> "The date range is invalid. The last month must not be earlier than the first month."
+            a.year !in 1..9999 || b.year !in 1..9999 -> "Timeline dates must be between January 0001 and December 9999."
+            count > 24 -> "A timeline can contain up to 24 months (2 years)."
+            else -> ""
+        }
+        if(error.isNotBlank()) showCreateValidation=true else {onCreate(name.trim(),a!!,b!!,columns,createColor);showCreate=false}
     }){Text("Create")}},dismissButton={TextButton(onClick={showCreate=false}){Text("Cancel")}})
+    if(showCreateValidation) AlertDialog(onDismissRequest={showCreateValidation=false},title={Text("Check required information")},text={Text(error)},confirmButton={TextButton(onClick={showCreateValidation=false}){Text("OK")}})
     if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},title={Text("Edit Timeline")},text={
-        Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true)
             Text(formatCreated(editTarget?.createdAt),fontSize=12.sp,color=Color.Gray)
             Text(formatEdited(editTarget?.lastEdited ?: 0L),fontSize=12.sp,color=Color.Gray)
@@ -485,7 +504,12 @@ private fun TimelineHome(
             Column(verticalArrangement=Arrangement.spacedBy(6.dp)){palette.chunked(6).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){row.forEach{color->Box(Modifier.size(29.dp).background(Color(color),RoundedCornerShape(50.dp)).clickable{editColor=color},contentAlignment=Alignment.Center){if(editColor==color)Text("✓",color=Color.White)}}}}}
             TextButton(onClick={confirmDelete=editTarget;editTarget=null}) { Text("🗑 Delete timeline",color=MaterialTheme.colorScheme.error) }
         }
-    },confirmButton={TextButton(onClick={val target=editTarget;if(target!=null&&editName.isNotBlank())onUpdate(target.copy(name=editName.trim(),color=editColor,lastEdited=System.currentTimeMillis()));editTarget=null}){Text("Save")}},dismissButton={TextButton(onClick={editTarget=null}){Text("Cancel")}})
+    },confirmButton={TextButton(onClick={
+        val target=editTarget
+        if(target!=null&&editName.isNotBlank()){onUpdate(target.copy(name=editName.trim(),color=editColor,lastEdited=System.currentTimeMillis()));editTarget=null}
+        else {editValidationField="Timeline title";showEditValidation=true}
+    }){Text("Save")}},dismissButton={TextButton(onClick={editTarget=null}){Text("Cancel")}})
+    if(showEditValidation) AlertDialog(onDismissRequest={showEditValidation=false},title={Text("Invalid field")},text={Text("$editValidationField is blank. Enter a value before saving. Choose Continue editing to return to the form and correct it.")},confirmButton={TextButton(onClick={showEditValidation=false}){Text("Continue editing")}},dismissButton={TextButton(onClick={showEditValidation=false;editTarget=null}){Text("Cancel edit")}})
     if(confirmDelete!=null) AlertDialog(onDismissRequest={confirmDelete=null},title={Text("Delete timeline?")},text={Text("Delete “${confirmDelete?.name}” and all its diary entries, photos, and events? This cannot be undone.")},confirmButton={TextButton(onClick={
         val target=confirmDelete
         if(target!=null){onDelete(target)}
@@ -614,7 +638,13 @@ private class DateInputTransformation:VisualTransformation {
 private val dateInputTransformation=DateInputTransformation()
 private fun dateFieldChange(value:TextFieldValue):TextFieldValue { val digits=value.text.filter{it.isDigit()}.take(8);val cursor=value.text.take(value.selection.start).count{it.isDigit()}.coerceIn(0,digits.length);return TextFieldValue(digits,selection=TextRange(cursor)) }
 
-private fun formatMonthDigits(value: String): String { val digits=value.filter{it.isDigit()}.take(6); return if(digits.length>4)digits.take(4)+"-"+digits.drop(4) else digits }
+private fun monthFieldChange(value: TextFieldValue): TextFieldValue {
+    val digits=value.text.filter{it.isDigit()}.take(6)
+    val cursorDigits=value.text.take(value.selection.start).count{it.isDigit()}.coerceIn(0,digits.length)
+    val formatted=if(digits.length>4)digits.take(4)+"-"+digits.drop(4) else digits
+    val cursor=(cursorDigits+if(cursorDigits>4)1 else 0).coerceIn(0,formatted.length)
+    return TextFieldValue(formatted,selection=TextRange(cursor))
+}
 private fun formatDateDigits(value: String): String { val digits=value.filter{it.isDigit()}.take(8); return when { digits.length>6->digits.take(4)+"-"+digits.substring(4,6)+"-"+digits.drop(6); digits.length>4->digits.take(4)+"-"+digits.drop(4); else->digits } }
 
 private fun formatEdited(millis: Long): String {
