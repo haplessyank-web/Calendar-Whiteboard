@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.util.UUID
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
@@ -100,6 +101,7 @@ internal fun DayCellEditor(
     var showPhotoFullscreen by remember { mutableStateOf(false) }
     var showPhotoLimitNotice by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var photoImportError by remember { mutableStateOf(false) }
+    var photoSaveError by remember { mutableStateOf<String?>(null) }
     var importingPhotos by remember { mutableStateOf(false) }
     var selectedPhoto by rememberSaveable(timelineId, date.toString()) { mutableIntStateOf(0) }
     var unlocked by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
@@ -156,11 +158,11 @@ internal fun DayCellEditor(
                                 val sourceUri = Uri.parse(sourceText)
                                 val directory = File(context.filesDir, "timeline_photos/$timelineId/$date")
                                 if (!directory.exists() && !directory.mkdirs()) error("Unable to create private photo storage.")
-                                val target = File(directory, "${currentPhotos.size + offset}_${UUID.randomUUID()}.img")
+                                val target = File(directory, "${UUID.randomUUID()}.img")
                                 try {
                                     val source = context.contentResolver.openInputStream(sourceUri)
                                         ?: error("Unable to open selected photo.")
-                                    source.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                                    source.use { input -> FileOutputStream(target).use { output -> input.copyTo(output); output.fd.sync() } }
                                     if (!target.isFile || target.length() == 0L) error("Selected photo could not be copied.")
                                     Uri.fromFile(target).toString()
                                 } catch (error: Exception) {
@@ -184,11 +186,17 @@ internal fun DayCellEditor(
     }
 
     fun saveAndClose() {
-        onSaveDiary(diary)
-        onSavePhotos(photos)
-        dirty = false
-        photoDirty = false
-        onClose()
+        try {
+            // Save the ordered URI list before allowing cleanup of unreferenced files.
+            onSavePhotos(photos)
+            onSaveDiary(diary)
+            dirty = false
+            photoDirty = false
+            photoSaveError = null
+            onClose()
+        } catch (error: Exception) {
+            photoSaveError = error.message ?: "The photo list could not be saved. Copied photos were left in place."
+        }
     }
     fun requestClose() {
         // Do not dismiss the editor while selected photos are being copied privately.
@@ -596,6 +604,15 @@ internal fun DayCellEditor(
                     TextButton(onClick = { showUnsavedPrompt = false }) { Text("Cancel") }
                 }
             }
+        )
+    }
+
+    if (photoSaveError != null) {
+        AlertDialog(
+            onDismissRequest = { photoSaveError = null },
+            title = { Text("Photos were not saved") },
+            text = { Text(photoSaveError ?: "The ordered photo list could not be saved. Copied photos were left in place.") },
+            confirmButton = { TextButton(onClick = { photoSaveError = null }) { Text("OK") } }
         )
     }
 
