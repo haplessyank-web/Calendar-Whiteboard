@@ -7,8 +7,11 @@ import android.os.Bundle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.text.BasicTextField
@@ -77,6 +80,7 @@ import kotlin.math.pow
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
+import java.util.UUID
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
 private data class MonthPictureKey(val month: YearMonth, val contentLevel: Int)
@@ -170,7 +174,19 @@ private fun AppRoot() {
                 timelines = timelines.filterNot { it.id == target.id }
                 saveTimelines(homePrefs, timelines)
                 if(homePrefs.getString("last_timeline",null)==target.id) homePrefs.edit().remove("last_timeline").apply()
-                context.getSharedPreferences("timeline_data_${target.id}",Context.MODE_PRIVATE).edit().clear().apply()
+                TimelineBackup.deleteTimelineStorage(context, target.id)
+            },
+            onImportTimeline = { imported, replaced ->
+                val updated = if (replaced == null) timelines + imported
+                    else timelines.mapNotNull { if (it.id == replaced.id) imported else it }
+                timelines = updated
+                saveTimelines(homePrefs, updated)
+                if (replaced != null) {
+                    if (homePrefs.getString("last_timeline", null) == replaced.id) {
+                        homePrefs.edit().putString("last_timeline", imported.id).apply()
+                    }
+                    TimelineBackup.deleteTimelineStorage(context, replaced.id)
+                }
             }
         )
     } else {
@@ -210,9 +226,103 @@ private fun AppRoot() {
 private fun TimelineHome(
     timelines: List<Timeline>, lastId: String?, appTheme: String, onThemeChange: (String) -> Unit, onOpen: (Timeline) -> Unit,
     onCreate: (String, YearMonth, YearMonth, Int, Int) -> Unit, onOpenLast: () -> Unit,
-    onUpdate: (Timeline) -> Unit, onDelete: (Timeline) -> Unit, onReorder: (String, Int) -> Unit, onReplaceOrder: (List<Timeline>) -> Unit
+    onUpdate: (Timeline) -> Unit, onDelete: (Timeline) -> Unit, onReorder: (String, Int) -> Unit, onReplaceOrder: (List<Timeline>) -> Unit,
+    onImportTimeline: (Timeline, Timeline?) -> Unit
 ) {
     val context = LocalContext.current
+    val backupScope = rememberCoroutineScope()
+    var pendingBackup by remember { mutableStateOf<BackupImportBundle?>(null) }
+    var pendingImportIndex by remember { mutableIntStateOf(0) }
+    var importWorkingTimelines by remember { mutableStateOf(timelines) }
+    var pendingOverwrite by remember { mutableStateOf<Timeline?>(null) }
+    var pendingOverwriteData by remember { mutableStateOf<ImportedTimelineBackup?>(null) }
+    var showOverwritePrompt by remember { mutableStateOf(false) }
+    var importingBackup by remember { mutableStateOf(false) }
+    var importedCount by remember { mutableIntStateOf(0) }
+    var skippedCount by remember { mutableIntStateOf(0) }
+    var importErrorCount by remember { mutableIntStateOf(0) }
+    var backupNotice by remember { mutableStateOf<String?>(null) }
+    var showBackupNotice by remember { mutableStateOf(false) }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            backupScope.launch {
+                try {
+                    val bundle = withContext(Dispatchers.IO) {
+                        val stream = context.contentResolver.openInputStream(uri)
+                            ?: error("The selected backup could not be opened.")
+                        stream.use { TimelineBackup.read(context, it) }
+                    }
+                    pendingBackup = bundle
+                    pendingImportIndex = 0
+                    importWorkingTimelines = timelines
+                    importedCount = 0
+                    skippedCount = 0
+                    importErrorCount = 0
+                } catch (error: Exception) {
+                    backupNotice = "Import failed: ${error.message ?: "The backup could not be read."}"
+                    showBackupNotice = true
+                }
+            }
+        }
+    }
+
+    val exportMasterLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            val snapshot = timelines.map { BackupTimelineInfo(it.id, it.name, it.first, it.last, it.columns, it.color, it.lastEdited) }
+            backupScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val stream = context.contentResolver.openOutputStream(uri)
+                            ?: error("The destination file could not be opened.")
+                        stream.use { TimelineBackup.export(context, snapshot, it, master = true) }
+                    }
+                    backupNotice = "Master Backup exported successfully."
+                } catch (error: Exception) {
+                    backupNotice = "Export failed: ${error.message ?: "The backup could not be written."}"
+                }
+                showBackupNotice = true
+            }
+        }
+    }
+
+    LaunchedEffect(pendingBackup, pendingImportIndex, showOverwritePrompt, importingBackup, importWorkingTimelines) {
+        val bundle = pendingBackup ?: return@LaunchedEffect
+        if (showOverwritePrompt || importingBackup) return@LaunchedEffect
+        if (pendingImportIndex >= bundle.timelines.size) {
+            bundle.cleanUp()
+            pendingBackup = null
+            backupNotice = "Import finished. Imported: $importedCount. Skipped or failed: ${skippedCount + importErrorCount}."
+            showBackupNotice = true
+            return@LaunchedEffect
+        }
+        val candidate = bundle.timelines[pendingImportIndex]
+        val importedName = "${candidate.name} (B)"
+        val collision = importWorkingTimelines.firstOrNull { it.name == importedName }
+        if (collision != null) {
+            pendingOverwrite = collision
+            pendingOverwriteData = candidate
+            showOverwritePrompt = true
+        } else {
+            importingBackup = true
+            try {
+                val newId = UUID.randomUUID().toString()
+                val installed = withContext(Dispatchers.IO) {
+                    TimelineBackup.install(context, candidate, newId, importedName)
+                }
+                val newTimeline = Timeline(installed.id, installed.name, installed.first, installed.last, installed.columns, installed.color, installed.lastEdited)
+                onImportTimeline(newTimeline, null)
+                importWorkingTimelines = importWorkingTimelines + newTimeline
+                importedCount++
+            } catch (_: Exception) {
+                importErrorCount++
+            } finally {
+                pendingImportIndex++
+                importingBackup = false
+            }
+        }
+    }
+
     var showCreate by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var themeChoice by remember { mutableStateOf(appTheme) }
@@ -372,7 +482,78 @@ private fun TimelineHome(
         if(target!=null){onDelete(target)}
         confirmDelete=null
     }){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={confirmDelete=null}){Text("Cancel")}})
-    if(showSettings) AlertDialog(onDismissRequest={showSettings=false},title={Text("Settings")},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){Text("App theme");Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=themeChoice=="light",onClick={themeChoice="light"},label={Text("Light")});FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text("Dark")})}}},confirmButton={TextButton(onClick={onThemeChange(themeChoice);showSettings=false}){Text("Apply")}},dismissButton={TextButton(onClick={showSettings=false}){Text("Cancel")}})
+    if(showSettings) AlertDialog(
+        onDismissRequest={showSettings=false},
+        title={Text("Settings")},
+        text={
+            Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Text("App theme")
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    FilterChip(selected=themeChoice=="light",onClick={themeChoice="light"},label={Text("Light")})
+                    FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text("Dark")})
+                }
+                Divider()
+                OutlinedButton(onClick={showSettings=false;importBackupLauncher.launch(arrayOf("*/*"))},modifier=Modifier.fillMaxWidth()) {
+                    Text("Import Timeline")
+                }
+                OutlinedButton(onClick={showSettings=false;exportMasterLauncher.launch(TimelineBackup.suggestedFileName())},modifier=Modifier.fillMaxWidth()) {
+                    Text("Export All Timelines — Master Backup")
+                }
+            }
+        },
+        confirmButton={TextButton(onClick={onThemeChange(themeChoice);showSettings=false}){Text("Apply")}},
+        dismissButton={TextButton(onClick={showSettings=false}){Text("Cancel")}}
+    )
+
+    if(showOverwritePrompt) AlertDialog(
+        onDismissRequest={showOverwritePrompt=false;skippedCount++;pendingImportIndex++;pendingOverwrite=null;pendingOverwriteData=null},
+        title={Text("Imported timeline already exists")},
+        text={Text("A timeline named “${pendingOverwriteData?.name} (B)” already exists. Replace that timeline with the imported copy? Choosing Skip affects only this timeline; the rest of the backup will continue importing.")},
+        confirmButton={TextButton(onClick={
+            val candidate=pendingOverwriteData
+            val target=pendingOverwrite
+            showOverwritePrompt=false
+            if(candidate!=null&&target!=null){
+                importingBackup=true
+                backupScope.launch {
+                    try {
+                        val newId=UUID.randomUUID().toString()
+                        val installed=withContext(Dispatchers.IO){TimelineBackup.install(context,candidate,newId,"${candidate.name} (B)")}
+                        val newTimeline=Timeline(installed.id,installed.name,installed.first,installed.last,installed.columns,installed.color,installed.lastEdited)
+                        onImportTimeline(newTimeline,target)
+                        importWorkingTimelines=importWorkingTimelines.filterNot{it.id==target.id}+newTimeline
+                        importedCount++
+                    } catch (_: Exception) {
+                        importErrorCount++
+                    } finally {
+                        pendingOverwrite=null
+                        pendingOverwriteData=null
+                        pendingImportIndex++
+                        importingBackup=false
+                    }
+                }
+            } else {
+                skippedCount++
+                pendingImportIndex++
+                pendingOverwrite=null
+                pendingOverwriteData=null
+            }
+        }){Text("Replace timeline")}},
+        dismissButton={TextButton(onClick={
+            showOverwritePrompt=false
+            skippedCount++
+            pendingImportIndex++
+            pendingOverwrite=null
+            pendingOverwriteData=null
+        }){Text("Skip this timeline")}}
+    )
+
+    if(showBackupNotice) AlertDialog(
+        onDismissRequest={showBackupNotice=false},
+        title={Text("Backup")},
+        text={Text(backupNotice ?: "")},
+        confirmButton={TextButton(onClick={showBackupNotice=false}){Text("OK")}}
+    )
 }
 private fun Context.findActivity(): android.app.Activity? {
     var current: Context = this
