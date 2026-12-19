@@ -53,12 +53,15 @@ internal object TimelinePngExporter {
         val boardHeight=heading+rows*(mh+24f)-24f
         val logicalWidth=2f*xMargin+boardWidth
         val logicalHeight=2f*yMargin+boardHeight
-        // Render at twice the previous linear resolution. Horizontal strips keep
-        // working memory bounded independently of the final PNG dimensions.
-        val scale = min(8f, 30000f / max(logicalWidth, logicalHeight)).coerceAtLeast(0.35f)
+        // Keep the proven 24+ month scale unchanged. For timelines of up to
+        // 12 months, use a larger scale so their total pixel area is comparable
+        // to the longer export while respecting the same 30,000 px dimension cap.
+        val requestedScale = if (count <= 12) 10.7f else 8f
+        val scale = min(requestedScale, 30000f / max(logicalWidth, logicalHeight)).coerceAtLeast(0.35f)
         val width = (logicalWidth * scale).roundToInt().coerceAtLeast(1)
         val height = (logicalHeight * scale).roundToInt().coerceAtLeast(1)
-        val bandHeight = 1024
+        // Smaller strips reduce peak bitmap allocation on lower-memory tablets.
+        val bandHeight = 512
         val bandCount = (height + bandHeight - 1) / bandHeight
         val dark = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE).getString("app_theme","dark") != "light"
         context.contentResolver.openOutputStream(destination, "w")?.use { output ->
