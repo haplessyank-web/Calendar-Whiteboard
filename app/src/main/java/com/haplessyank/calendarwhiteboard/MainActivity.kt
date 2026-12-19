@@ -306,7 +306,7 @@ private fun TimelineHome(
     val exportMasterLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (uri != null) {
-            val snapshot = timelines.map { BackupTimelineInfo(it.id, it.name, it.first, it.last, it.columns, it.color, it.lastEdited) }
+            val snapshot = timelines.map { BackupTimelineInfo(it.id, it.name, it.first, it.last, it.columns, it.color, it.lastEdited, it.createdAt) }
             backupScope.launch {
                 try {
                     withContext(Dispatchers.IO) { TimelineBackup.exportToUri(context, snapshot, uri, master = true) }
@@ -343,7 +343,8 @@ private fun TimelineHome(
                 val installed = withContext(Dispatchers.IO) {
                     TimelineBackup.install(context, candidate, newId, importedName)
                 }
-                val newTimeline = Timeline(installed.id, installed.name, installed.first, installed.last, installed.columns, installed.color, installed.lastEdited)
+                val importedNow = System.currentTimeMillis()
+                val newTimeline = Timeline(installed.id, installed.name, installed.first, installed.last, installed.columns, installed.color, installed.lastEdited, installed.createdAt, importedNow)
                 onImportTimeline(newTimeline, null)
                 importWorkingTimelines = importWorkingTimelines + newTimeline
                 importedCount++
@@ -559,7 +560,8 @@ private fun TimelineHome(
                     try {
                         val newId=uniqueTimelineId(importWorkingTimelines)
                         val installed=withContext(Dispatchers.IO){TimelineBackup.install(context,candidate,newId,"${candidate.name} (B)")}
-                        val newTimeline=Timeline(installed.id,installed.name,installed.first,installed.last,installed.columns,installed.color,installed.lastEdited)
+                        val importedNow=System.currentTimeMillis()
+                        val newTimeline=Timeline(installed.id,installed.name,installed.first,installed.last,installed.columns,installed.color,installed.lastEdited,installed.createdAt,importedNow)
                         onImportTimeline(newTimeline,target)
                         importWorkingTimelines=importWorkingTimelines.filterNot{it.id==target.id}+newTimeline
                         importedCount++
@@ -652,7 +654,7 @@ private fun formatDateDigits(value: String): String { val digits=value.filter{it
 private fun formatEdited(millis: Long): String {
     val d=java.text.SimpleDateFormat("MMM d, yyyy",Locale.getDefault()).format(java.util.Date(millis))
     val t=java.text.SimpleDateFormat("h:mm a",Locale.getDefault()).format(java.util.Date(millis))
-    return "Edited $d\n$t"
+    return "Edited $d · $t"
 }
 
 private fun formatImported(importedAt: Long?): String {
@@ -666,7 +668,7 @@ private fun formatCreated(createdAt: Long?): String {
     if (createdAt == null || createdAt <= 0L) return "Creation date unavailable"
     val d=java.text.SimpleDateFormat("MMM d, yyyy",Locale.getDefault()).format(java.util.Date(createdAt))
     val t=java.text.SimpleDateFormat("h:mm a",Locale.getDefault()).format(java.util.Date(createdAt))
-    return "Created $d\n$t"
+    return "Created $d · $t"
 }
 
 @Composable
@@ -694,7 +696,7 @@ private fun CalendarWorkspace(
     val exportTimelineBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (uri != null) {
-            val descriptor = BackupTimelineInfo(timeline.id, timeline.name, timeline.first, timeline.last, timeline.columns, timeline.color, timeline.lastEdited)
+            val descriptor = BackupTimelineInfo(timeline.id, timeline.name, timeline.first, timeline.last, timeline.columns, timeline.color, timeline.lastEdited, timeline.createdAt)
             backupScope.launch {
                 try {
                     withContext(Dispatchers.IO) { TimelineBackup.exportToUri(context, listOf(descriptor), uri, master = false) }
@@ -1437,7 +1439,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
     val home = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE)
     val saved = home.getString("timelines", null)
     if (!saved.isNullOrBlank()) {
-        var existing=runCatching { val a=JSONArray(saved);(0 until a.length()).map { i -> val o=a.getJSONObject(i);val id=o.getString("id");Timeline(id,o.getString("name"),o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis()),if(o.has("createdAt"))o.optLong("createdAt") else id.toLongOrNull()) } }.getOrDefault(emptyList())
+        var existing=runCatching { val a=JSONArray(saved);(0 until a.length()).map { i -> val o=a.getJSONObject(i);val id=o.getString("id");Timeline(id,o.getString("name"),o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis()),if(o.has("createdAt"))o.optLong("createdAt") else id.toLongOrNull(),if(o.has("importedAt"))o.optLong("importedAt") else null) } }.getOrDefault(emptyList())
         if(!home.getBoolean("stress_showcase_24m_v1",false)) {
             if(existing.none{it.id=="stress24"}) {
                 seedStressShowcaseData(context,"stress24")
@@ -1505,7 +1507,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
 
 private fun saveTimelines(prefs: android.content.SharedPreferences, items: List<Timeline>) {
     val a = JSONArray()
-    items.forEach { val o=JSONObject().put("id", it.id).put("name", it.name).put("first", it.first).put("last", it.last).put("columns",it.columns).put("color",it.color).put("lastEdited",it.lastEdited);if(it.createdAt!=null)o.put("createdAt",it.createdAt);a.put(o) }
+    items.forEach { val o=JSONObject().put("id", it.id).put("name", it.name).put("first", it.first).put("last", it.last).put("columns",it.columns).put("color",it.color).put("lastEdited",it.lastEdited);if(it.createdAt!=null)o.put("createdAt",it.createdAt);if(it.importedAt!=null)o.put("importedAt",it.importedAt);a.put(o) }
     prefs.edit().putString("timelines", a.toString()).apply()
 }
 
