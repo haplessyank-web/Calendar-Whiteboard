@@ -466,7 +466,7 @@ private fun TimelineHome(
         showSortWarning=false;pendingSortMode=null
     }){Text("Switch sort")}},dismissButton={TextButton(onClick={showSortWarning=false;pendingSortMode=null}){Text("Keep manual order")}})
     if(showCreate) AlertDialog(onDismissRequest={showCreate=false},title={Text("Create New Timeline")},text={
-        Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)) {
             OutlinedTextField(name,{name=it},label={Text("Timeline name")},singleLine=true)
             Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=wholeYear,onCheckedChange={wholeYear=it});Text("Create whole year")}
             if(wholeYear) OutlinedTextField(yearInput,{yearInput=it.filter{ch->ch.isDigit()}.take(4)},label={Text("Year (YYYY)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
@@ -479,8 +479,8 @@ private fun TimelineHome(
         }
     },confirmButton={TextButton(onClick={
         val y=yearInput.toIntOrNull()?.takeIf{it in 1..9999}
-        val a:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,1)}else runCatching{YearMonth.parse(first.trim())}.getOrNull()
-        val b:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,12)}else runCatching{YearMonth.parse(last.trim())}.getOrNull()
+        val a:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,1)}else runCatching{YearMonth.parse(first.text.trim())}.getOrNull()
+        val b:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,12)}else runCatching{YearMonth.parse(last.text.trim())}.getOrNull()
         val count=if(a!=null&&b!=null)(b.year-a.year)*12+b.monthValue-a.monthValue+1 else 0
         error = when {
             name.isBlank() -> "Timeline name is required. Please enter a name."
@@ -780,6 +780,8 @@ private fun CalendarWorkspace(
     var eventEndField by remember { mutableStateOf(TextFieldValue("")) }
     fun setEventDates(start:String,end:String) { val sd=start.filter{it.isDigit()}.take(8);val ed=end.filter{it.isDigit()}.take(8);eventStart=formatDateDigits(sd);eventEnd=formatDateDigits(ed);eventStartField=TextFieldValue(sd,selection=TextRange(sd.length));eventEndField=TextFieldValue(ed,selection=TextRange(ed.length)) }
     var eventColor by remember { mutableIntStateOf(0) }
+    var showEventValidation by remember { mutableStateOf(false) }
+    var eventValidationMessage by remember { mutableStateOf("") }
     LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,dateShape,dateShapeColor,dateShapeFill) {
         // Month content is cached independently from the transient selected-day outline.
         // Clear synchronously when actual rendered content changes, then invalidate Canvas.
@@ -1319,7 +1321,7 @@ private fun CalendarWorkspace(
         }
     }
 
-    if(showTitleOptions) AlertDialog(onDismissRequest={showTitleOptions=false},title={Text("Timeline title")},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    if(showTitleOptions) AlertDialog(onDismissRequest={showTitleOptions=false},title={Text("Timeline title")},text={Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
         OutlinedTextField(renameDraft,{renameDraft=it},label={Text("Timeline name")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Text("Title font size")
         Box{OutlinedButton(onClick={titleSizeMenu=true}){Text(when(titleSize){30f->"Small (current)";34f->"Medium";38f->"Large";44f->"Extra large";else->"Largest"})};DropdownMenu(expanded=titleSizeMenu,onDismissRequest={titleSizeMenu=false}){listOf(30f,34f,38f,44f,50f).forEachIndexed{i,v->DropdownMenuItem(text={Text(listOf("Small (current)","Medium","Large","Extra large","Largest")[i])},onClick={titleSize=v;titleSizeMenu=false})}}}
@@ -1330,7 +1332,7 @@ private fun CalendarWorkspace(
         onDismissRequest = { showSettings = false },
         title = { Text("Calendar Settings") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("App theme")
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=themeChoice=="light",onClick={themeChoice="light"},label={Text("Light")});FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text("Dark")})}
                 Divider()
@@ -1383,7 +1385,7 @@ private fun CalendarWorkspace(
     )
 
     if(showEvent)AlertDialog(onDismissRequest={showEvent=false;editingEventId=null},title={Text(if(editingEventId==null)"Create event" else "Edit event")},text={
-        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
             OutlinedTextField(eventName,{eventName=it},label={Text("Event title")},singleLine=true)
             OutlinedTextField(eventStartField,{v->eventStartField=dateFieldChange(v);eventStart=formatDateDigits(eventStartField.text)},label={Text("Start date (YYYY-MM-DD)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),visualTransformation=dateInputTransformation)
             OutlinedTextField(eventEndField,{v->eventEndField=dateFieldChange(v);eventEnd=formatDateDigits(eventEndField.text)},label={Text("End date (YYYY-MM-DD)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),visualTransformation=dateInputTransformation)
@@ -1393,12 +1395,22 @@ private fun CalendarWorkspace(
         }
     },confirmButton={TextButton(onClick={
         val a=runCatching{LocalDate.parse(eventStart.trim())}.getOrNull();val b=runCatching{LocalDate.parse(eventEnd.trim())}.getOrNull()
-        if(eventName.isNotBlank()&&a!=null&&b!=null&&!b.isBefore(a)){
+        eventValidationMessage = when {
+            eventName.isBlank() -> "Event title is required. Please enter a title."
+            a == null -> "Start date is invalid. Enter a valid date using YYYY-MM-DD."
+            b == null -> "End date is invalid. Enter a valid date using YYYY-MM-DD."
+            b.isBefore(a) -> "End date must be the same as or later than the start date."
+            else -> ""
+        }
+        if(eventValidationMessage.isNotBlank()) showEventValidation=true else {
+            val startDate=a!!
+            val endDate=b!!
             val id=editingEventId
-            events=if(id==null)events+Event(System.currentTimeMillis(),eventName.trim(),a,b,colors[eventColor]) else events.map{if(it.id==id)it.copy(title=eventName.trim(),start=a,end=b,color=colors[eventColor])else it}
+            events=if(id==null)events+Event(System.currentTimeMillis(),eventName.trim(),startDate,endDate,colors[eventColor]) else events.map{if(it.id==id)it.copy(title=eventName.trim(),start=startDate,end=endDate,color=colors[eventColor])else it}
             prefs.edit().putString("events",writeEvents(events)).apply();dirty=true;saveStatus="Unsaved changes";onTouched();showEvent=false;editingEventId=null
         }
     }){Text("Save event")}},dismissButton={TextButton(onClick={showEvent=false;editingEventId=null}){Text("Cancel")}})
+    if(showEventValidation) AlertDialog(onDismissRequest={showEventValidation=false},title={Text("Check required information")},text={Text(eventValidationMessage)},confirmButton={TextButton(onClick={showEventValidation=false}){Text("OK")}})
     if(confirmDeleteEvent)AlertDialog(onDismissRequest={confirmDeleteEvent=false},title={Text("Delete event?")},text={Text("This will permanently remove the event from this timeline.")},confirmButton={TextButton(onClick={
         events=events.filterNot{it.id==editingEventId};prefs.edit().putString("events",writeEvents(events)).apply();dirty=true;saveStatus="Unsaved changes";onTouched();confirmDeleteEvent=false;showEvent=false;editingEventId=null
     }){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={confirmDeleteEvent=false}){Text("Cancel")}})
