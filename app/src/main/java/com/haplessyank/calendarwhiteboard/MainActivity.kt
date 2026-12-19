@@ -687,7 +687,8 @@ private fun CalendarWorkspace(
                         TimelinePngExporter.export(
                             context,
                             TimelinePngExporter.ExportTimeline(timeline.id,timeline.name,timeline.first,timeline.last,columns),
-                            uri
+                            uri,
+                            photoIndexByDate.mapKeys { it.key.toString() }
                         ) { progress ->
                             android.os.Handler(android.os.Looper.getMainLooper()).post { pngProgress = progress }
                         }
