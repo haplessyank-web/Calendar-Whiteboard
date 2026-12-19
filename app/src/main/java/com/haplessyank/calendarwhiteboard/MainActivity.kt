@@ -190,7 +190,7 @@ private fun AppRoot() {
         TimelineHome(
             timelines = timelines,
             appTheme = appTheme,
-            onThemeChange = { appTheme = it; homePrefs.edit().putString("app_theme", it).apply() },
+            onThemeChange = { appTheme = it; homePrefs.edit().putString("app_theme", it).commit() },
             lastId = homePrefs.getString("last_timeline", null),
             onOpen = { timeline ->
                 activeTimelineId = timeline.id
@@ -239,7 +239,7 @@ private fun AppRoot() {
         CalendarWorkspace(
             timeline = active!!,
             appTheme = appTheme,
-            onThemeChange = { appTheme = it; homePrefs.edit().putString("app_theme", it).apply() },
+            onThemeChange = { appTheme = it; homePrefs.edit().putString("app_theme", it).commit() },
             onBack = { activeTimelineId = null },
             onRename = { newName ->
                 val updated = timelines.map { if (it.id == active!!.id) it.copy(name = newName) else it }
@@ -1536,7 +1536,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
 private fun saveTimelines(prefs: android.content.SharedPreferences, items: List<Timeline>) {
     val a = JSONArray()
     items.forEach { val o=JSONObject().put("id", it.id).put("name", it.name).put("first", it.first).put("last", it.last).put("columns",it.columns).put("color",it.color).put("lastEdited",it.lastEdited);if(it.createdAt!=null)o.put("createdAt",it.createdAt);if(it.importedAt!=null)o.put("importedAt",it.importedAt);a.put(o) }
-    prefs.edit().putString("timelines", a.toString()).apply()
+    prefs.edit().putString("timelines", a.toString()).commit()
 }
 
 private fun loadPhotoContent(p: android.content.SharedPreferences): Map<LocalDate,List<String>> =
