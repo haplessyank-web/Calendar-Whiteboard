@@ -28,7 +28,8 @@ internal data class BackupTimelineInfo(
     val last: String,
     val columns: Int,
     val color: Int,
-    val lastEdited: Long
+    val lastEdited: Long,
+    val createdAt: Long? = null
 )
 
 internal data class BackupPhotoRef(
@@ -44,6 +45,7 @@ internal data class ImportedTimelineBackup(
     val columns: Int,
     val color: Int,
     val lastEdited: Long,
+    val createdAt: Long?,
     val preferences: JSONObject,
     val photos: List<BackupPhotoRef>,
     internal val stagingRoot: File
@@ -156,6 +158,7 @@ internal object TimelineBackup {
                         .put("columns", timeline.columns)
                         .put("color", timeline.color)
                         .put("lastEdited", timeline.lastEdited)
+                        .put("createdAt", timeline.createdAt ?: JSONObject.NULL)
                         .put("preferences", preferenceObject)
                         .put("photos", photoRefs)
                 )
@@ -276,6 +279,7 @@ internal object TimelineBackup {
                         name, first, last, columns,
                         item.optInt("color", 0xFF7350B4.toInt()),
                         item.optLong("lastEdited", System.currentTimeMillis()),
+                        if (item.has("createdAt") && !item.isNull("createdAt")) item.optLong("createdAt") else null,
                         preferences, photos, stagingRoot
                     )
                 )
@@ -350,7 +354,7 @@ internal object TimelineBackup {
             if (!editor.commit()) throw IllegalStateException("Timeline data could not be saved.")
             return BackupTimelineInfo(
                 newId, displayedName, imported.first, imported.last,
-                imported.columns, imported.color, imported.lastEdited
+                imported.columns, imported.color, imported.lastEdited, imported.createdAt
             )
         } catch (error: Exception) {
             prefs.edit().clear().commit()
