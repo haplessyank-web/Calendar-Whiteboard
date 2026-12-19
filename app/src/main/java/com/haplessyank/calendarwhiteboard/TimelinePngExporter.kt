@@ -61,8 +61,7 @@ internal object TimelinePngExporter {
         val bandHeight = 1024
         val bandCount = (height + bandHeight - 1) / bandHeight
         val dark = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE).getString("app_theme","dark") != "light"
-        try {
-            context.contentResolver.openOutputStream(destination, "w")?.use { output ->
+        context.contentResolver.openOutputStream(destination, "w")?.use { output ->
                 val png = StreamingPngWriter(output, 100L * 1024L * 1024L)
                 png.begin(width, height)
                 for (bandIndex in 0 until bandCount) {
@@ -233,7 +232,6 @@ internal object TimelinePngExporter {
                 png.finish()
                 onProgress(100)
             } ?: error("The selected destination could not be opened.")
-        }
     }
 
     data class ExportTimeline(val id:String,val name:String,val first:String,val last:String,val columns:Int)
