@@ -75,6 +75,25 @@ internal object TimelineBackup {
         }
     }
 
+    fun exportToUri(
+        context: Context,
+        timelines: List<BackupTimelineInfo>,
+        destination: Uri,
+        master: Boolean
+    ) {
+        val temporary = File(context.cacheDir, "vcd_export_${UUID.randomUUID()}.vcdbackup")
+        try {
+            FileOutputStream(temporary).use { export(context, timelines, it, master) }
+            val output = context.contentResolver.openOutputStream(destination)
+                ?: throw IllegalStateException("The destination file could not be opened.")
+            output.use { target ->
+                FileInputStream(temporary).use { source -> source.copyTo(target) }
+            }
+        } finally {
+            temporary.delete()
+        }
+    }
+
     fun export(
         context: Context,
         timelines: List<BackupTimelineInfo>,
