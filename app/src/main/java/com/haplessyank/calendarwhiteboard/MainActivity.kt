@@ -277,11 +277,7 @@ private fun TimelineHome(
             val snapshot = timelines.map { BackupTimelineInfo(it.id, it.name, it.first, it.last, it.columns, it.color, it.lastEdited) }
             backupScope.launch {
                 try {
-                    withContext(Dispatchers.IO) {
-                        val stream = context.contentResolver.openOutputStream(uri)
-                            ?: error("The destination file could not be opened.")
-                        stream.use { TimelineBackup.export(context, snapshot, it, master = true) }
-                    }
+                    withContext(Dispatchers.IO) { TimelineBackup.exportToUri(context, snapshot, uri, master = true) }
                     backupNotice = "Master Backup exported successfully."
                 } catch (error: Exception) {
                     backupNotice = "Export failed: ${error.message ?: "The backup could not be written."}"
@@ -638,11 +634,7 @@ private fun CalendarWorkspace(
             val descriptor = BackupTimelineInfo(timeline.id, timeline.name, timeline.first, timeline.last, timeline.columns, timeline.color, timeline.lastEdited)
             backupScope.launch {
                 try {
-                    withContext(Dispatchers.IO) {
-                        val stream = context.contentResolver.openOutputStream(uri)
-                            ?: error("The destination file could not be opened.")
-                        stream.use { TimelineBackup.export(context, listOf(descriptor), it, master = false) }
-                    }
+                    withContext(Dispatchers.IO) { TimelineBackup.exportToUri(context, listOf(descriptor), uri, master = false) }
                     backupNotice = "Timeline backup exported successfully."
                 } catch (error: Exception) {
                     backupNotice = "Export failed: ${error.message ?: "The backup could not be written."}"
