@@ -739,7 +739,7 @@ private fun CalendarWorkspace(
     var eventEndField by remember { mutableStateOf(TextFieldValue("")) }
     fun setEventDates(start:String,end:String) { val sd=start.filter{it.isDigit()}.take(8);val ed=end.filter{it.isDigit()}.take(8);eventStart=formatDateDigits(sd);eventEnd=formatDateDigits(ed);eventStartField=TextFieldValue(sd,selection=TextRange(sd.length));eventEndField=TextFieldValue(ed,selection=TextRange(ed.length)) }
     var eventColor by remember { mutableIntStateOf(0) }
-    LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,selectedMonth,dateShape,dateShapeColor,dateShapeFill) {
+    LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,dateShape,dateShapeColor,dateShapeFill) {
         // Month content is cached independently from the transient selected-day outline.
         // Clear synchronously when actual rendered content changes, then invalidate Canvas.
         monthRenderCache.clear()
@@ -953,7 +953,6 @@ private fun CalendarWorkspace(
                             c=recording
                             c.translate(-l,-t)
                             val renderScale=lodScale.toFloat()
-                                                if (selectedMonth == m) { c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldFill); c.drawRect(l-2,t-2,l+mw+2,t+mh+2,goldBorder) }
                                                 txt.textSize = 17f; c.drawText(m.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + m.year,l,t+20,txt)
                                                 txt.textSize = 10f
                                                 listOf("Sun","Mon","Tue","Wed","Thu","Fri","Sat").forEachIndexed { d,s -> c.drawText(s,l+d*cw+3,t+31,small) }
@@ -1196,8 +1195,8 @@ private fun CalendarWorkspace(
                             val monthColumn = monthIndex % columns
                             val monthRow = monthIndex / columns
                             val daySlot = (date.withDayOfMonth(1).dayOfWeek.value % 7) + date.dayOfMonth - 1
-                            val cellLeft = xMargin + monthColumn * (mw + gap) + (daySlot % 7) * cw
-                            val cellTop = yMargin + heading + monthRow * (mh + 24f) + 34f + (daySlot / 7) * ch
+                            val cellLeft = monthColumn * (mw + gap) + (daySlot % 7) * cw
+                            val cellTop = heading + monthRow * (mh + 24f) + 34f + (daySlot / 7) * ch
                             val selectionPaint = android.graphics.Paint(3).apply {
                                 color = if (appTheme == "dark") android.graphics.Color.rgb(105,185,255) else android.graphics.Color.rgb(25,105,190)
                                 style = android.graphics.Paint.Style.STROKE
