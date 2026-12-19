@@ -214,7 +214,7 @@ internal object TimelinePngExporter {
                 onProgress(((index+1)*90/count).coerceIn(1,90))
             }
             canvas.restore()
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            kotlinx.coroutines.yield()
             onProgress(94)
             context.contentResolver.openOutputStream(destination,"w")?.use { output ->
                 if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,output)) error("PNG encoding failed.")
