@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -244,7 +247,8 @@ private fun TimelineHome(
     var backupNotice by remember { mutableStateOf<String?>(null) }
     var showBackupNotice by remember { mutableStateOf(false) }
 
-    val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
         if (uri != null) {
             backupScope.launch {
                 try {
@@ -267,7 +271,8 @@ private fun TimelineHome(
         }
     }
 
-    val exportMasterLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    val exportMasterLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
         if (uri != null) {
             val snapshot = timelines.map { BackupTimelineInfo(it.id, it.name, it.first, it.last, it.columns, it.color, it.lastEdited) }
             backupScope.launch {
@@ -493,10 +498,10 @@ private fun TimelineHome(
                     FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text("Dark")})
                 }
                 Divider()
-                OutlinedButton(onClick={showSettings=false;importBackupLauncher.launch(arrayOf("*/*"))},modifier=Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick={showSettings=false;importBackupLauncher.launch(openBackupDocumentIntent())},modifier=Modifier.fillMaxWidth()) {
                     Text("Import Timeline")
                 }
-                OutlinedButton(onClick={showSettings=false;exportMasterLauncher.launch(TimelineBackup.suggestedFileName())},modifier=Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick={showSettings=false;exportMasterLauncher.launch(createBackupDocumentIntent(TimelineBackup.suggestedFileName()))},modifier=Modifier.fillMaxWidth()) {
                     Text("Export All Timelines — Master Backup")
                 }
             }
@@ -555,6 +560,25 @@ private fun TimelineHome(
         confirmButton={TextButton(onClick={showBackupNotice=false}){Text("OK")}}
     )
 }
+private fun backupDocumentsUri(): Uri =
+    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
+
+private fun createBackupDocumentIntent(fileName: String): Intent =
+    Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "application/zip"
+        putExtra(Intent.EXTRA_TITLE, fileName)
+        putExtra(DocumentsContract.EXTRA_INITIAL_URI, backupDocumentsUri())
+    }
+
+private fun openBackupDocumentIntent(): Intent =
+    Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "*/*"
+        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream"))
+        putExtra(DocumentsContract.EXTRA_INITIAL_URI, backupDocumentsUri())
+    }
+
 private fun Context.findActivity(): android.app.Activity? {
     var current: Context = this
     while (current is android.content.ContextWrapper) {
@@ -1194,7 +1218,7 @@ private fun CalendarWorkspace(
                 OutlinedButton(
                     onClick = {
                         showSettings = false
-                        exportTimelineBackupLauncher.launch(TimelineBackup.suggestedFileName(timeline.name))
+                        exportTimelineBackupLauncher.launch(createBackupDocumentIntent(TimelineBackup.suggestedFileName(timeline.name)))
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Export Timeline Backup") }
