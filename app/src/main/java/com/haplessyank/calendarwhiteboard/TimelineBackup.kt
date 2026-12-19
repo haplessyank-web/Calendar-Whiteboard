@@ -236,23 +236,24 @@ internal object TimelineBackup {
             val imported = ArrayList<ImportedTimelineBackup>(timelineArray.length())
             for (i in 0 until timelineArray.length()) {
                 val item = timelineArray.getJSONObject(i)
-                val name = item.getString("name").trim()
-                val first = item.getString("first")
-                val last = item.getString("last")
+                val name = item.optString("name", "").trim()
+                val reportName = name.ifBlank { "Timeline #${i + 1}" }
+                val first = item.optString("first", "")
+                val last = item.optString("last", "")
                 val columns = item.optInt("columns", 3).coerceIn(1, 6)
-                require(name.isNotBlank()) { "A timeline in this backup has no title." }
+                require(name.isNotBlank()) { "$reportName has no title." }
                 require(runCatching { java.time.YearMonth.parse(first) }.isSuccess &&
                     runCatching { java.time.YearMonth.parse(last) }.isSuccess) {
-                    "A timeline in this backup has an invalid date range."
+                    "Timeline \"$reportName\" has an invalid date range."
                 }
                 require(!java.time.YearMonth.parse(last).isBefore(java.time.YearMonth.parse(first))) {
-                    "A timeline in this backup has an invalid date range."
+                    "Timeline \"$reportName\" has an invalid date range."
                 }
                 val monthCount = (java.time.YearMonth.parse(last).year - java.time.YearMonth.parse(first).year) * 12 +
                     java.time.YearMonth.parse(last).monthValue - java.time.YearMonth.parse(first).monthValue + 1
-                require(monthCount in 1..240) { "A timeline in this backup exceeds the 240-month limit." }
+                require(monthCount in 1..240) { "Timeline \"$reportName\" exceeds the 240-month limit." }
                 val preferences = item.optJSONObject("preferences")
-                    ?: throw IllegalArgumentException("A timeline is missing its saved data.")
+                    ?: throw IllegalArgumentException("Timeline \"$reportName\" is missing its saved data.")
                 val photoArray = item.optJSONArray("photos") ?: JSONArray()
                 val photos = ArrayList<BackupPhotoRef>(photoArray.length())
                 val photoSlots = mutableSetOf<Pair<String, Int>>()
@@ -261,16 +262,16 @@ internal object TimelineBackup {
                     val date = photo.getString("date")
                     java.time.LocalDate.parse(date)
                     val index = photo.getInt("index")
-                    require(index in 0..9) { "A photo entry has an invalid gallery position." }
-                    require(photoSlots.add(date to index)) { "The backup contains a duplicate photo position." }
-                    require(photoSlots.count { it.first == date } <= 10) { "A day in this backup exceeds the 10-photo limit." }
+                    require(index in 0..9) { "Timeline \"$reportName\" has a photo entry with an invalid gallery position." }
+                    require(photoSlots.add(date to index)) { "Timeline \"$reportName\" has a duplicate photo position." }
+                    require(photoSlots.count { it.first == date } <= 10) { "Timeline \"$reportName\" has more than 10 photos on $date." }
                     val entry = photo.getString("entry")
                     require(entry.startsWith("photos/") && !entry.contains("..") && !entry.startsWith("/")) {
-                        "The backup contains an unsafe photo reference."
+                        "Timeline \"$reportName\" contains an unsafe photo reference."
                     }
                     val stagedPhoto = File(stagingRoot, entry).canonicalFile
                     require(stagedPhoto.isFile && stagedPhoto.length() > 0L) {
-                        "A photo is missing or incomplete in this backup."
+                        "Timeline \"$reportName\" has a photo missing or incomplete in this backup."
                     }
                     photos.add(BackupPhotoRef(date, index, entry))
                 }
