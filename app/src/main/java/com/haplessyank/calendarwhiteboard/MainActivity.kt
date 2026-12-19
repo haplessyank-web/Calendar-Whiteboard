@@ -166,8 +166,7 @@ private fun AppRoot() {
                     .putInt("months_per_row", item.columns).apply()
                 timelines = timelines + item
                 saveTimelines(homePrefs, timelines)
-                activeTimelineId = item.id
-                homePrefs.edit().putString("last_timeline", item.id).putString("active_timeline",item.id).apply()
+                homePrefs.edit().putString("last_timeline", item.id).remove("active_timeline").apply()
             },
             onOpenLast = {
                 val last = timelines.firstOrNull { it.id == homePrefs.getString("last_timeline", null) }
@@ -366,7 +365,7 @@ private fun TimelineHome(
     val lastTimeline = timelines.firstOrNull { it.id == lastId }
     val displayedTimelines = when(sortMode) { "chronological" -> timelines.sortedWith(compareBy<Timeline>{it.first}.thenBy{it.name.lowercase(Locale.getDefault())}); "last" -> timelines.sortedByDescending{it.lastEdited}; "created" -> timelines.sortedByDescending{it.id.toLongOrNull()?:0L}; "alphabetical" -> timelines.sortedBy{it.name.lowercase(Locale.getDefault())}; else -> timelines }
 
-    Column(Modifier.fillMaxSize().background(if(appTheme=="dark") Color(0xFF55585D) else Color(0xFFFAFAFA)).verticalScroll(rememberScrollState()).padding(horizontal=22.dp, vertical=18.dp), horizontalAlignment=Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().background(if(appTheme=="dark") Color(0xFF55585D) else Color(0xFFFAFAFA)).padding(horizontal=22.dp, vertical=18.dp), horizontalAlignment=Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(104.dp), contentAlignment=Alignment.Center) {
             Column(horizontalAlignment=Alignment.CenterHorizontally) {
                 Text("VIRTUAL",fontSize=13.sp,color=if(appTheme=="dark") Color.White else Color(0xFF777777),letterSpacing=4.sp)
@@ -403,7 +402,7 @@ private fun TimelineHome(
             Spacer(Modifier.weight(1f))
             if(sortMode=="manual") IconButton(onClick={manualUnlocked=!manualUnlocked;draggedTimelineId=null;dragOffset=Offset.Zero;dragTargetIndex=-1}) { Text(if(manualUnlocked)"🔓" else "🔒",fontSize=20.sp) }
             Box {
-                OutlinedButton(onClick={sortExpanded=true},contentPadding=PaddingValues(horizontal=9.dp,vertical=4.dp)) { Text("Sort: "+when(sortMode){"chronological"->"Chronological";"last"->"Last edited";"created"->"Creation date";"alphabetical"->"Alphabetical";else->"Manual"},fontSize=11.sp,maxLines=1);Text(" ▾",fontSize=10.sp) }
+                OutlinedButton(onClick={sortExpanded=true},contentPadding=PaddingValues(horizontal=9.dp,vertical=4.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=if(appTheme=="dark")Color.White else Color(0xFF333333)),border=androidx.compose.foundation.BorderStroke(1.dp,if(appTheme=="dark")Color(0xFFD0D3D7) else Color(0xFF666666))) { Text("Sort: "+when(sortMode){"chronological"->"Chronological";"last"->"Last edited";"created"->"Creation date";"alphabetical"->"Alphabetical";else->"Manual"},fontSize=11.sp,maxLines=1);Text(" ▾",fontSize=10.sp) }
                 DropdownMenu(expanded=sortExpanded,onDismissRequest={sortExpanded=false}) {
                     listOf("chronological" to "Chronological","last" to "Last edited","created" to "Creation date","alphabetical" to "Alphabetical","manual" to "Manual").forEach{(value,label)->DropdownMenuItem(text={Text(label)},onClick={
                         sortExpanded=false
@@ -415,9 +414,9 @@ private fun TimelineHome(
         }
         Spacer(Modifier.height(12.dp))
         if(timelines.isEmpty()) Text("Your created timelines will appear here.",color=Color.Gray,modifier=Modifier.padding(vertical=28.dp))
-        else BoxWithConstraints(Modifier.fillMaxWidth()) {
+        else BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
             val density=androidx.compose.ui.platform.LocalDensity.current
-            val strideX=(maxWidth-20.dp)/3+10.dp;val strideY=92.dp
+            val strideX=(maxWidth-20.dp)/3+10.dp;val strideY=100.dp
             Column {
                 displayedTimelines.chunked(3).forEach { items ->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -426,7 +425,7 @@ private fun TimelineHome(
                             val isDragged=draggedTimelineId==item.id
                             val draggedIndex=displayedTimelines.indexOfFirst{it.id==draggedTimelineId}
                             val isDropTarget=draggedTimelineId!=null&&dragTargetIndex==absoluteIndex&&draggedTimelineId!=item.id
-                            Box(Modifier.weight(1f).height(82.dp).background(Color(item.color),RoundedCornerShape(12.dp))
+                            Box(Modifier.weight(1f).height(90.dp).background(Color(item.color),RoundedCornerShape(12.dp))
                                 .pointerInput(item.id,manualUnlocked,displayedTimelines) {
                                     if(manualUnlocked) detectDragGesturesAfterLongPress(onDragStart={draggedTimelineId=item.id;dragOffset=Offset.Zero;dragTargetIndex=absoluteIndex},onDrag={change,amount->change.consume();dragOffset+=amount;val dx=(dragOffset.x/with(density){strideX.toPx()}).roundToInt();val dy=(dragOffset.y/with(density){strideY.toPx()}).roundToInt();dragTargetIndex=(absoluteIndex+dy*3+dx).coerceIn(0,displayedTimelines.lastIndex)},onDragEnd={
                                         onReorder(item.id,dragTargetIndex.coerceIn(0,displayedTimelines.lastIndex));draggedTimelineId=null;dragOffset=Offset.Zero;dragTargetIndex=-1
@@ -441,6 +440,7 @@ private fun TimelineHome(
                                     Text("${YearMonth.parse(item.first).format(DateTimeFormatter.ofPattern("MMM yyyy"))} – ${YearMonth.parse(item.last).format(DateTimeFormatter.ofPattern("MMM yyyy"))}",fontSize=9.sp,color=Color.White.copy(alpha=.92f),maxLines=1)
                                     Spacer(Modifier.height(7.dp))
                                     Text(formatEdited(item.lastEdited),fontSize=8.sp,color=Color.White.copy(alpha=.92f),maxLines=2,textAlign=TextAlign.Center)
+                                    if(sortMode=="created" || sortMode=="last") Text(if(sortMode=="created") "Sorted by creation date" else "Sorted by last edited",fontSize=7.sp,color=Color.White.copy(alpha=.9f),maxLines=1,textAlign=TextAlign.Center)
                                 }
                             }
                         }
@@ -474,11 +474,13 @@ private fun TimelineHome(
         val a:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,1)}else runCatching{YearMonth.parse(first.trim())}.getOrNull()
         val b:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,12)}else runCatching{YearMonth.parse(last.trim())}.getOrNull()
         val count=if(a!=null&&b!=null)(b.year-a.year)*12+b.monthValue-a.monthValue+1 else 0
-        when {name.isBlank()->error="Please give this timeline a name.";a==null||b==null||b.isBefore(a)->error=if(wholeYear)"Enter a year from 0001 to 9999." else "Enter a valid date range using YYYY-MM.";a.year !in 1..9999 || b.year !in 1..9999->error="Timeline dates must be between January 0001 and December 9999.";count>240->error="A timeline can contain up to 240 months (20 years).";else->{onCreate(name.trim(),a,b,columns,createColor);showCreate=false}}
+        when {name.isBlank()->error="Please give this timeline a name.";a==null||b==null||b.isBefore(a)->error=if(wholeYear)"Enter a year from 0001 to 9999." else "Enter a valid date range using YYYY-MM.";a.year !in 1..9999 || b.year !in 1..9999->error="Timeline dates must be between January 0001 and December 9999.";count>24->error="A timeline can contain up to 24 months (2 years).";else->{onCreate(name.trim(),a,b,columns,createColor);showCreate=false}}
     }){Text("Create")}},dismissButton={TextButton(onClick={showCreate=false}){Text("Cancel")}})
     if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},title={Text("Edit Timeline")},text={
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true)
+            Text(formatCreated(editTarget?.id ?: "", editTarget?.lastEdited ?: 0L),fontSize=12.sp,color=Color.Gray)
+            Text(formatEdited(editTarget?.lastEdited ?: 0L),fontSize=12.sp,color=Color.Gray)
             Text("Tile color",fontSize=13.sp,color=Color.Gray)
             Column(verticalArrangement=Arrangement.spacedBy(6.dp)){palette.chunked(6).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){row.forEach{color->Box(Modifier.size(29.dp).background(Color(color),RoundedCornerShape(50.dp)).clickable{editColor=color},contentAlignment=Alignment.Center){if(editColor==color)Text("✓",color=Color.White)}}}}}
             TextButton(onClick={confirmDelete=editTarget;editTarget=null}) { Text("🗑 Delete timeline",color=MaterialTheme.colorScheme.error) }
@@ -496,8 +498,8 @@ private fun TimelineHome(
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Text("App theme")
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    FilterChip(selected=themeChoice=="light",onClick={themeChoice="light"},label={Text("Light")})
-                    FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text("Dark")})
+                    FilterChip(selected=themeChoice=="light",onClick={themeChoice="light";onThemeChange("light")},label={Text("Light")})
+                    FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark";onThemeChange("dark")},label={Text("Dark")})
                 }
                 Divider()
                 OutlinedButton(onClick={showSettings=false;importBackupLauncher.launch(openBackupDocumentIntent())},modifier=Modifier.fillMaxWidth()) {
@@ -508,8 +510,7 @@ private fun TimelineHome(
                 }
             }
         },
-        confirmButton={TextButton(onClick={onThemeChange(themeChoice);showSettings=false}){Text("Apply")}},
-        dismissButton={TextButton(onClick={showSettings=false}){Text("Cancel")}}
+
     )
 
     if(showOverwritePrompt) AlertDialog(
@@ -620,6 +621,13 @@ private fun formatEdited(millis: Long): String {
     val d=java.text.SimpleDateFormat("MMM d, yyyy",Locale.getDefault()).format(java.util.Date(millis))
     val t=java.text.SimpleDateFormat("h:mm a",Locale.getDefault()).format(java.util.Date(millis))
     return "Edited $d\n$t"
+}
+
+private fun formatCreated(id: String, fallback: Long): String {
+    val created = id.toLongOrNull()?.takeIf { it > 0L } ?: fallback
+    val d=java.text.SimpleDateFormat("MMM d, yyyy",Locale.getDefault()).format(java.util.Date(created))
+    val t=java.text.SimpleDateFormat("h:mm a",Locale.getDefault()).format(java.util.Date(created))
+    return "Created $d\n$t"
 }
 
 @Composable
@@ -1310,6 +1318,7 @@ private fun CalendarWorkspace(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Export Timeline Backup") }
+                OutlinedButton(onClick={context.findActivity()?.finish()},modifier=Modifier.fillMaxWidth()) { Text("Exit App") }
                 OutlinedButton(
                     onClick = {
                         showSettings = false
