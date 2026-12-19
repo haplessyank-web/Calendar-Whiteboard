@@ -53,13 +53,14 @@ internal object TimelinePngExporter {
         val boardHeight=heading+rows*(mh+24f)-24f
         val logicalWidth=2f*xMargin+boardWidth
         val logicalHeight=2f*yMargin+boardHeight
-        // A single standard PNG must remain decodable on ordinary Android devices.
-        // Adapt resolution to the complete timeline, with a 16-megapixel ceiling.
-        val scale=min(24f, min(12000f/max(logicalWidth,logicalHeight), kotlin.math.sqrt(16_000_000f/(logicalWidth*logicalHeight))))
+        // Higher-density output for legible text across long timelines.
+        // RGB_565 halves working memory; a bounded full image avoids risking an OOM
+        // on older tablets while providing roughly 4x logical rendering density.
+        val scale=min(4.5f, min(24000f/max(logicalWidth,logicalHeight), kotlin.math.sqrt(80_000_000f/(logicalWidth*logicalHeight))))
             .coerceAtLeast(0.35f)
         val width=(logicalWidth*scale).roundToInt().coerceAtLeast(1)
         val height=(logicalHeight*scale).roundToInt().coerceAtLeast(1)
-        val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+        val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.RGB_565)
         try {
             val dark = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE).getString("app_theme","dark") != "light"
             val canvas=Canvas(bitmap)
