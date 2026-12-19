@@ -588,7 +588,7 @@ internal fun DayCellEditor(
             confirmButton = { TextButton(onClick = { showUnsavedPrompt = false; saveAndClose() }) { Text("Save") } },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { showUnsavedPrompt = false; onClose() }) { Text("Discard") }
+                    TextButton(onClick = { showUnsavedPrompt = false; TimelineBackup.cleanupDatePhotos(context, timelineId, date.toString(), photoUris); onClose() }) { Text("Discard") }
                     TextButton(onClick = { showUnsavedPrompt = false }) { Text("Cancel") }
                 }
             }
