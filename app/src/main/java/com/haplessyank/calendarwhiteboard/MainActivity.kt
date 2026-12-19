@@ -1148,7 +1148,18 @@ private fun CalendarWorkspace(
         dateShapeColor=dateShapeColor,
         dateShapeFill=dateShapeFill,
         onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
-        onSavePhotos={value->val normalized=TimelineBackup.normalizePrivatePhotoNames(context,timeline.id,selectedDate!!.toString(),value);TimelineBackup.cleanupDatePhotos(context,timeline.id,selectedDate!!.toString(),normalized);storePhotoUris(prefs,selectedDate!!,normalized);photoContent=loadPhotoContent(prefs);photoIndexByDate=photoIndexByDate+(selectedDate!! to 0);photoRefreshRequest=selectedDate!! to 0;dirty=true;saveStatus="Unsaved changes";onTouched()},
+        onSavePhotos={value->
+            if(!storePhotoUris(prefs,selectedDate!!,value)) throw IllegalStateException("The ordered photo list could not be committed. No photo files were deleted.")
+            // Cleanup is deliberately last: only remove orphaned files after the new
+            // ordered gallery list has been durably committed to SharedPreferences.
+            TimelineBackup.cleanupDatePhotos(context,timeline.id,selectedDate!!.toString(),value)
+            photoContent=loadPhotoContent(prefs)
+            photoIndexByDate=photoIndexByDate+(selectedDate!! to 0)
+            photoRefreshRequest=selectedDate!! to 0
+            dirty=true
+            saveStatus="Unsaved changes"
+            onTouched()
+        },
         onEditDateShape={showDayOptions=true},
         onClose={prefs.edit().commit();dirty=false;saveStatus="All edits saved";showDayCellEdit=false}
     ) }
@@ -1383,10 +1394,11 @@ private fun readPhotoUris(p: android.content.SharedPreferences, d: LocalDate): L
     (0 until a.length()).mapNotNull { a.optString(it).takeIf { v -> v.isNotBlank() } }
 }.getOrDefault(emptyList())
 
-private fun storePhotoUris(p: android.content.SharedPreferences, d: LocalDate, values: List<String>) {
+private fun storePhotoUris(p: android.content.SharedPreferences, d: LocalDate, values: List<String>): Boolean {
     val a=JSONArray()
     values.take(10).forEach { a.put(it) }
-    p.edit().putString("photos_$d",a.toString()).apply()
+    // commit() is intentional: do not clean up old files until the new order is durable.
+    return p.edit().putString("photos_$d",a.toString()).commit()
 }
 
 private fun noteDateSet(p: android.content.SharedPreferences): Set<LocalDate> =
