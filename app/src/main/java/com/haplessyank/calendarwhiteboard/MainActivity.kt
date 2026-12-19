@@ -1152,7 +1152,7 @@ private fun CalendarWorkspace(
             if(!storePhotoUris(prefs,selectedDate!!,value)) throw IllegalStateException("The ordered photo list could not be committed. No photo files were deleted.")
             // Cleanup is deliberately last: only remove orphaned files after the new
             // ordered gallery list has been durably committed to SharedPreferences.
-            TimelineBackup.cleanupDatePhotos(context,timeline.id,selectedDate!!.toString(),value)
+            TimelineBackup.deleteRemovedPrivatePhotos(context,timeline.id,photoUris,value)
             photoContent=loadPhotoContent(prefs)
             photoIndexByDate=photoIndexByDate+(selectedDate!! to 0)
             photoRefreshRequest=selectedDate!! to 0
