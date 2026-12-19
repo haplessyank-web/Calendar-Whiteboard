@@ -561,6 +561,20 @@ private fun TimelineHome(
         text={Text(backupNotice ?: "")},
         confirmButton={TextButton(onClick={showBackupNotice=false}){Text("OK")}}
     )
+
+    if (pngExporting) AlertDialog(
+        onDismissRequest = { },
+        title = { Text("Exporting timeline PNG") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LinearProgressIndicator(progress = { pngProgress / 100f }, modifier = Modifier.fillMaxWidth())
+                Text("$pngProgress%")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { pngExportJob?.cancel() }) { Text("Cancel") }
+        }
+    )
 }
 private fun backupDocumentsUri(): Uri =
     DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
@@ -571,6 +585,15 @@ private fun createBackupDocumentIntent(fileName: String): Intent =
         type = "application/zip"
         putExtra(Intent.EXTRA_TITLE, fileName)
         putExtra(DocumentsContract.EXTRA_INITIAL_URI, backupDocumentsUri())
+    }
+
+private fun createPngDocumentIntent(fileName: String): Intent =
+    Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "image/png"
+        putExtra(Intent.EXTRA_TITLE, fileName)
+        putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+            DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download"))
     }
 
 private fun openBackupDocumentIntent(): Intent =
@@ -646,6 +669,41 @@ private fun CalendarWorkspace(
                     backupNotice = "Export failed: ${error.message ?: "The backup could not be written."}"
                 }
                 showBackupNotice = true
+            }
+        }
+    }
+
+    var pngExporting by remember { mutableStateOf(false) }
+    var pngProgress by remember { mutableIntStateOf(0) }
+    var pngExportJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val exportTimelinePngLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (uri != null) {
+            pngExportJob = backupScope.launch {
+                pngExporting = true
+                pngProgress = 0
+                try {
+                    withContext(Dispatchers.IO) {
+                        TimelinePngExporter.export(
+                            context,
+                            TimelinePngExporter.ExportTimeline(timeline.id,timeline.name,timeline.first,timeline.last,columns),
+                            uri
+                        ) { progress ->
+                            android.os.Handler(android.os.Looper.getMainLooper()).post { pngProgress = progress }
+                        }
+                    }
+                    backupNotice = "Timeline PNG exported successfully."
+                    showBackupNotice = true
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    backupNotice = "PNG export cancelled. No image was written."
+                    showBackupNotice = true
+                } catch (error: Exception) {
+                    backupNotice = "PNG export failed: ${error.message ?: "The image could not be written."}"
+                    showBackupNotice = true
+                } finally {
+                    pngExporting = false
+                    pngExportJob = null
+                }
             }
         }
     }
@@ -1260,6 +1318,13 @@ private fun CalendarWorkspace(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Export Timeline Backup") }
+                OutlinedButton(
+                    onClick = {
+                        showSettings = false
+                        exportTimelinePngLauncher.launch(createPngDocumentIntent(timeline.name + ".png"))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Export Timeline as PNG") }
             }
         },
         confirmButton = { TextButton(onClick = {
@@ -1474,7 +1539,7 @@ private fun easterSunday(year:Int):LocalDate {
 private fun observedDate(date:LocalDate)=when(date.dayOfWeek){DayOfWeek.SATURDAY->date.minusDays(1);DayOfWeek.SUNDAY->date.plusDays(1);else->date}
 private fun nthWeekday(year:Int,month:Int,day:DayOfWeek,n:Int)=LocalDate.of(year,month,1).with(TemporalAdjusters.dayOfWeekInMonth(n,day))
 private fun lastWeekday(year:Int,month:Int,day:DayOfWeek)=LocalDate.of(year,month,1).with(TemporalAdjusters.lastInMonth(day))
-private fun holidayLabels(date:LocalDate):List<String> {
+internal fun holidayLabels(date:LocalDate):List<String> {
     val y=date.year;val easter=easterSunday(y)
     val holidays=mutableListOf<Pair<LocalDate,String>>()
     holidays.add(observedDate(LocalDate.of(y,1,1)) to "🎆 New Year’s Day")
