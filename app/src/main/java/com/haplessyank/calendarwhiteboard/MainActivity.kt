@@ -666,6 +666,7 @@ private fun CalendarWorkspace(
     var photoBitmaps by remember(timeline.id) { mutableStateOf<Map<LocalDate,Bitmap>>(emptyMap()) }
     var photoIndexByDate by remember(timeline.id) { mutableStateOf<Map<LocalDate,Int>>(emptyMap()) }
     val monthRenderCache = remember(timeline.id) { MonthRenderCache() }
+    var renderRevision by remember(timeline.id) { mutableIntStateOf(0) }
     var photoRefreshRequest by remember(timeline.id) { mutableStateOf<Pair<LocalDate,Int>?>(null) }
     var showDayOptions by remember { mutableStateOf(false) }
     var showDayCellEdit by rememberSaveable(timeline.id) { mutableStateOf(false) }
@@ -690,8 +691,11 @@ private fun CalendarWorkspace(
     var eventEndField by remember { mutableStateOf(TextFieldValue("")) }
     fun setEventDates(start:String,end:String) { val sd=start.filter{it.isDigit()}.take(8);val ed=end.filter{it.isDigit()}.take(8);eventStart=formatDateDigits(sd);eventEnd=formatDateDigits(ed);eventStartField=TextFieldValue(sd,selection=TextRange(sd.length));eventEndField=TextFieldValue(ed,selection=TextRange(ed.length)) }
     var eventColor by remember { mutableIntStateOf(0) }
-    LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,selectedDate,selectedMonth,dateShape,dateShapeColor,dateShapeFill) {
+    LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,selectedMonth,dateShape,dateShapeColor,dateShapeFill) {
+        // Month content is cached independently from the transient selected-day outline.
+        // Clear synchronously when actual rendered content changes, then invalidate Canvas.
         monthRenderCache.clear()
+        renderRevision++
     }
     val colors = (listOf(0xFF7350B4.toInt(),0xFF237DBE.toInt(),0xFF28915A.toInt(),0xFFD27D23.toInt(),0xFFC3414B.toInt(),0xFF202020.toInt(),0xFF777777.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFFFFC857.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFFFFCDD2.toInt(),0xFFFFE0B2.toInt(),0xFFFFF9C4.toInt(),0xFFDCEDC8.toInt(),0xFFB2DFDB.toInt(),0xFFB3E5FC.toInt(),0xFFC5CAE9.toInt(),0xFFE1BEE7.toInt(),0xFFF8BBD0.toInt())+events.map{it.color}).distinct()
 
@@ -792,6 +796,7 @@ private fun CalendarWorkspace(
                             if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
                                 val date=month.atDay(day)
                                 selectedDateText=date.toString();selectedMonthText=null
+                                renderRevision++
                                 val dayPhotos=photoContent[date].orEmpty()
                                 if(x%cw<12f&&gy%ch>=20f&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
                             }
@@ -835,6 +840,8 @@ private fun CalendarWorkspace(
                 })
             }) {
             Canvas(Modifier.fillMaxSize()) {
+                // Reading this state in the draw scope schedules a fresh frame after async photo decode/cache changes.
+                val redrawVersion = renderRevision
                 var c = drawContext.canvas.nativeCanvas
                 val txt = android.graphics.Paint(193).apply { color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.BLACK; textSize = 13f; textScaleX=1f; letterSpacing=0.015f }
                 val small = android.graphics.Paint(193).apply { color = if(appTheme=="dark") android.graphics.Color.WHITE else android.graphics.Color.DKGRAY; textSize = 10f; textScaleX=1f; letterSpacing=0.015f }
@@ -906,7 +913,6 @@ private fun CalendarWorkspace(
                                                 val off = m.atDay(1).dayOfWeek.value % 7
                                                 for (d in 1..m.lengthOfMonth()) {
                                                     val date=m.atDay(d); val slot=off+d-1; val x=l+(slot%7)*cw; val y=t+34+(slot/7)*ch
-                                                    if (selectedDate==date) { c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueFill); c.drawRect(x+1,y+1,x+cw-1,y+ch-1,blueBorder) }
                                                     val shapeRaw=prefs.getString("date_shape_$date",null)
                                                     val numberPaint=dateNumberPaint
                                                     // Number and shape share a centre tucked close to the upper-left grid corner.
@@ -1130,6 +1136,27 @@ private fun CalendarWorkspace(
                                 c.drawBitmap(bitmap,null,android.graphics.RectF(l+tileLeft-bleed,t+tileTop-bleed,l+tileLeft+tileWidth+bleed,t+tileTop+tileHeight+bleed),tilePaint)
                                 c.restore()
                             }
+                        }
+                    }
+                }
+                // Draw selection as a separate overlay, outside the cell's grid border.
+                // It is deliberately not recorded into month pictures or raster tiles.
+                selectedDate?.let { date ->
+                    if (!date.isBefore(first.atDay(1)) && !date.isAfter(last.atEndOfMonth())) {
+                        val monthIndex = ((date.year - first.year) * 12 + date.monthValue - first.monthValue)
+                        if (monthIndex in 0 until count) {
+                            val monthColumn = monthIndex % columns
+                            val monthRow = monthIndex / columns
+                            val daySlot = (date.withDayOfMonth(1).dayOfWeek.value % 7) + date.dayOfMonth - 1
+                            val cellLeft = xMargin + monthColumn * (mw + gap) + (daySlot % 7) * cw
+                            val cellTop = yMargin + heading + monthRow * (mh + 24f) + 34f + (daySlot / 7) * ch
+                            val selectionPaint = android.graphics.Paint(3).apply {
+                                color = if (appTheme == "dark") android.graphics.Color.rgb(105,185,255) else android.graphics.Color.rgb(25,105,190)
+                                style = android.graphics.Paint.Style.STROKE
+                                strokeWidth = 2.5f
+                            }
+                            val inset = selectionPaint.strokeWidth / 2f
+                            c.drawRect(cellLeft - inset, cellTop - inset, cellLeft + cw + inset, cellTop + ch + inset, selectionPaint)
                         }
                     }
                 }
