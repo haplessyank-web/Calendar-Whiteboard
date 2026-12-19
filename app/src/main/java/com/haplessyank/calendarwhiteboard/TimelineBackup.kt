@@ -214,16 +214,22 @@ internal object TimelineBackup {
                 require(!java.time.YearMonth.parse(last).isBefore(java.time.YearMonth.parse(first))) {
                     "A timeline in this backup has an invalid date range."
                 }
+                val monthCount = (java.time.YearMonth.parse(last).year - java.time.YearMonth.parse(first).year) * 12 +
+                    java.time.YearMonth.parse(last).monthValue - java.time.YearMonth.parse(first).monthValue + 1
+                require(monthCount in 1..240) { "A timeline in this backup exceeds the 240-month limit." }
                 val preferences = item.optJSONObject("preferences")
                     ?: throw IllegalArgumentException("A timeline is missing its saved data.")
                 val photoArray = item.optJSONArray("photos") ?: JSONArray()
                 val photos = ArrayList<BackupPhotoRef>(photoArray.length())
+                val photoSlots = mutableSetOf<Pair<String, Int>>()
                 for (p in 0 until photoArray.length()) {
                     val photo = photoArray.getJSONObject(p)
                     val date = photo.getString("date")
                     java.time.LocalDate.parse(date)
                     val index = photo.getInt("index")
                     require(index in 0..9) { "A photo entry has an invalid gallery position." }
+                    require(photoSlots.add(date to index)) { "The backup contains a duplicate photo position." }
+                    require(photoSlots.count { it.first == date } <= 10) { "A day in this backup exceeds the 10-photo limit." }
                     val entry = photo.getString("entry")
                     require(entry.startsWith("photos/") && !entry.contains("..") && !entry.startsWith("/")) {
                         "The backup contains an unsafe photo reference."
@@ -388,7 +394,7 @@ internal object TimelineBackup {
 
     private fun safeName(value: String): String {
         val cleaned = value.replace(Regex("[^A-Za-z0-9._ -]"), "_")
-            .trim().replace(Regex("\\s+"), "_").trim('_', '.')
+            .trim().trim('_', '.')
         return cleaned.take(80).ifBlank { "Timeline" }
     }
 }
