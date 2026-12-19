@@ -328,6 +328,25 @@ internal object TimelineBackup {
         File(context.filesDir, "timeline_photos/$timelineId").deleteRecursively()
     }
 
+    fun deleteRemovedPrivatePhotos(
+        context: Context,
+        timelineId: String,
+        previousUris: List<String>,
+        retainedUris: List<String>
+    ) {
+        val root = File(context.filesDir, "timeline_photos/$timelineId").canonicalFile
+        val retained = retainedUris.toSet()
+        previousUris.filterNot { it in retained }.forEach { value ->
+            runCatching {
+                val uri = Uri.parse(value)
+                if (uri.scheme == "file") {
+                    val file = File(uri.path ?: return@runCatching).canonicalFile
+                    if (file.path.startsWith(root.path + File.separator)) file.delete()
+                }
+            }
+        }
+    }
+
     private fun encodePreference(value: Any?): JSONObject = when (value) {
         is String -> typed("string", value)
         is Int -> typed("int", value)
