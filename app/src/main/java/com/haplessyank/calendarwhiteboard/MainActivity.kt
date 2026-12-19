@@ -605,6 +605,27 @@ private fun CalendarWorkspace(
         window.decorView.systemUiVisibility=0
     } }
     val prefs = remember(timeline.id) { context.getSharedPreferences("timeline_data_${timeline.id}", Context.MODE_PRIVATE) }
+    val backupScope = rememberCoroutineScope()
+    var backupNotice by remember { mutableStateOf<String?>(null) }
+    var showBackupNotice by remember { mutableStateOf(false) }
+    val exportTimelineBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            val descriptor = BackupTimelineInfo(timeline.id, timeline.name, timeline.first, timeline.last, timeline.columns, timeline.color, timeline.lastEdited)
+            backupScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val stream = context.contentResolver.openOutputStream(uri)
+                            ?: error("The destination file could not be opened.")
+                        stream.use { TimelineBackup.export(context, listOf(descriptor), it, master = false) }
+                    }
+                    backupNotice = "Timeline backup exported successfully."
+                } catch (error: Exception) {
+                    backupNotice = "Export failed: ${error.message ?: "The backup could not be written."}"
+                }
+                showBackupNotice = true
+            }
+        }
+    }
     var scale by remember(timeline.id) { mutableFloatStateOf(1f) }
     var offset by remember(timeline.id) { mutableStateOf(Offset.Zero) }
     var selectedDateText by rememberSaveable(timeline.id) { mutableStateOf<String?>(null) }
@@ -1104,7 +1125,7 @@ private fun CalendarWorkspace(
         dateShapeColor=dateShapeColor,
         dateShapeFill=dateShapeFill,
         onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
-        onSavePhotos={value->storePhotoUris(prefs,selectedDate!!,value);photoContent=loadPhotoContent(prefs);photoIndexByDate=photoIndexByDate+(selectedDate!! to 0);photoRefreshRequest=selectedDate!! to 0;dirty=true;saveStatus="Unsaved changes";onTouched()},
+        onSavePhotos={value->TimelineBackup.cleanupDatePhotos(context,timeline.id,selectedDate!!.toString(),value);storePhotoUris(prefs,selectedDate!!,value);photoContent=loadPhotoContent(prefs);photoIndexByDate=photoIndexByDate+(selectedDate!! to 0);photoRefreshRequest=selectedDate!! to 0;dirty=true;saveStatus="Unsaved changes";onTouched()},
         onEditDateShape={showDayOptions=true},
         onClose={prefs.edit().commit();dirty=false;saveStatus="All edits saved";showDayCellEdit=false}
     ) }
@@ -1169,6 +1190,14 @@ private fun CalendarWorkspace(
                         FilterChip(selected = cfgCols.toIntOrNull() == n, onClick = { cfgCols = n.toString() }, label = { Text(n.toString()) }, modifier = Modifier.padding(end = 3.dp))
                     }
                 }
+                Divider()
+                OutlinedButton(
+                    onClick = {
+                        showSettings = false
+                        exportTimelineBackupLauncher.launch(TimelineBackup.suggestedFileName(timeline.name))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Export Timeline Backup") }
             }
         },
         confirmButton = { TextButton(onClick = {
@@ -1206,6 +1235,12 @@ private fun CalendarWorkspace(
     if(confirmDeleteEvent)AlertDialog(onDismissRequest={confirmDeleteEvent=false},title={Text("Delete event?")},text={Text("This will permanently remove the event from this timeline.")},confirmButton={TextButton(onClick={
         events=events.filterNot{it.id==editingEventId};prefs.edit().putString("events",writeEvents(events)).apply();dirty=true;saveStatus="Unsaved changes";onTouched();confirmDeleteEvent=false;showEvent=false;editingEventId=null
     }){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={confirmDeleteEvent=false}){Text("Cancel")}})
+    if(showBackupNotice) AlertDialog(
+        onDismissRequest={showBackupNotice=false},
+        title={Text("Backup")},
+        text={Text(backupNotice ?: "")},
+        confirmButton={TextButton(onClick={showBackupNotice=false}){Text("OK")}}
+    )
     if(showDayOptions)AlertDialog(onDismissRequest={showDayOptions=false},title={Text("Day options — $selectedDate")},text={Column(verticalArrangement=Arrangement.spacedBy(9.dp)){Text("Date number decoration");Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("none","circle","triangle","square","star","hexagon").forEach{v->FilterChip(selected=dateShape==v,onClick={dateShape=v},label={Text(v.replaceFirstChar{it.uppercase()})})}};Text("Color");colors.chunked(7).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{col->Box(Modifier.size(25.dp).background(Color(col),RoundedCornerShape(50)).clickable{dateShapeColor=col},contentAlignment=Alignment.Center){if(dateShapeColor==col)Text("✓",color=Color.White)}}}};Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=dateShapeFill,onCheckedChange={dateShapeFill=it});Text("Solid fill (unchecked = outline)")}}},confirmButton={TextButton(onClick={selectedDate?.let{d->if(dateShape=="none")prefs.edit().remove("date_shape_$d").apply()else prefs.edit().putString("date_shape_$d",JSONObject().put("shape",dateShape).put("color",dateShapeColor).put("fill",dateShapeFill).toString()).apply()};dirty=true;saveStatus="Unsaved changes";showDayOptions=false}){Text("Save")}},dismissButton={TextButton(onClick={showDayOptions=false}){Text("Cancel")}})
 }
 
