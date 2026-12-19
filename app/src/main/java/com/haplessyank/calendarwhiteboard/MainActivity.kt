@@ -1554,12 +1554,46 @@ private fun easterSunday(year:Int):LocalDate {
 private fun observedDate(date:LocalDate)=when(date.dayOfWeek){DayOfWeek.SATURDAY->date.minusDays(1);DayOfWeek.SUNDAY->date.plusDays(1);else->date}
 private fun nthWeekday(year:Int,month:Int,day:DayOfWeek,n:Int)=LocalDate.of(year,month,1).with(TemporalAdjusters.dayOfWeekInMonth(n,day))
 private fun lastWeekday(year:Int,month:Int,day:DayOfWeek)=LocalDate.of(year,month,1).with(TemporalAdjusters.lastInMonth(day))
+
+/** Meeus' offline equinox/solstice calculation, converted from Terrestrial Time
+ * to UTC and then to the device's local calendar date. Valid for this app's
+ * 2000–2100 calendar range. */
+private val astronomicalSeasonCache = java.util.concurrent.ConcurrentHashMap<Int,List<LocalDate>>()
+private fun astronomicalSeasonDates(year:Int):List<LocalDate> = astronomicalSeasonCache.computeIfAbsent(year) {
+    val y=(year-2000)/1000.0
+    val coefficients=arrayOf(
+        doubleArrayOf(2451623.80984,365242.37404,0.05169,-0.00411,-0.00057),
+        doubleArrayOf(2451716.56767,365241.62603,0.00325,0.00888,-0.00030),
+        doubleArrayOf(2451810.21715,365242.01767,-0.11575,0.00337,0.00078),
+        doubleArrayOf(2451900.05952,365242.74049,-0.06223,-0.00823,0.00032)
+    )
+    val amplitudes=doubleArrayOf(485.0,203.0,199.0,182.0,156.0,136.0,77.0,74.0,70.0,58.0,52.0,50.0,45.0,44.0,29.0,18.0,17.0,16.0,14.0,12.0,12.0,12.0,9.0,8.0)
+    val phases=doubleArrayOf(324.96,337.23,342.08,27.85,73.14,171.52,222.54,296.72,243.58,119.81,297.17,21.02,247.54,325.15,60.93,155.12,288.79,198.04,199.76,95.39,287.11,320.81,227.73,15.45)
+    val rates=doubleArrayOf(1934.136,32964.467,20.186,445267.112,45036.886,22518.443,65928.934,3034.906,9037.513,33718.147,150.678,2281.226,29929.562,31555.956,4443.417,67555.328,4562.452,62894.029,31436.921,14577.848,31931.756,34777.259,1222.114,16859.074)
+    val deltaT=when {
+        year<2005 -> { val t=(year-2000).toDouble(); 63.86+0.3345*t-0.060374*t*t+0.0017275*t*t*t+0.000651814*t*t*t*t+0.00002373599*t*t*t*t*t }
+        year<2050 -> { val t=(year-2000).toDouble(); 62.92+0.32217*t+0.005589*t*t }
+        else -> -20.0+32.0*Math.pow((year-1820)/100.0,2.0)-0.5628*(2150-year)
+    }
+    coefficients.map { c ->
+        val jd0=c[0]+c[1]*y+c[2]*y*y+c[3]*y*y*y+c[4]*y*y*y*y
+        val t=(jd0-2451545.0)/36525.0
+        val w=Math.toRadians(35999.373*t-2.47)
+        val dl=1.0+0.0334*Math.cos(w)+0.0007*Math.cos(2.0*w)
+        var sum=0.0
+        for(i in amplitudes.indices) sum+=amplitudes[i]*Math.cos(Math.toRadians(phases[i]+rates[i]*t))
+        val jde=jd0+0.00001*sum/dl
+        val utcJd=jde-deltaT/86400.0
+        val millis=((utcJd-2440587.5)*86400000.0).toLong()
+        java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    }
+}
 internal fun holidayLabels(date:LocalDate):List<String> {
     if (date.year !in 2000..2100) return emptyList()
-    val y=date.year;val easter=easterSunday(y)
+    val y=date.year;val easter=easterSunday(y);val seasons=astronomicalSeasonDates(y)
     val holidays=mutableListOf<Pair<LocalDate,String>>()
     holidays.add(observedDate(LocalDate.of(y,1,1)) to "🎆 New Year’s Day")
-    holidays.add(observedDate(LocalDate.of(y,6,19)) to "🕊️ Juneteenth")
+    if(y>=2021) holidays.add(observedDate(LocalDate.of(y,6,19)) to "🕊️ Juneteenth")
     holidays.add(LocalDate.of(y,7,4) to "🇺🇸 Independence Day")
     holidays.add(observedDate(LocalDate.of(y,11,11)) to "🎖️ Veterans Day")
     holidays.add(LocalDate.of(y,12,25) to "🎄 Christmas Day")
@@ -1585,10 +1619,10 @@ internal fun holidayLabels(date:LocalDate):List<String> {
     holidays.add(LocalDate.of(y,12,31) to "🎆 New Year’s Eve")
     holidays.add(nthWeekday(y,5,DayOfWeek.SUNDAY,2) to "💐 Mother’s Day")
     holidays.add(nthWeekday(y,6,DayOfWeek.SUNDAY,3) to "👔 Father’s Day")
-    holidays.add(LocalDate.of(y,3,20) to "🌱 Spring equinox · Spring begins")
-    holidays.add(LocalDate.of(y,6,20) to "☀️ Summer solstice · Summer begins")
-    holidays.add(LocalDate.of(y,9,22) to "🍂 Autumn equinox · Autumn begins")
-    holidays.add(LocalDate.of(y,12,21) to "❄️ Winter solstice · Winter begins")
+    holidays.add(seasons[0] to "🌱 Spring equinox · Spring begins")
+    holidays.add(seasons[1] to "☀️ Summer solstice · Summer begins")
+    holidays.add(seasons[2] to "🍂 Autumn equinox · Autumn begins")
+    holidays.add(seasons[3] to "❄️ Winter solstice · Winter begins")
     return holidays.filter{it.first==date}.map{it.second}.distinct()
 }
 private fun upgradeShowcaseDiaryEntries(context: Context, id: String) {
