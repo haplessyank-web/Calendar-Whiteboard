@@ -157,14 +157,16 @@ internal fun DayCellEditor(
                                 val directory = File(context.filesDir, "timeline_photos/$timelineId/$date")
                                 if (!directory.exists() && !directory.mkdirs()) error("Unable to create private photo storage.")
                                 val target = File(directory, "${currentPhotos.size + offset}_${UUID.randomUUID()}.img")
-                                val source = context.contentResolver.openInputStream(sourceUri)
-                                    ?: error("Unable to open selected photo.")
-                                source.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
-                                if (!target.isFile || target.length() == 0L) {
+                                try {
+                                    val source = context.contentResolver.openInputStream(sourceUri)
+                                        ?: error("Unable to open selected photo.")
+                                    source.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                                    if (!target.isFile || target.length() == 0L) error("Selected photo could not be copied.")
+                                    Uri.fromFile(target).toString()
+                                } catch (error: Exception) {
                                     target.delete()
-                                    error("Selected photo could not be copied.")
+                                    throw error
                                 }
-                                Uri.fromFile(target).toString()
                             }.getOrNull()
                         }
                     }
@@ -189,6 +191,8 @@ internal fun DayCellEditor(
         onClose()
     }
     fun requestClose() {
+        // Do not dismiss the editor while selected photos are being copied privately.
+        if (importingPhotos) return
         // Keep the day-editor Save / Discard / Cancel prompt for unsaved edits.
         if (dirty || photoDirty) showUnsavedPrompt = true else onClose()
     }
@@ -214,7 +218,7 @@ internal fun DayCellEditor(
                             Text(date.toString(), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
                         }
                         if (!showGallery) {
-                            Button(onClick = { requestClose() }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
+                            Button(onClick = { requestClose() }, enabled = !importingPhotos, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
                                 Text("Finish editing day", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
