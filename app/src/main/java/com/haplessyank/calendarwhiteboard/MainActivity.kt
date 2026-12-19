@@ -525,13 +525,13 @@ private fun TimelineHome(
     }){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={confirmDelete=null}){Text("Cancel")}})
     if(showSettings) AlertDialog(
         onDismissRequest={showSettings=false},
-        title={Text("Settings")},
+        title={Row(verticalAlignment=Alignment.CenterVertically){Text("Settings",fontWeight=FontWeight.SemiBold);Spacer(Modifier.weight(1f));Button(onClick={homePrefs.edit().putString("app_theme",themeChoice).commit();showSettings=false;context.findActivity()?.finish()},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E),contentColor=Color.White),contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){Text("Save and exit app",fontSize=11.sp,maxLines=1)}}},
         text={
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Text("App theme")
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    FilterChip(selected=themeChoice=="light",onClick={themeChoice="light";onThemeChange("light")},label={Text("Light")})
-                    FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark";onThemeChange("dark")},label={Text("Dark")})
+                    FilterChip(selected=themeChoice=="light",onClick={themeChoice="light";onThemeChange("light")},label={Text(if(themeChoice=="light")"✓ Light" else "Light")},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF1565C0),selectedLabelColor=Color.White))
+                    FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark";onThemeChange("dark")},label={Text(if(themeChoice=="dark")"✓ Dark" else "Dark")},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF1565C0),selectedLabelColor=Color.White))
                 }
                 Divider()
                 OutlinedButton(onClick={showSettings=false;importBackupLauncher.launch(openBackupDocumentIntent())},modifier=Modifier.fillMaxWidth()) {
@@ -1337,16 +1337,16 @@ private fun CalendarWorkspace(
 
     if (showSettings) AlertDialog(
         onDismissRequest = { showSettings = false },
-        title = { Text("Calendar Settings") },
+        title = { Row(verticalAlignment=Alignment.CenterVertically){Text("Calendar Settings",fontWeight=FontWeight.SemiBold);Spacer(Modifier.weight(1f));Button(onClick={onThemeChange(themeChoice);saveNow();prefs.edit().putInt("months_per_row",cfgCols.toIntOrNull()?:columns).commit();context.findActivity()?.finish()},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E),contentColor=Color.White),contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){Text("Save and exit app",fontSize=11.sp,maxLines=1)}} },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("App theme")
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=themeChoice=="light",onClick={themeChoice="light"},label={Text("Light")});FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text("Dark")})}
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=themeChoice=="light",onClick={themeChoice="light"},label={Text(if(themeChoice=="light")"✓ Light" else "Light")},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF1565C0),selectedLabelColor=Color.White));FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text(if(themeChoice=="dark")"✓ Dark" else "Dark")},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF1565C0),selectedLabelColor=Color.White))}
                 Divider()
                 Text("Months per row")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     (1..6).forEach { n ->
-                        FilterChip(selected = cfgCols.toIntOrNull() == n, onClick = { cfgCols = n.toString() }, label = { Text(n.toString()) }, modifier = Modifier.padding(end = 3.dp))
+                        FilterChip(selected = cfgCols.toIntOrNull() == n, onClick = { cfgCols = n.toString() }, label = { Text(if(cfgCols.toIntOrNull()==n)"✓ $n" else n.toString()) }, colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF1565C0),selectedLabelColor=Color.White), modifier = Modifier.padding(end = 3.dp))
                     }
                 }
                 Divider()
@@ -1357,7 +1357,6 @@ private fun CalendarWorkspace(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Export Timeline Backup") }
-                OutlinedButton(onClick={context.findActivity()?.finish()},modifier=Modifier.fillMaxWidth()) { Text("Exit App") }
                 OutlinedButton(
                     onClick = {
                         showSettings = false
