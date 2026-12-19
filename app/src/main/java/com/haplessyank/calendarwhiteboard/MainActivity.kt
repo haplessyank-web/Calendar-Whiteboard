@@ -1467,7 +1467,7 @@ private fun loadTimelines(context: Context): List<Timeline> {
     val home = context.getSharedPreferences("calendar_home", Context.MODE_PRIVATE)
     val saved = home.getString("timelines", null)
     if (!saved.isNullOrBlank()) {
-        var existing=runCatching { val a=JSONArray(saved);(0 until a.length()).map { i -> val o=a.getJSONObject(i);val id=o.getString("id");val name=o.getString("name");val legacyImported=name.endsWith(" (B)")&&!o.has("importedAt");Timeline(id,name,o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis()),if(legacyImported)null else if(o.has("createdAt"))o.optLong("createdAt") else id.toLongOrNull(),if(o.has("importedAt"))o.optLong("importedAt") else if(legacyImported)id.toLongOrNull() else null) } }.getOrDefault(emptyList())
+        var existing=runCatching { val a=JSONArray(saved);(0 until a.length()).map { i -> val o=a.getJSONObject(i);val id=o.getString("id");val name=o.getString("name");val legacyImported=name.endsWith(" (B)")&&!o.has("importedAt");Timeline(id,name,o.getString("first"),o.getString("last"),o.optInt("columns",3).coerceIn(1,6),o.optInt("color",0xFF7350B4.toInt()),o.optLong("lastEdited",System.currentTimeMillis()),if(legacyImported || (o.has("importedAt") && !o.has("createdAt")))null else if(o.has("createdAt"))o.optLong("createdAt") else id.toLongOrNull(),if(o.has("importedAt"))o.optLong("importedAt") else if(legacyImported)id.toLongOrNull() else null) } }.getOrDefault(emptyList())
         if(!home.getBoolean("stress_showcase_24m_v1",false)) {
             if(existing.none{it.id=="stress24"}) {
                 seedStressShowcaseData(context,"stress24")
