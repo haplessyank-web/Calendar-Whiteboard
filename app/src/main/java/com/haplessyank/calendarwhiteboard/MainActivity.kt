@@ -1149,10 +1149,11 @@ private fun CalendarWorkspace(
         dateShapeFill=dateShapeFill,
         onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
         onSavePhotos={value->
+            val previousPhotoUris=readPhotoUris(prefs,selectedDate!!)
             if(!storePhotoUris(prefs,selectedDate!!,value)) throw IllegalStateException("The ordered photo list could not be committed. No photo files were deleted.")
-            // Cleanup is deliberately last: only remove orphaned files after the new
-            // ordered gallery list has been durably committed to SharedPreferences.
-            TimelineBackup.deleteRemovedPrivatePhotos(context,timeline.id,photoUris,value)
+            // Cleanup is deliberately last: only remove previously saved files that
+            // are no longer referenced after the new ordered list is committed.
+            TimelineBackup.deleteRemovedPrivatePhotos(context,timeline.id,previousPhotoUris,value)
             photoContent=loadPhotoContent(prefs)
             photoIndexByDate=photoIndexByDate+(selectedDate!! to 0)
             photoRefreshRequest=selectedDate!! to 0
