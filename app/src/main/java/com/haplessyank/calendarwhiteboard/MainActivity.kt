@@ -286,7 +286,7 @@ private fun TimelineHome(
         }
     }
 
-    LaunchedEffect(pendingBackup, pendingImportIndex, showOverwritePrompt, importingBackup, importWorkingTimelines) {
+    LaunchedEffect(pendingBackup, pendingImportIndex, showOverwritePrompt, importWorkingTimelines) {
         val bundle = pendingBackup ?: return@LaunchedEffect
         if (showOverwritePrompt || importingBackup) return@LaunchedEffect
         if (pendingImportIndex >= bundle.timelines.size) {
