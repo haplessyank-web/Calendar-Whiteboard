@@ -201,7 +201,7 @@ private fun AppRoot() {
                 val item = Timeline(created.toString(), name, first.toString(), last.toString(), columns, color, lastEdited = created, createdAt = created)
                 context.getSharedPreferences("timeline_data_${item.id}", Context.MODE_PRIVATE).edit()
                     .putString("first_month", item.first).putString("last_month", item.last)
-                    .putInt("months_per_row", item.columns).apply()
+                    .putInt("months_per_row", item.columns).commit()
                 timelines = timelines + item
                 saveTimelines(homePrefs, timelines)
                 // Creating a timeline must not change Open Last Timeline.
