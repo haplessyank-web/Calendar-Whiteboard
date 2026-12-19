@@ -158,13 +158,17 @@ private fun AppRoot() {
             }
         }
     }
-    var timelines by remember { mutableStateOf(loadTimelines(context)) }
+    var timelines by remember { mutableStateOf<List<Timeline>>(emptyList()) }
     // In-memory screen state: cold launches start at Home; background/foreground keeps the current screen.
     var activeTimelineId by rememberSaveable { mutableStateOf<String?>(null) }
     val active = timelines.firstOrNull { it.id == activeTimelineId }
     var appTheme by remember { mutableStateOf(homePrefs.getString("app_theme", "dark") ?: "dark") }
     var splashVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { delay(450); splashVisible = false }
+    LaunchedEffect(Unit) {
+        timelines = withContext(Dispatchers.IO) { loadTimelines(context) }
+        delay(250)
+        splashVisible = false
+    }
 
     if (splashVisible) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
