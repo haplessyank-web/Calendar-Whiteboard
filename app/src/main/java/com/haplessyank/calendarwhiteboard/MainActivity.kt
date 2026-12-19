@@ -355,11 +355,11 @@ private fun TimelineHome(
     var confirmDelete by remember { mutableStateOf<Timeline?>(null) }
     val palette = listOf(0xFF7350B4.toInt(),0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFFFFC857.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFFFFCDD2.toInt(),0xFFFFE0B2.toInt(),0xFFFFF9C4.toInt(),0xFFDCEDC8.toInt(),0xFFB2DFDB.toInt(),0xFFB3E5FC.toInt(),0xFFC5CAE9.toInt(),0xFFE1BEE7.toInt(),0xFFF8BBD0.toInt())
     val createRangeCount = if (wholeYear) {
-        if (yearInput.toIntOrNull()?.let { it in 1..9999 } == true) 12 else 1
+        if (yearInput.toIntOrNull()?.let { it in 2000..2100 } == true) 12 else 1
     } else {
         val a = runCatching { YearMonth.parse(first.trim()) }.getOrNull()
         val b = runCatching { YearMonth.parse(last.trim()) }.getOrNull()
-        if (a != null && b != null && !b.isBefore(a)) ((b.year-a.year)*12+b.monthValue-a.monthValue+1).coerceAtLeast(1) else 1
+        if (a != null && b != null && a.year in 2000..2100 && b.year in 2000..2100 && !b.isBefore(a)) ((b.year-a.year)*12+b.monthValue-a.monthValue+1).coerceAtLeast(1) else 1
     }
     val maxCreateColumns = createRangeCount.coerceAtMost(6)
     LaunchedEffect(maxCreateColumns) { if (columns > maxCreateColumns) columns = maxCreateColumns }
@@ -470,11 +470,11 @@ private fun TimelineHome(
             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
         }
     },confirmButton={TextButton(onClick={
-        val y=yearInput.toIntOrNull()?.takeIf{it in 1..9999}
+        val y=yearInput.toIntOrNull()?.takeIf{it in 2000..2100}
         val a:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,1)}else runCatching{YearMonth.parse(first.trim())}.getOrNull()
         val b:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,12)}else runCatching{YearMonth.parse(last.trim())}.getOrNull()
         val count=if(a!=null&&b!=null)(b.year-a.year)*12+b.monthValue-a.monthValue+1 else 0
-        when {name.isBlank()->error="Please give this timeline a name.";a==null||b==null||b.isBefore(a)->error=if(wholeYear)"Enter a valid four-digit year." else "Enter a valid date range using YYYY-MM.";count>240->error="A timeline can contain up to 240 months (20 years).";else->{onCreate(name.trim(),a,b,columns,createColor);showCreate=false}}
+        when {name.isBlank()->error="Please give this timeline a name.";a==null||b==null||b.isBefore(a)->error=if(wholeYear)"Enter a year from 2000 to 2100." else "Enter a valid date range using YYYY-MM.";a.year !in 2000..2100 || b.year !in 2000..2100->error="Timeline dates must be between January 2000 and December 2100.";count>240->error="A timeline can contain up to 240 months (20 years).";else->{onCreate(name.trim(),a,b,columns,createColor);showCreate=false}}
     }){Text("Create")}},dismissButton={TextButton(onClick={showCreate=false}){Text("Cancel")}})
     if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},title={Text("Edit Timeline")},text={
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -681,6 +681,7 @@ private fun CalendarWorkspace(
     var pngExporting by remember { mutableStateOf(false) }
     var pngProgress by remember { mutableIntStateOf(0) }
     var pngExportJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var showPngQualityWarning by remember { mutableStateOf(false) }
     val exportTimelinePngLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (uri != null) {
@@ -701,9 +702,11 @@ private fun CalendarWorkspace(
                     backupNotice = "Timeline PNG exported successfully."
                     showBackupNotice = true
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
                     backupNotice = "PNG export cancelled. No image was written."
                     showBackupNotice = true
                 } catch (error: Exception) {
+                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
                     backupNotice = "PNG export failed: ${error.message ?: "The image could not be written."}"
                     showBackupNotice = true
                 } finally {
@@ -1310,7 +1313,8 @@ private fun CalendarWorkspace(
                 OutlinedButton(
                     onClick = {
                         showSettings = false
-                        exportTimelinePngLauncher.launch(createPngDocumentIntent(timeline.name + ".png"))
+                        if (count > 12) showPngQualityWarning = true
+                        else exportTimelinePngLauncher.launch(createPngDocumentIntent(timeline.name + ".png"))
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Export Timeline as PNG") }
@@ -1330,6 +1334,14 @@ private fun CalendarWorkspace(
     )
 
 
+
+    if(showPngQualityWarning) AlertDialog(
+        onDismissRequest = { showPngQualityWarning = false },
+        title = { Text("PNG quality notice") },
+        text = { Text("This timeline contains more than 12 months. To keep the export within safe rendering limits, image quality will be lower than for a 12-month timeline. You can cancel or continue with the export.") },
+        confirmButton = { TextButton(onClick = { showPngQualityWarning = false; exportTimelinePngLauncher.launch(createPngDocumentIntent(timeline.name + ".png")) }) { Text("Continue") } },
+        dismissButton = { TextButton(onClick = { showPngQualityWarning = false }) { Text("Cancel") } }
+    )
 
     if(showEvent)AlertDialog(onDismissRequest={showEvent=false;editingEventId=null},title={Text(if(editingEventId==null)"Create event" else "Edit event")},text={
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -1543,13 +1555,14 @@ private fun observedDate(date:LocalDate)=when(date.dayOfWeek){DayOfWeek.SATURDAY
 private fun nthWeekday(year:Int,month:Int,day:DayOfWeek,n:Int)=LocalDate.of(year,month,1).with(TemporalAdjusters.dayOfWeekInMonth(n,day))
 private fun lastWeekday(year:Int,month:Int,day:DayOfWeek)=LocalDate.of(year,month,1).with(TemporalAdjusters.lastInMonth(day))
 internal fun holidayLabels(date:LocalDate):List<String> {
+    if (date.year !in 2000..2100) return emptyList()
     val y=date.year;val easter=easterSunday(y)
     val holidays=mutableListOf<Pair<LocalDate,String>>()
     holidays.add(observedDate(LocalDate.of(y,1,1)) to "🎆 New Year’s Day")
     holidays.add(observedDate(LocalDate.of(y,6,19)) to "🕊️ Juneteenth")
     holidays.add(LocalDate.of(y,7,4) to "🇺🇸 Independence Day")
     holidays.add(observedDate(LocalDate.of(y,11,11)) to "🎖️ Veterans Day")
-    holidays.add(observedDate(LocalDate.of(y,12,25)) to "🎄 Christmas Day")
+    holidays.add(LocalDate.of(y,12,25) to "🎄 Christmas Day")
     holidays.add(nthWeekday(y,1,DayOfWeek.MONDAY,3) to "🕊️ Martin Luther King Jr. Day")
     holidays.add(nthWeekday(y,2,DayOfWeek.MONDAY,3) to "🏛️ Presidents’ Day")
     holidays.add(lastWeekday(y,5,DayOfWeek.MONDAY) to "🎖️ Memorial Day")
