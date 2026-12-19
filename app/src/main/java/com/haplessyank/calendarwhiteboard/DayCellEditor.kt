@@ -3,7 +3,6 @@ package com.haplessyank.calendarwhiteboard
 import kotlin.math.roundToInt
 import kotlin.math.cos
 import kotlin.math.sin
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +25,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
@@ -95,6 +99,8 @@ internal fun DayCellEditor(
     var showGallery by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var showPhotoFullscreen by remember { mutableStateOf(false) }
     var showPhotoLimitNotice by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
+    var photoImportError by remember { mutableStateOf(false) }
+    var importingPhotos by remember { mutableStateOf(false) }
     var selectedPhoto by rememberSaveable(timelineId, date.toString()) { mutableIntStateOf(0) }
     var unlocked by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var deleteIndex by rememberSaveable(timelineId, date.toString()) { mutableIntStateOf(-1) }
@@ -110,6 +116,7 @@ internal fun DayCellEditor(
     val editorScale by animateFloatAsState(if (editorEntered) 1f else 0.82f, animationSpec = tween(220), label = "day-cell-zoom")
     LaunchedEffect(Unit) { editorEntered = true }
     val context = LocalContext.current
+    val importScope = rememberCoroutineScope()
     val diaryFocusRequester = remember { FocusRequester() }
     LaunchedEffect(diaryEditing) {
         if (diaryEditing) {
@@ -134,19 +141,43 @@ internal fun DayCellEditor(
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { selected ->
-        if (selected.isNotEmpty()) {
-            val remaining = (10 - photos.size).coerceAtLeast(0)
-            val unique = selected.map { it.toString() }.distinct().filterNot { it in photos }
+        if (selected.isNotEmpty() && !importingPhotos) {
+            val currentPhotos = photos.toList()
+            val remaining = (10 - currentPhotos.size).coerceAtLeast(0)
+            val unique = selected.map { it.toString() }.distinct().filterNot { it in currentPhotos }
             val additions = unique.take(remaining)
-            additions.forEach { uri ->
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (unique.size > remaining) showPhotoLimitNotice = true
+            if (additions.isNotEmpty()) {
+                importingPhotos = true
+                importScope.launch {
+                    val copied = withContext(Dispatchers.IO) {
+                        additions.mapIndexedNotNull { offset, sourceText ->
+                            runCatching {
+                                val sourceUri = Uri.parse(sourceText)
+                                val directory = File(context.filesDir, "timeline_photos/$timelineId/$date")
+                                if (!directory.exists() && !directory.mkdirs()) error("Unable to create private photo storage.")
+                                val target = File(directory, "${currentPhotos.size + offset}_${UUID.randomUUID()}.img")
+                                val source = context.contentResolver.openInputStream(sourceUri)
+                                    ?: error("Unable to open selected photo.")
+                                source.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                                if (!target.isFile || target.length() == 0L) {
+                                    target.delete()
+                                    error("Selected photo could not be copied.")
+                                }
+                                Uri.fromFile(target).toString()
+                            }.getOrNull()
+                        }
+                    }
+                    if (copied.isNotEmpty()) {
+                        photos = ArrayList((currentPhotos + copied).take(10))
+                        selectedPhoto = (photos.size - copied.size).coerceAtLeast(0)
+                        dirty = true
+                        photoDirty = true
+                    }
+                    if (copied.size != additions.size) photoImportError = true
+                    importingPhotos = false
                 }
             }
-            photos = ArrayList((photos + additions).take(10))
-            if (unique.size > remaining) showPhotoLimitNotice = true
-            if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
-            if (additions.isNotEmpty()) { dirty = true; photoDirty = true }
         }
     }
 
@@ -387,8 +418,8 @@ internal fun DayCellEditor(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f), enabled = photos.size < 10) {
-                                Text("＋ Add photo")
+                            OutlinedButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f), enabled = photos.size < 10 && !importingPhotos) {
+                                Text(if (importingPhotos) "Copying…" else "＋ Add photo")
                             }
                             OutlinedButton(onClick = { showGallery = true }, modifier = Modifier.weight(1f), enabled = photos.isNotEmpty()) {
                                 Text("Gallery · ${photos.size}")
@@ -561,6 +592,15 @@ internal fun DayCellEditor(
                     TextButton(onClick = { showUnsavedPrompt = false }) { Text("Cancel") }
                 }
             }
+        )
+    }
+
+    if (photoImportError) {
+        AlertDialog(
+            onDismissRequest = { photoImportError = false },
+            title = { Text("Some photos could not be copied") },
+            text = { Text("The photos that were copied successfully have been added. Try selecting the missing photos again.") },
+            confirmButton = { TextButton(onClick = { photoImportError = false }) { Text("OK") } }
         )
     }
 
