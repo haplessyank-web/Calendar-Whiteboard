@@ -1149,7 +1149,7 @@ private fun CalendarWorkspace(
         dateShapeColor=dateShapeColor,
         dateShapeFill=dateShapeFill,
         onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
-        onSavePhotos={value->TimelineBackup.cleanupDatePhotos(context,timeline.id,selectedDate!!.toString(),value);storePhotoUris(prefs,selectedDate!!,value);photoContent=loadPhotoContent(prefs);photoIndexByDate=photoIndexByDate+(selectedDate!! to 0);photoRefreshRequest=selectedDate!! to 0;dirty=true;saveStatus="Unsaved changes";onTouched()},
+        onSavePhotos={value->val normalized=TimelineBackup.normalizePrivatePhotoNames(context,timeline.id,selectedDate!!.toString(),value);TimelineBackup.cleanupDatePhotos(context,timeline.id,selectedDate!!.toString(),normalized);storePhotoUris(prefs,selectedDate!!,normalized);photoContent=loadPhotoContent(prefs);photoIndexByDate=photoIndexByDate+(selectedDate!! to 0);photoRefreshRequest=selectedDate!! to 0;dirty=true;saveStatus="Unsaved changes";onTouched()},
         onEditDateShape={showDayOptions=true},
         onClose={prefs.edit().commit();dirty=false;saveStatus="All edits saved";showDayCellEdit=false}
     ) }
