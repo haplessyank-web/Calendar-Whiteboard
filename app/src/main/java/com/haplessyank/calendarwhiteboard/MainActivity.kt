@@ -510,7 +510,7 @@ private fun TimelineHome(
                 }
             }
         },
-
+        confirmButton = {}
     )
 
     if(showOverwritePrompt) AlertDialog(
