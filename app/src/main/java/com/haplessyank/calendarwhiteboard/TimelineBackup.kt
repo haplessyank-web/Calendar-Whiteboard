@@ -347,6 +347,17 @@ internal object TimelineBackup {
         }
     }
 
+    fun cleanupDatePhotos(context: Context, timelineId: String, date: String, retainedUris: List<String>) {
+        val directory = File(context.filesDir, "timeline_photos/$timelineId/$date").canonicalFile
+        if (!directory.isDirectory) return
+        val retained = retainedUris.toSet()
+        directory.listFiles()?.forEach { file ->
+            val uri = Uri.fromFile(file).toString()
+            if (uri !in retained) file.delete()
+        }
+        directory.listFiles()?.takeIf { it.isEmpty() }?.let { directory.delete() }
+    }
+
     private fun encodePreference(value: Any?): JSONObject = when (value) {
         is String -> typed("string", value)
         is Int -> typed("int", value)
