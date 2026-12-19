@@ -132,6 +132,13 @@ private fun uniqueTimelineId(existing: List<Timeline>): String {
     while (candidate.toString() in used) candidate++
     return candidate.toString()
 }
+private fun uniqueImportedTimelineName(base: String, existing: List<Timeline>): String {
+    val names = existing.map { it.name }.toHashSet()
+    if (base !in names) return base
+    var suffix = 2
+    while ("$base $suffix" in names) suffix++
+    return "$base $suffix"
+}
 private fun randomTimelineColor(): Int = listOf(0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFF4D718A.toInt()).random()
 
 class MainActivity : ComponentActivity() {
@@ -276,6 +283,8 @@ private fun TimelineHome(
     var importedCount by remember { mutableIntStateOf(0) }
     var skippedCount by remember { mutableIntStateOf(0) }
     var importErrorCount by remember { mutableIntStateOf(0) }
+    var importReport by remember { mutableStateOf(listOf<String>()) }
+    var importAllRemaining by remember { mutableStateOf(false) }
     var backupNotice by remember { mutableStateOf<String?>(null) }
     var showBackupNotice by remember { mutableStateOf(false) }
 
@@ -295,6 +304,8 @@ private fun TimelineHome(
                     importedCount = 0
                     skippedCount = 0
                     importErrorCount = 0
+                    importReport = emptyList()
+                    importAllRemaining = false
                 } catch (error: Exception) {
                     backupNotice = "Import failed: ${error.message ?: "The backup could not be read."}"
                     showBackupNotice = true
@@ -319,25 +330,29 @@ private fun TimelineHome(
         }
     }
 
-    LaunchedEffect(pendingBackup, pendingImportIndex, showOverwritePrompt, importWorkingTimelines) {
+    LaunchedEffect(pendingBackup, pendingImportIndex, showOverwritePrompt, importWorkingTimelines, importAllRemaining) {
         val bundle = pendingBackup ?: return@LaunchedEffect
         if (showOverwritePrompt || importingBackup) return@LaunchedEffect
         if (pendingImportIndex >= bundle.timelines.size) {
             bundle.cleanUp()
             pendingBackup = null
-            backupNotice = "Import finished. Imported: $importedCount. Skipped or failed: ${skippedCount + importErrorCount}."
+            backupNotice = buildString {
+                append("Import finished. Imported: $importedCount. Skipped: $skippedCount. Failed: $importErrorCount.")
+                if (importReport.isNotEmpty()) append("\n\nDetails:\n").append(importReport.joinToString("\n"))
+            }
             showBackupNotice = true
             return@LaunchedEffect
         }
         val candidate = bundle.timelines[pendingImportIndex]
-        val importedName = "${candidate.name} (B)"
-        val collision = importWorkingTimelines.firstOrNull { it.name == importedName }
-        if (collision != null) {
+        val desiredImportedName = "${candidate.name} (B)"
+        val collision = importWorkingTimelines.firstOrNull { it.name == desiredImportedName }
+        if (collision != null && !importAllRemaining) {
             pendingOverwrite = collision
             pendingOverwriteData = candidate
             showOverwritePrompt = true
         } else {
             importingBackup = true
+            val importedName = if (collision != null) uniqueImportedTimelineName(desiredImportedName, importWorkingTimelines) else desiredImportedName
             try {
                 val newId = uniqueTimelineId(importWorkingTimelines)
                 val installed = withContext(Dispatchers.IO) {
@@ -348,8 +363,9 @@ private fun TimelineHome(
                 onImportTimeline(newTimeline, null)
                 importWorkingTimelines = importWorkingTimelines + newTimeline
                 importedCount++
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 importErrorCount++
+                importReport = importReport + "Failed: ${candidate.name} — ${error.message ?: "Unknown installation error."}"
             } finally {
                 pendingImportIndex++
                 importingBackup = false
@@ -547,10 +563,12 @@ private fun TimelineHome(
     )
 
     if(showOverwritePrompt) AlertDialog(
-        onDismissRequest={showOverwritePrompt=false;skippedCount++;pendingImportIndex++;pendingOverwrite=null;pendingOverwriteData=null},
+        onDismissRequest={showOverwritePrompt=false;skippedCount++;importReport=importReport+"Skipped: ${pendingOverwriteData?.name ?: "Unknown timeline"} — an imported copy with the same “(B)” title already exists.";pendingImportIndex++;pendingOverwrite=null;pendingOverwriteData=null},
         title={Text("Imported timeline already exists")},
         text={Text("A timeline named “${pendingOverwriteData?.name} (B)” already exists. Replace that timeline with the imported copy? Choosing Skip affects only this timeline; the rest of the backup will continue importing.")},
-        confirmButton={TextButton(onClick={
+        confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick={showOverwritePrompt=false;importAllRemaining=true;pendingOverwrite=null;pendingOverwriteData=null}){Text("Import all")}
+            TextButton(onClick={
             val candidate=pendingOverwriteData
             val target=pendingOverwrite
             showOverwritePrompt=false
@@ -565,8 +583,9 @@ private fun TimelineHome(
                         onImportTimeline(newTimeline,target)
                         importWorkingTimelines=importWorkingTimelines.filterNot{it.id==target.id}+newTimeline
                         importedCount++
-                    } catch (_: Exception) {
+                    } catch (error: Exception) {
                         importErrorCount++
+                        importReport = importReport + "Failed replacing ${candidate.name} — ${error.message ?: "Unknown installation error."}"
                     } finally {
                         pendingOverwrite=null
                         pendingOverwriteData=null
@@ -580,10 +599,12 @@ private fun TimelineHome(
                 pendingOverwrite=null
                 pendingOverwriteData=null
             }
-        }){Text("Replace timeline")}},
+        }){Text("Replace timeline")}
+        }},
         dismissButton={TextButton(onClick={
             showOverwritePrompt=false
             skippedCount++
+            importReport = importReport + "Skipped: ${pendingOverwriteData?.name ?: "Unknown timeline"} — an imported copy with the same “(B)” title already exists."
             pendingImportIndex++
             pendingOverwrite=null
             pendingOverwriteData=null
@@ -593,7 +614,7 @@ private fun TimelineHome(
     if(showBackupNotice) AlertDialog(
         onDismissRequest={showBackupNotice=false},
         title={Text("Backup")},
-        text={Text(backupNotice ?: "")},
+        text={Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState())){Text(backupNotice ?: "")}},
         confirmButton={TextButton(onClick={showBackupNotice=false}){Text("OK")}}
     )
 
