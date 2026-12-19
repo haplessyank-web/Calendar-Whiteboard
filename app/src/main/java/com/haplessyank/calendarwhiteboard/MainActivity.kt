@@ -497,7 +497,7 @@ private fun TimelineHome(
     }){Text("Create")}},dismissButton={TextButton(onClick={showCreate=false}){Text("Cancel")}})
     if(showCreateValidation) AlertDialog(onDismissRequest={showCreateValidation=false},title={Text("Check required information")},text={Text(error)},confirmButton={TextButton(onClick={showCreateValidation=false}){Text("OK")}})
     if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},title={Text("Edit Timeline")},text={
-        Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true)
             Text(formatCreated(editTarget?.createdAt),fontSize=12.sp,color=Color.Gray)
             Text(formatEdited(editTarget?.lastEdited ?: 0L),fontSize=12.sp,color=Color.Gray)
@@ -510,7 +510,7 @@ private fun TimelineHome(
         if(target!=null&&editName.isNotBlank()){onUpdate(target.copy(name=editName.trim(),color=editColor,lastEdited=System.currentTimeMillis()));editTarget=null}
         else {editValidationField="Timeline title";showEditValidation=true}
     }){Text("Save")}},dismissButton={TextButton(onClick={editTarget=null}){Text("Cancel")}})
-    if(showEditValidation) AlertDialog(onDismissRequest={showEditValidation=false},title={Text("Invalid field")},text={Text("$editValidationField is blank. Enter a value before saving. Choose Continue editing to return to the form and correct it.")},confirmButton={TextButton(onClick={showEditValidation=false}){Text("Continue editing")}},dismissButton={TextButton(onClick={showEditValidation=false;editTarget=null}){Text("Cancel edit")}})
+    if(showEditValidation) AlertDialog(onDismissRequest={showEditValidation=false},title={Text("Invalid field")},text={Text("$editValidationField is blank. It will not be saved, and the original value will remain unless you correct it. Choose Continue editing to return to the form and enter a value.")},confirmButton={TextButton(onClick={showEditValidation=false}){Text("Continue editing")}},dismissButton={TextButton(onClick={showEditValidation=false;editTarget=null}){Text("Cancel edit")}})
     if(confirmDelete!=null) AlertDialog(onDismissRequest={confirmDelete=null},title={Text("Delete timeline?")},text={Text("Delete “${confirmDelete?.name}” and all its diary entries, photos, and events? This cannot be undone.")},confirmButton={TextButton(onClick={
         val target=confirmDelete
         if(target!=null){onDelete(target)}
