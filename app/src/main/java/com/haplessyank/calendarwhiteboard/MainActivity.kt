@@ -119,6 +119,12 @@ private class MonthRenderCache {
     }
 }
 private data class Timeline(val id: String, val name: String, val first: String, val last: String, val columns: Int, val color: Int = 0xFF7350B4.toInt(), val lastEdited: Long = System.currentTimeMillis())
+private fun uniqueTimelineId(existing: List<Timeline>): String {
+    val used = existing.map { it.id }.toHashSet()
+    var candidate = System.currentTimeMillis()
+    while (candidate.toString() in used) candidate++
+    return candidate.toString()
+}
 private fun randomTimelineColor(): Int = listOf(0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFF4D718A.toInt()).random()
 
 class MainActivity : ComponentActivity() {
@@ -307,7 +313,7 @@ private fun TimelineHome(
         } else {
             importingBackup = true
             try {
-                val newId = UUID.randomUUID().toString()
+                val newId = uniqueTimelineId(importWorkingTimelines)
                 val installed = withContext(Dispatchers.IO) {
                     TimelineBackup.install(context, candidate, newId, importedName)
                 }
@@ -518,7 +524,7 @@ private fun TimelineHome(
                 importingBackup=true
                 backupScope.launch {
                     try {
-                        val newId=UUID.randomUUID().toString()
+                        val newId=uniqueTimelineId(importWorkingTimelines)
                         val installed=withContext(Dispatchers.IO){TimelineBackup.install(context,candidate,newId,"${candidate.name} (B)")}
                         val newTimeline=Timeline(installed.id,installed.name,installed.first,installed.last,installed.columns,installed.color,installed.lastEdited)
                         onImportTimeline(newTimeline,target)
