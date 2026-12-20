@@ -1322,9 +1322,8 @@ private fun CalendarWorkspace(
                                                     val photoBox=android.graphics.RectF(x+2f,contentTop,x+17.2f,contentBottom)
                                                     val bitmap=photoBitmaps[date]
                                                     if(bitmap!=null&&photoBox.height()>3f){
-                                                        // Portrait images always remain whole. Landscape images are
-                                                        // cropped only when there is no event lane; with event lanes
-                                                        // the reduced zone shows the complete image top-to-bottom.
+                                                        // Portrait images remain whole; landscape images are
+                                                        // center-cropped within the same photo-zone bounds.
                                                         val showWholeImage=bitmap.width<=bitmap.height
                                                         val widthRatio=photoBox.width()/bitmap.width.toFloat()
                                                         val heightRatio=photoBox.height()/bitmap.height.toFloat()
