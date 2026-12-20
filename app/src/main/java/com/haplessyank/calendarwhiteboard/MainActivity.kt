@@ -934,6 +934,9 @@ private fun CalendarWorkspace(
     var dateShape by remember { mutableStateOf("none") }
     var dateShapeColor by remember { mutableIntStateOf(0xFFD63B35.toInt()) }
     var dateShapeFill by remember { mutableStateOf(false) }
+    var dateBackgroundColor by remember { mutableIntStateOf(0) }
+    var dayOptionsTab by remember { mutableIntStateOf(0) }
+    var dayCellVisualRevision by remember(timeline.id) { mutableIntStateOf(0) }
     var cfgCols by remember { mutableStateOf(columns.toString()) }
     var renameDraft by remember { mutableStateOf(timeline.name) }
     var showRenameValidation by remember { mutableStateOf(false) }
@@ -949,7 +952,7 @@ private fun CalendarWorkspace(
     var eventValidationMessage by remember { mutableStateOf("") }
     fun setEventDates(start:String,end:String) { val sd=start.filter{it.isDigit()}.take(8);val ed=end.filter{it.isDigit()}.take(8);eventStart=formatDateDigits(sd);eventEnd=formatDateDigits(ed);eventStartField=TextFieldValue(sd,selection=TextRange(sd.length));eventEndField=TextFieldValue(ed,selection=TextRange(ed.length)) }
     var eventColor by remember { mutableIntStateOf(0) }
-    LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,dateShape,dateShapeColor,dateShapeFill) {
+    LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,dateShape,dateShapeColor,dateShapeFill,dayCellVisualRevision) {
         // Month content is cached independently from the transient selected-day outline.
         // Clear synchronously when actual rendered content changes, then invalidate Canvas.
         monthRenderCache.clear()
@@ -1119,6 +1122,8 @@ private fun CalendarWorkspace(
                             selectedDateText=date.toString();selectedMonthText=null
                             val rawShape=prefs.getString("date_shape_$date",null)
                             if(rawShape!=null)runCatching{val shapeObject=JSONObject(rawShape);dateShape=shapeObject.optString("shape","none");dateShapeColor=shapeObject.optInt("color",0xFFD63B35.toInt());dateShapeFill=shapeObject.optBoolean("fill",false)}else{dateShape="none";dateShapeFill=false}
+                            dateBackgroundColor=prefs.getInt("day_background_$date",0)
+                            dayOptionsTab=0
                             showDayOptions=false
                             showDayCellEdit=true
                         }
@@ -1198,6 +1203,11 @@ private fun CalendarWorkspace(
                                                 val off = m.atDay(1).dayOfWeek.value % 7
                                                 for (d in 1..m.lengthOfMonth()) {
                                                     val date=m.atDay(d); val slot=off+d-1; val x=l+(slot%7)*cw; val y=t+34+(slot/7)*ch
+                                                    val cellBackground=prefs.getInt("day_background_$date",0)
+                                                    if(cellBackground!=0) {
+                                                        val backgroundPaint=android.graphics.Paint(3).apply{color=cellBackground;style=android.graphics.Paint.Style.FILL}
+                                                        c.drawRect(x+0.35f,y+0.35f,x+cw-0.35f,y+ch-0.35f,backgroundPaint)
+                                                    }
                                                     val shapeRaw=prefs.getString("date_shape_$date",null)
                                                     val numberPaint=dateNumberPaint
                                                     // Number and shape share a centre tucked close to the upper-left grid corner.
@@ -1218,7 +1228,9 @@ private fun CalendarWorkspace(
                                                     }.also { if(it.isFailure) numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK }
                                                     else numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
                                                     c.drawText("%02d".format(d),cx,baseline,numberPaint)
-                                                    val holidayLines=holidayCache[date].orEmpty()
+                                                    val disabledHolidayJson=prefs.getString("disabled_holidays_$date","[]") ?: "[]"
+                                                    val disabledHolidaySet=runCatching{val a=JSONArray(disabledHolidayJson);(0 until a.length()).map{a.getString(it)}.toSet()}.getOrDefault(emptySet())
+                                                    val holidayLines=holidayCache[date].orEmpty().filterNot{it in disabledHolidaySet}
                                                     holidayPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
                                                     holidayEmojiPaint.color=holidayPaint.color
                                                     var holidayRow=0
@@ -1459,6 +1471,17 @@ private fun CalendarWorkspace(
         dateShape=dateShape,
         dateShapeColor=dateShapeColor,
         dateShapeFill=dateShapeFill,
+        dayBackgroundColor=dateBackgroundColor,
+        disabledHolidayLabels=runCatching{val a=JSONArray(prefs.getString("disabled_holidays_$selectedDate","[]") ?: "[]");(0 until a.length()).map{a.getString(it)}}.getOrDefault(emptyList()),
+        onSaveDisabledHolidays={value->
+            prefs.edit().putString("disabled_holidays_$selectedDate",JSONArray(value).toString()).apply()
+            dirty=true
+            saveStatus="Unsaved changes"
+            dayCellVisualRevision++
+            monthRenderCache.clear()
+            renderRevision++
+            onTouched()
+        },
         onSaveDiary={value->storeDiaryText(prefs,selectedDate!!,value);noteDates=noteDateSet(prefs);noteContent=loadNoteContent(prefs);dirty=true;saveStatus="Unsaved changes";onTouched()},
         onSavePhotos={value->
             val previousPhotoUris=readPhotoUris(prefs,selectedDate!!)
@@ -1473,7 +1496,7 @@ private fun CalendarWorkspace(
             saveStatus="Unsaved changes"
             onTouched()
         },
-        onEditDateShape={showDayOptions=true},
+        onEditDateShape={dayOptionsTab=0;showDayOptions=true},
         onClose={prefs.edit().commit();dirty=false;saveStatus="All edits saved";showDayCellEdit=false}
     ) }
         Column(Modifier.width(25.dp).fillMaxHeight().background(barBg),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -1644,7 +1667,79 @@ private fun CalendarWorkspace(
             TextButton(onClick = { pngExportJob?.cancel() }) { Text("Cancel") }
         }
     )
-    if(showDayOptions)AlertDialog(onDismissRequest={showDayOptions=false},title={Text("Day options — $selectedDate")},text={Column(verticalArrangement=Arrangement.spacedBy(9.dp)){Text("Date number decoration");Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("none","circle","triangle","square","star","hexagon").forEach{v->FilterChip(selected=dateShape==v,onClick={dateShape=v},label={Text(v.replaceFirstChar{it.uppercase()})})}};Text("Color");colors.chunked(7).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){row.forEach{col->Box(Modifier.size(25.dp).background(Color(col),RoundedCornerShape(50)).clickable{dateShapeColor=col},contentAlignment=Alignment.Center){if(dateShapeColor==col)Text("✓",color=Color.White)}}}};Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=dateShapeFill,onCheckedChange={dateShapeFill=it});Text("Solid fill (unchecked = outline)")}}},confirmButton={TextButton(onClick={selectedDate?.let{d->if(dateShape=="none")prefs.edit().remove("date_shape_$d").apply()else prefs.edit().putString("date_shape_$d",JSONObject().put("shape",dateShape).put("color",dateShapeColor).put("fill",dateShapeFill).toString()).apply()};dirty=true;saveStatus="Unsaved changes";showDayOptions=false}){Text("Save")}},dismissButton={TextButton(onClick={showDayOptions=false}){Text("Cancel")}})
+    if(showDayOptions) AlertDialog(
+        onDismissRequest={showDayOptions=false},
+        title={Text("Day options — $selectedDate")},
+        text={
+            Column(verticalArrangement=Arrangement.spacedBy(9.dp),modifier=Modifier.fillMaxWidth()) {
+                TabRow(selectedTabIndex=dayOptionsTab) {
+                    Tab(selected=dayOptionsTab==0,onClick={dayOptionsTab=0},text={Text("Shapes")})
+                    Tab(selected=dayOptionsTab==1,onClick={dayOptionsTab=1},text={Text("Day Cell Background")})
+                }
+                if(dayOptionsTab==0) {
+                    Text("Date number decoration")
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        listOf("none","circle","triangle","square","star","hexagon").forEach { v ->
+                            FilterChip(selected=dateShape==v,onClick={dateShape=v},label={Text(v.replaceFirstChar{it.uppercase()})})
+                        }
+                    }
+                    Text("Shape color")
+                    colors.chunked(7).forEach { row ->
+                        Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                            row.forEach { col ->
+                                Box(Modifier.size(25.dp).background(Color(col),RoundedCornerShape(50)).clickable{dateShapeColor=col},contentAlignment=Alignment.Center) {
+                                    if(dateShapeColor==col) Text("✓",color=Color.White)
+                                }
+                            }
+                        }
+                    }
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Checkbox(checked=dateShapeFill,onCheckedChange={dateShapeFill=it})
+                        Text("Solid fill (unchecked = outline)")
+                    }
+                } else {
+                    Text("Pastel background color")
+                    val pastelColors=listOf(
+                        0xFFFFF1F0.toInt(),0xFFFFE4E1.toInt(),0xFFFFEAD5.toInt(),0xFFFFF2CC.toInt(),
+                        0xFFFFFFD6.toInt(),0xFFE8F5E9.toInt(),0xFFDDF3E4.toInt(),0xFFD9F0EE.toInt(),
+                        0xFFDDF2F8.toInt(),0xFFE3F0FF.toInt(),0xFFE6E6FA.toInt(),0xFFF0E3FF.toInt(),
+                        0xFFFFE3F1.toInt(),0xFFF3E5F5.toInt(),0xFFF1F3F4.toInt()
+                    )
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.size(28.dp).border(1.dp,Color.Gray,CircleShape).background(Color.Transparent,CircleShape).clickable{dateBackgroundColor=0},contentAlignment=Alignment.Center) {
+                            if(dateBackgroundColor==0) Text("×",color=Color.Gray)
+                        }
+                        Text(" No background",fontSize=12.sp)
+                    }
+                    pastelColors.chunked(5).forEach { row ->
+                        Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                            row.forEach { col ->
+                                Box(Modifier.size(34.dp).background(Color(col),RoundedCornerShape(7.dp)).border(if(dateBackgroundColor==col) 3.dp else 1.dp,if(dateBackgroundColor==col) Color(0xFF1976D2) else Color.LightGray,RoundedCornerShape(7.dp)).clickable{dateBackgroundColor=col},contentAlignment=Alignment.Center) {
+                                    if(dateBackgroundColor==col) Text("✓",color=Color.DarkGray)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton={TextButton(onClick={
+            selectedDate?.let { d ->
+                val editor=prefs.edit()
+                if(dateShape=="none") editor.remove("date_shape_$d")
+                else editor.putString("date_shape_$d",JSONObject().put("shape",dateShape).put("color",dateShapeColor).put("fill",dateShapeFill).toString())
+                if(dateBackgroundColor==0) editor.remove("day_background_$d") else editor.putInt("day_background_$d",dateBackgroundColor)
+                editor.apply()
+            }
+            dirty=true
+            saveStatus="Unsaved changes"
+            dayCellVisualRevision++
+            monthRenderCache.clear()
+            renderRevision++
+            showDayOptions=false
+        }){Text("Save")}},
+        dismissButton={TextButton(onClick={showDayOptions=false}){Text("Cancel")}}
+    )
 }
 
 private fun loadTimelines(context: Context): List<Timeline> {
