@@ -1424,7 +1424,7 @@ private fun CalendarWorkspace(
         onDismissRequest = { showSettings = false },
         title = { Row(verticalAlignment=Alignment.CenterVertically){Text("Calendar Settings",fontWeight=FontWeight.SemiBold);Spacer(Modifier.weight(1f));Button(onClick={val n=cfgCols.toIntOrNull();if(n!=null&&n in 1..6){onThemeChange(themeChoice);if(n!=columns){columns=n;prefs.edit().putInt("months_per_row",n).commit();onColumnsChanged(n);offset=Offset.Zero;scale=1f};saveNow();context.findActivity()?.finish()}},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E),contentColor=Color.White),contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){Text("Save and exit app",fontSize=11.sp,maxLines=1)}} },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("App theme")
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=themeChoice=="light",onClick={themeChoice="light"},label={Text(if(themeChoice=="light")"✓ Light" else "Light")},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF1565C0),selectedLabelColor=Color.White));FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text(if(themeChoice=="dark")"✓ Dark" else "Dark")},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF1565C0),selectedLabelColor=Color.White))}
                 Divider()
@@ -1479,7 +1479,7 @@ private fun CalendarWorkspace(
     )
 
     if(showEvent)AlertDialog(onDismissRequest={showEvent=false;editingEventId=null},title={Text(if(editingEventId==null)"Create event" else "Edit event")},text={
-        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
             OutlinedTextField(eventName,{eventName=it},label={Text("Event title")},singleLine=true)
             OutlinedTextField(eventStartField,{v->eventStartField=dateFieldChange(v);eventStart=formatDateDigits(eventStartField.text)},label={Text("Start date (YYYY-MM-DD)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),visualTransformation=dateInputTransformation)
             OutlinedTextField(eventEndField,{v->eventEndField=dateFieldChange(v);eventEnd=formatDateDigits(eventEndField.text)},label={Text("End date (YYYY-MM-DD)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),visualTransformation=dateInputTransformation)
@@ -1489,12 +1489,22 @@ private fun CalendarWorkspace(
         }
     },confirmButton={TextButton(onClick={
         val a=runCatching{LocalDate.parse(eventStart.trim())}.getOrNull();val b=runCatching{LocalDate.parse(eventEnd.trim())}.getOrNull()
-        if(eventName.isNotBlank()&&a!=null&&b!=null&&!b.isBefore(a)){
+        eventValidationMessage = when {
+            eventName.isBlank() -> "Event title is required. Please enter a title."
+            a == null -> "Start date is invalid. Enter a valid date using YYYY-MM-DD."
+            b == null -> "End date is invalid. Enter a valid date using YYYY-MM-DD."
+            b.isBefore(a) -> "End date must be the same as or later than the start date."
+            else -> ""
+        }
+        if(eventValidationMessage.isNotBlank()) showEventValidation=true else {
+            val startDate=a!!
+            val endDate=b!!
             val id=editingEventId
-            events=if(id==null)events+Event(System.currentTimeMillis(),eventName.trim(),a,b,colors[eventColor]) else events.map{if(it.id==id)it.copy(title=eventName.trim(),start=a,end=b,color=colors[eventColor])else it}
+            events=if(id==null)events+Event(System.currentTimeMillis(),eventName.trim(),startDate,endDate,colors[eventColor]) else events.map{if(it.id==id)it.copy(title=eventName.trim(),start=startDate,end=endDate,color=colors[eventColor])else it}
             prefs.edit().putString("events",writeEvents(events)).apply();dirty=true;saveStatus="Unsaved changes";onTouched();showEvent=false;editingEventId=null
         }
     }){Text("Save event")}},dismissButton={TextButton(onClick={showEvent=false;editingEventId=null}){Text("Cancel")}})
+    if(showEventValidation) AlertDialog(onDismissRequest={showEventValidation=false},title={Text("Check required information")},text={Text(eventValidationMessage)},confirmButton={TextButton(onClick={showEventValidation=false}){Text("OK")}})
     if(confirmDeleteEvent)AlertDialog(onDismissRequest={confirmDeleteEvent=false},title={Text("Delete event?")},text={Text("This will permanently remove the event from this timeline.")},confirmButton={TextButton(onClick={
         events=events.filterNot{it.id==editingEventId};prefs.edit().putString("events",writeEvents(events)).apply();dirty=true;saveStatus="Unsaved changes";onTouched();confirmDeleteEvent=false;showEvent=false;editingEventId=null
     }){Text("Delete",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={confirmDeleteEvent=false}){Text("Cancel")}})
