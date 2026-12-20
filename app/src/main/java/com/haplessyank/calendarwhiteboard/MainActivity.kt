@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
@@ -412,6 +413,10 @@ private fun TimelineHome(
     var pendingSortMode by remember { mutableStateOf<String?>(null) }
     var showSortWarning by remember { mutableStateOf(false) }
     var columns by remember { mutableIntStateOf(3) }
+    var columnsManuallySet by remember { mutableStateOf(false) }
+    val editTitleFocusRequester = remember { FocusRequester() }
+    val editTitleKeyboard = LocalSoftwareKeyboardController.current
+    var reopenEditTitleKeyboard by remember { mutableStateOf(false) }
     var createColor by remember { mutableIntStateOf(0xFF7350B4.toInt()) }
     var error by remember { mutableStateOf("") }
     var showCreateLimitWarning by remember { mutableStateOf(false) }
@@ -430,7 +435,17 @@ private fun TimelineHome(
         if (a != null && b != null && a.year in 1..9999 && b.year in 1..9999 && !b.isBefore(a)) ((b.year-a.year)*12+b.monthValue-a.monthValue+1).coerceAtLeast(1) else 1
     }
     val maxCreateColumns = createRangeCount.coerceAtMost(6)
-    LaunchedEffect(maxCreateColumns) { if (columns > maxCreateColumns) columns = maxCreateColumns }
+    LaunchedEffect(createRangeCount) {
+        if (!columnsManuallySet) columns = if (createRangeCount <= 2) createRangeCount.coerceAtLeast(1) else 3
+    }
+    LaunchedEffect(reopenEditTitleKeyboard) {
+        if (reopenEditTitleKeyboard) {
+            delay(120)
+            editTitleFocusRequester.requestFocus()
+            editTitleKeyboard?.show()
+            reopenEditTitleKeyboard = false
+        }
+    }
     val lastTimeline = timelines.firstOrNull { it.id == lastId }
     val chronologicalOrder: (List<Timeline>) -> List<Timeline> = { list -> list.sortedWith(compareBy<Timeline>{it.first}.thenBy{it.last}.thenBy{it.name.lowercase(Locale.getDefault())}) }
     val displayedTimelines = when(sortMode) { "chronological" -> chronologicalOrder(timelines); "last" -> timelines.sortedByDescending{it.lastEdited}; "created" -> timelines.sortedByDescending{it.createdAt ?: Long.MIN_VALUE}; "alphabetical" -> timelines.sortedBy{it.name.lowercase(Locale.getDefault())}; else -> timelines }
@@ -458,7 +473,7 @@ private fun TimelineHome(
                 }
                 Spacer(Modifier.width(16.dp))
             }
-            Surface(Modifier.size(width=252.dp,height=192.dp).clickable { name="";first=TextFieldValue("2026-01");last=TextFieldValue("2026-12");wholeYear=false;yearInput="2026";columns=3;createColor=randomTimelineColor();error="";showCreateValidation=false;showCreateLimitWarning=false;showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,if(appTheme=="dark")Color(0xFFB0B4BA) else Color(0xFF777777))) {
+            Surface(Modifier.size(width=252.dp,height=192.dp).clickable { name="";first=TextFieldValue("2026-01");last=TextFieldValue("2026-12");wholeYear=false;yearInput="2026";columns=3;createColor=randomTimelineColor();error="";showCreateValidation=false;showCreateLimitWarning=false;columnsManuallySet=false;showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,if(appTheme=="dark")Color(0xFFB0B4BA) else Color(0xFF777777))) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                     Text("+",fontSize=36.sp,fontWeight=FontWeight.Light,color=if(appTheme=="dark")Color.White else Color(0xFF555555))
                     Text("Create New Timeline",fontSize=19.sp,fontWeight=FontWeight.SemiBold,color=if(appTheme=="dark")Color.White else Color(0xFF333333),textAlign=TextAlign.Center)
@@ -528,8 +543,8 @@ private fun TimelineHome(
         if(mode!=null){val ordered=when(mode){"chronological"->chronologicalOrder(timelines);"last"->timelines.sortedByDescending{it.lastEdited};"created"->timelines.sortedByDescending{it.createdAt ?: Long.MIN_VALUE};"alphabetical"->timelines.sortedBy{it.name.lowercase(Locale.getDefault())};else->timelines};onReplaceOrder(ordered);sortMode=mode;manualUnlocked=false;context.getSharedPreferences("calendar_home",Context.MODE_PRIVATE).edit().putString("timeline_sort",mode).apply()}
         showSortWarning=false;pendingSortMode=null
     }){Text("Switch sort")}},dismissButton={TextButton(onClick={showSortWarning=false;pendingSortMode=null}){Text("Keep manual order")}})
-    if(showCreate) AlertDialog(onDismissRequest={showCreate=false},title={Text("Create New Timeline")},text={
-        Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+    if(showCreate) AlertDialog(onDismissRequest={showCreate=false},properties=DialogProperties(usePlatformDefaultWidth=false),title={Text("Create New Timeline")},text={
+        Column(Modifier.fillMaxWidth(0.94f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
             OutlinedTextField(name,{name=it},label={Text("Timeline name")},singleLine=true)
             Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=wholeYear,onCheckedChange={wholeYear=it});Text("Create whole year")}
             if(wholeYear) OutlinedTextField(yearInput,{yearInput=it.filter{ch->ch.isDigit()}.take(4)},label={Text("Year (YYYY)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
@@ -537,7 +552,7 @@ private fun TimelineHome(
             Text("Timeline color",fontSize=13.sp,color=Color.Gray)
             Column(verticalArrangement=Arrangement.spacedBy(6.dp)){palette.chunked(6).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){row.forEach{color->Box(Modifier.size(29.dp).background(Color(color),RoundedCornerShape(50.dp)).clickable{createColor=color},contentAlignment=Alignment.Center){if(createColor==color)Text("✓",color=Color.White)}}}}}
             Text("Months per row",fontSize=13.sp,color=Color.Gray)
-            Row(verticalAlignment=Alignment.CenterVertically) {(1..6).forEach { n->FilterChip(selected=columns==n,enabled=n<=maxCreateColumns,onClick={if(n<=maxCreateColumns)columns=n},label={Text(n.toString())},modifier=Modifier.padding(end=3.dp))}}
+            Row(verticalAlignment=Alignment.CenterVertically) {(1..6).forEach { n->FilterChip(selected=columns==n,enabled=n<=maxCreateColumns,onClick={if(n<=maxCreateColumns){columns=n;columnsManuallySet=true}},label={Text(n.toString())},modifier=Modifier.padding(end=3.dp))}}
             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
         }
     },confirmButton={TextButton(onClick={
@@ -561,9 +576,9 @@ private fun TimelineHome(
     }){Text("Create")}},dismissButton={TextButton(onClick={showCreate=false}){Text("Cancel")}})
     if(showCreateLimitWarning) AlertDialog(onDismissRequest={showCreateLimitWarning=false},title={Text("Timeline too long")},text={Text("A timeline can contain no more than 24 months. Shorten the date range before creating it.")},confirmButton={TextButton(onClick={showCreateLimitWarning=false}){Text("OK")}})
     if(showCreateValidation) AlertDialog(onDismissRequest={showCreateValidation=false},title={Text("Check required information")},text={Text(error)},confirmButton={TextButton(onClick={showCreateValidation=false}){Text("OK")}})
-    if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},title={Text("Edit Timeline")},text={
-        Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true)
+    if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},properties=DialogProperties(usePlatformDefaultWidth=false),title={Text("Edit Timeline")},text={
+        Column(Modifier.fillMaxWidth(0.94f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true,modifier=Modifier.fillMaxWidth().focusRequester(editTitleFocusRequester))
             Text(formatCreated(editTarget?.createdAt),fontSize=12.sp,color=Color.Gray)
             Text(formatEdited(editTarget?.lastEdited ?: 0L),fontSize=12.sp,color=Color.Gray)
             if(editTarget?.importedAt != null) Text(formatImported(editTarget?.importedAt ?: 0L),fontSize=12.sp,color=Color.Gray)
@@ -586,7 +601,7 @@ private fun TimelineHome(
             }
         } else { error="Timeline title is required.";editValidationField="Timeline title";showEditValidation=true }
     }){Text("Save")}},dismissButton={TextButton(onClick={editTarget=null}){Text("Cancel")}})
-    if(showEditValidation) AlertDialog(onDismissRequest={showEditValidation=false},title={Text("Invalid timeline title")},text={Text(error)},confirmButton={TextButton(onClick={showEditValidation=false}){Text("Continue editing")}},dismissButton={TextButton(onClick={showEditValidation=false;editTarget=null}){Text("Cancel edit")}})
+    if(showEditValidation) AlertDialog(onDismissRequest={showEditValidation=false},title={Text("Invalid timeline title")},text={Text(error)},confirmButton={TextButton(onClick={showEditValidation=false;reopenEditTitleKeyboard=true}){Text("Continue editing")}},dismissButton={TextButton(onClick={showEditValidation=false;editTarget=null}){Text("Cancel edit")}})
     if(confirmDelete!=null) AlertDialog(onDismissRequest={confirmDelete=null},title={Text("Delete timeline?")},text={Text("Delete “${confirmDelete?.name}” and all its diary entries, photos, and events? This cannot be undone.")},confirmButton={TextButton(onClick={
         val target=confirmDelete
         if(target!=null){onDelete(target)}
@@ -622,7 +637,7 @@ private fun TimelineHome(
             title={Text("Imported timeline already exists")},
             text={Text(if(copyAlreadyExists) "The required copy title “${candidate?.name} (B)” is already in use. Importing another timeline with that title would create a duplicate, so this one must be skipped." else "A timeline named “${candidate?.name}” already exists. You can import a separate copy named “${candidate?.name} (B)” or skip this timeline.")},
             confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick={showOverwritePrompt=false;importAllRemaining=true;pendingOverwrite=null;pendingOverwriteData=null}){Text("Import all")}
+                if ((pendingBackup?.timelines?.size ?: 0) > 1) TextButton(onClick={showOverwritePrompt=false;importAllRemaining=true;pendingOverwrite=null;pendingOverwriteData=null}){Text("Import all")}
                 if(!copyAlreadyExists) TextButton(onClick={
                     val item=pendingOverwriteData
                     showOverwritePrompt=false
@@ -1436,7 +1451,7 @@ private fun CalendarWorkspace(
         }
     }
 
-    if(showTitleOptions) AlertDialog(onDismissRequest={showTitleOptions=false},title={Text("Timeline title")},text={Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    if(showTitleOptions) AlertDialog(onDismissRequest={showTitleOptions=false},properties=DialogProperties(usePlatformDefaultWidth=false),title={Text("Timeline title")},text={Column(Modifier.fillMaxWidth(0.94f),verticalArrangement=Arrangement.spacedBy(8.dp)){
         OutlinedTextField(renameDraft,{renameDraft=it},label={Text("Timeline name")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Text("Title font size")
         Box{OutlinedButton(onClick={titleSizeMenu=true}){Text(when(titleSize){30f->"Small (current)";34f->"Medium";38f->"Large";44f->"Extra large";else->"Largest"})};DropdownMenu(expanded=titleSizeMenu,onDismissRequest={titleSizeMenu=false}){listOf(30f,34f,38f,44f,50f).forEachIndexed{i,v->DropdownMenuItem(text={Text(listOf("Small (current)","Medium","Large","Extra large","Largest")[i])},onClick={titleSize=v;titleSizeMenu=false})}}}
@@ -1453,9 +1468,10 @@ private fun CalendarWorkspace(
 
     if (showSettings) AlertDialog(
         onDismissRequest = { showSettings = false },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Row(verticalAlignment=Alignment.CenterVertically){Text("Calendar Settings",fontWeight=FontWeight.SemiBold);Spacer(Modifier.weight(1f));Button(onClick={val n=cfgCols.toIntOrNull();if(n!=null&&n in 1..6){onThemeChange(themeChoice);if(n!=columns){columns=n;prefs.edit().putInt("months_per_row",n).commit();onColumnsChanged(n);offset=Offset.Zero;scale=1f};saveNow();context.findActivity()?.finish()}},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E),contentColor=Color.White),contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){Text("Save and exit app",fontSize=11.sp,maxLines=1)}} },
         text = {
-            Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.fillMaxWidth(0.94f),verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("App theme")
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=themeChoice=="light",onClick={themeChoice="light"},label={Text(if(themeChoice=="light")"✓ Light" else "Light")},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF1565C0),selectedLabelColor=Color.White));FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text(if(themeChoice=="dark")"✓ Dark" else "Dark")},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF1565C0),selectedLabelColor=Color.White))}
                 Divider()
@@ -1509,8 +1525,8 @@ private fun CalendarWorkspace(
         dismissButton = { TextButton(onClick = { showPngQualityWarning = false }) { Text("Cancel") } }
     )
 
-    if(showEvent)AlertDialog(onDismissRequest={showEvent=false;editingEventId=null},title={Text(if(editingEventId==null)"Create event" else "Edit event")},text={
-        Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    if(showEvent)AlertDialog(onDismissRequest={showEvent=false;editingEventId=null},properties=DialogProperties(usePlatformDefaultWidth=false),title={Text(if(editingEventId==null)"Create event" else "Edit event")},text={
+        Column(Modifier.fillMaxWidth(0.94f),verticalArrangement=Arrangement.spacedBy(7.dp)){
             OutlinedTextField(eventName,{eventName=it},label={Text("Event title")},singleLine=true)
             OutlinedTextField(eventStartField,{v->eventStartField=dateFieldChange(v);eventStart=formatDateDigits(eventStartField.text)},label={Text("Start date (YYYY-MM-DD)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),visualTransformation=dateInputTransformation)
             OutlinedTextField(eventEndField,{v->eventEndField=dateFieldChange(v);eventEnd=formatDateDigits(eventEndField.text)},label={Text("End date (YYYY-MM-DD)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),visualTransformation=dateInputTransformation)
