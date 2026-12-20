@@ -1448,7 +1448,9 @@ private fun CalendarWorkspace(
                             val edgeSlot=edgeMonthOffset+edgeDay-1
                             val edgeX=l+(edgeSlot%7)*cw
                             val edgeY=t+34+(edgeSlot/7)*ch
-                            if(edgeX<12f || edgeX+cw>mw-12f) {
+                            val leftBleed=edgeX<12f
+                            val rightBleed=edgeX+cw>mw-12f
+                            if(leftBleed || rightBleed) {
                                 val raw=prefs.getString("date_shape_${m.atDay(edgeDay)}",null)
                                 if(raw!=null) runCatching {
                                     val obj=JSONObject(raw)
@@ -1463,6 +1465,9 @@ private fun CalendarWorkspace(
                                     }
                                     val sx=edgeX+7f
                                     val sy=edgeY+7f
+                                    c.save()
+                                    if(leftBleed) c.clipRect(l-12f,t,l,t+mh)
+                                    else c.clipRect(l+mw,t,l+mw+12f,t+mh)
                                     when(kind) {
                                         "circle"->c.drawCircle(sx,sy,radius,paint)
                                         "square"->c.drawRect(sx-radius,sy-radius,sx+radius,sy+radius,paint)
@@ -1470,6 +1475,7 @@ private fun CalendarWorkspace(
                                         "hexagon"->{val path=android.graphics.Path();for(k in 0..5){val angle=Math.PI/3*k;val px=sx+(radius*cos(angle)).toFloat();val py=sy+(radius*sin(angle)).toFloat();if(k==0)path.moveTo(px,py)else path.lineTo(px,py)};path.close();c.drawPath(path,paint)}
                                         "star"->{val path=android.graphics.Path();for(k in 0..9){val angle=Math.PI/5*k-Math.PI/2;val r=if(k%2==0)radius else radius*.45f;val px=sx+(r*cos(angle)).toFloat();val py=sy+(r*sin(angle)).toFloat();if(k==0)path.moveTo(px,py)else path.lineTo(px,py)};path.close();c.drawPath(path,paint)}
                                     }
+                                    c.restore()
                                 }
                             }
                         }
