@@ -552,7 +552,7 @@ private fun TimelineHome(
     if(showCreateLimitWarning) AlertDialog(onDismissRequest={showCreateLimitWarning=false},title={Text("Timeline too long")},text={Text("A timeline can contain no more than 24 months. Shorten the date range before creating it.")},confirmButton={TextButton(onClick={showCreateLimitWarning=false}){Text("OK")}})
     if(showCreateValidation) AlertDialog(onDismissRequest={showCreateValidation=false},title={Text("Check required information")},text={Text(error)},confirmButton={TextButton(onClick={showCreateValidation=false}){Text("OK")}})
     if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},title={Text("Edit Timeline")},text={
-        Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true)
             Text(formatCreated(editTarget?.createdAt),fontSize=12.sp,color=Color.Gray)
             Text(formatEdited(editTarget?.lastEdited ?: 0L),fontSize=12.sp,color=Color.Gray)
@@ -561,7 +561,22 @@ private fun TimelineHome(
             Column(verticalArrangement=Arrangement.spacedBy(6.dp)){palette.chunked(6).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){row.forEach{color->Box(Modifier.size(29.dp).background(Color(color),RoundedCornerShape(50.dp)).clickable{editColor=color},contentAlignment=Alignment.Center){if(editColor==color)Text("✓",color=Color.White)}}}}}
             TextButton(onClick={confirmDelete=editTarget;editTarget=null}) { Text("🗑 Delete timeline",color=MaterialTheme.colorScheme.error) }
         }
-    },confirmButton={TextButton(onClick={val target=editTarget;if(target!=null&&editName.isNotBlank())onUpdate(target.copy(name=editName.trim(),color=editColor,lastEdited=if(editName.trim()!=target.name)System.currentTimeMillis() else target.lastEdited));editTarget=null}){Text("Save")}},dismissButton={TextButton(onClick={editTarget=null}){Text("Cancel")}})
+    },confirmButton={TextButton(onClick={
+        val target=editTarget
+        if(target!=null&&editName.isNotBlank()) {
+            val cleaned=editName.trim()
+            if(timelines.any { it.id!=target.id && it.name.equals(cleaned,ignoreCase=true) }) {
+                error="A timeline with this name already exists. Choose a different name."
+                showEditValidation=true
+                editValidationField="Timeline title"
+            } else {
+                val changedName=cleaned!=target.name
+                onUpdate(target.copy(name=cleaned,color=editColor,lastEdited=if(changedName)System.currentTimeMillis() else target.lastEdited))
+                editTarget=null
+            }
+        } else { error="Timeline title is required.";editValidationField="Timeline title";showEditValidation=true }
+    }){Text("Save")}},dismissButton={TextButton(onClick={editTarget=null}){Text("Cancel")}})
+    if(showEditValidation) AlertDialog(onDismissRequest={showEditValidation=false},title={Text("Invalid timeline title")},text={Text(error)},confirmButton={TextButton(onClick={showEditValidation=false}){Text("Continue editing")}},dismissButton={TextButton(onClick={showEditValidation=false;editTarget=null}){Text("Cancel edit")}})
     if(confirmDelete!=null) AlertDialog(onDismissRequest={confirmDelete=null},title={Text("Delete timeline?")},text={Text("Delete “${confirmDelete?.name}” and all its diary entries, photos, and events? This cannot be undone.")},confirmButton={TextButton(onClick={
         val target=confirmDelete
         if(target!=null){onDelete(target)}
