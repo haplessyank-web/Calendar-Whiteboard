@@ -245,6 +245,7 @@ private fun AppRoot() {
     } else {
         CalendarWorkspace(
             timeline = active!!,
+            existingTimelineNames = timelines.filter { it.id != active!!.id }.map { it.name },
             appTheme = appTheme,
             onThemeChange = { appTheme = it; homePrefs.edit().putString("app_theme", it).commit() },
             onBack = { activeTimelineId = null },
@@ -743,6 +744,7 @@ private fun formatCreated(createdAt: Long?): String {
 @Composable
 private fun CalendarWorkspace(
     timeline: Timeline,
+    existingTimelineNames: List<String>,
     appTheme: String,
     onThemeChange: (String) -> Unit,
     onBack: () -> Unit,
