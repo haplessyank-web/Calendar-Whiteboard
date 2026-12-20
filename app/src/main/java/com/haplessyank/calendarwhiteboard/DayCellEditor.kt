@@ -264,7 +264,7 @@ internal fun DayCellEditor(
                             Column(
                                 Modifier.width(cellWidth).aspectRatio(44f / 38f)
                                     .border(1.dp, Color(0xFF9AA1A8), RoundedCornerShape(8.dp))
-                                    .clip(RoundedCornerShape(8.dp)).background(if (dayBackgroundColor != 0) Color(dayBackgroundColor) else if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 2f).dp, top = (unit * 1.2f).dp, end = (unit * 2f).dp, bottom = (unit * 0.35f).dp)
+                                    .clip(RoundedCornerShape(8.dp)).background(if (dayBackgroundColor != 0) Color(dayBackgroundColor) else if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 2f).dp, top = 0.dp, end = (unit * 2f).dp, bottom = (unit * 0.35f).dp)
                             ) {
                             val visibleHolidayLabels = holidayLabels.filterNot { it in disabledHolidays }
                             val holidayRowsNeeded = visibleHolidayLabels.sumOf { if (it.contains(" · ")) 2 else 1 }
@@ -358,7 +358,7 @@ internal fun DayCellEditor(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height((unit * 2.5f).dp))
+                            Spacer(Modifier.height((unit * 0.3f).dp))
                             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 2f).dp)) {
                                 Column(
                                     Modifier.weight(0.42f).fillMaxHeight(),
