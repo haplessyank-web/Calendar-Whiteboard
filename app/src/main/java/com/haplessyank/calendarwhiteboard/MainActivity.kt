@@ -160,6 +160,13 @@ private class MonthRenderCache {
             } else break
         }
     }
+    fun invalidate(month: YearMonth) {
+        pictures.keys.filter { it.month == month }.forEach { pictures.remove(it) }
+        tiles.keys.filter { it.month == month }.forEach { key ->
+            val bitmap=tiles.remove(key)
+            if(bitmap!=null && !bitmap.isRecycled) bitmap.recycle()
+        }
+    }
     fun clear() {
         tiles.values.forEach { if(!it.isRecycled)it.recycle() }
         tiles.clear()
@@ -937,7 +944,6 @@ private fun CalendarWorkspace(
     var dateShapeFill by remember { mutableStateOf(false) }
     var dateBackgroundColor by remember { mutableIntStateOf(0) }
     var dayOptionsTab by remember { mutableIntStateOf(0) }
-    var dayCellVisualRevision by remember(timeline.id) { mutableIntStateOf(0) }
     var cfgCols by remember { mutableStateOf(columns.toString()) }
     var renameDraft by remember { mutableStateOf(timeline.name) }
     var showRenameValidation by remember { mutableStateOf(false) }
@@ -953,7 +959,7 @@ private fun CalendarWorkspace(
     var eventValidationMessage by remember { mutableStateOf("") }
     fun setEventDates(start:String,end:String) { val sd=start.filter{it.isDigit()}.take(8);val ed=end.filter{it.isDigit()}.take(8);eventStart=formatDateDigits(sd);eventEnd=formatDateDigits(ed);eventStartField=TextFieldValue(sd,selection=TextRange(sd.length));eventEndField=TextFieldValue(ed,selection=TextRange(ed.length)) }
     var eventColor by remember { mutableIntStateOf(0) }
-    LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,dateShape,dateShapeColor,dateShapeFill,dayCellVisualRevision) {
+    LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme) {
         // Month content is cached independently from the transient selected-day outline.
         // Clear synchronously when actual rendered content changes, then invalidate Canvas.
         monthRenderCache.clear()
@@ -1511,8 +1517,7 @@ private fun CalendarWorkspace(
             prefs.edit().putString("disabled_holidays_$selectedDate",JSONArray(value).toString()).apply()
             dirty=true
             saveStatus="Unsaved changes"
-            dayCellVisualRevision++
-            monthRenderCache.clear()
+            monthRenderCache.invalidate(YearMonth.from(selectedDate!!))
             renderRevision++
             onTouched()
         },
@@ -1767,8 +1772,7 @@ private fun CalendarWorkspace(
             }
             dirty=true
             saveStatus="Unsaved changes"
-            dayCellVisualRevision++
-            monthRenderCache.clear()
+            monthRenderCache.invalidate(YearMonth.from(d))
             renderRevision++
             showDayOptions=false
         }){Text("Save")}},
