@@ -535,9 +535,22 @@ private fun TimelineHome(
         val a:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,1)}else runCatching{YearMonth.parse(first.text.trim())}.getOrNull()
         val b:YearMonth?=if(wholeYear)y?.let{YearMonth.of(it,12)}else runCatching{YearMonth.parse(last.text.trim())}.getOrNull()
         val count=if(a!=null&&b!=null)(b.year-a.year)*12+b.monthValue-a.monthValue+1 else 0
-        when {name.isBlank()->error="Please give this timeline a name.";a==null||b==null||b.isBefore(a)->error=if(wholeYear)"Enter a year from 0001 to 9999." else "Enter a valid date range using YYYY-MM.";a.year !in 1..9999 || b.year !in 1..9999->error="Timeline dates must be between January 0001 and December 9999.";count>24->{error="";showCreateLimitWarning=true};else->{onCreate(name.trim(),a,b,columns,createColor);showCreate=false}}
+        error = when {
+            name.isBlank() -> "Timeline name is required. Please enter a name."
+            timelines.any { it.name.equals(name.trim(), ignoreCase = true) } -> "A timeline with this name already exists. Choose a different name."
+            wholeYear && y == null -> "Year is invalid. Enter a four-digit year from 0001 to 9999."
+            !wholeYear && a == null -> "First month is invalid. Enter a valid month using YYYY-MM."
+            !wholeYear && b == null -> "Last month is invalid. Enter a valid month using YYYY-MM."
+            a == null || b == null || b.isBefore(a) -> "The date range is invalid. The last month must not be earlier than the first month."
+            a.year !in 1..9999 || b.year !in 1..9999 -> "Timeline dates must be between January 0001 and December 9999."
+            else -> ""
+        }
+        if (count > 24 && a != null && b != null && !b.isBefore(a) && error.isBlank()) showCreateLimitWarning = true
+        else if (error.isNotBlank()) showCreateValidation = true
+        else { onCreate(name.trim(), a!!, b!!, columns, createColor); showCreate = false }
     }){Text("Create")}},dismissButton={TextButton(onClick={showCreate=false}){Text("Cancel")}})
     if(showCreateLimitWarning) AlertDialog(onDismissRequest={showCreateLimitWarning=false},title={Text("Timeline too long")},text={Text("A timeline can contain no more than 24 months. Shorten the date range before creating it.")},confirmButton={TextButton(onClick={showCreateLimitWarning=false}){Text("OK")}})
+    if(showCreateValidation) AlertDialog(onDismissRequest={showCreateValidation=false},title={Text("Check required information")},text={Text(error)},confirmButton={TextButton(onClick={showCreateValidation=false}){Text("OK")}})
     if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},title={Text("Edit Timeline")},text={
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true)
