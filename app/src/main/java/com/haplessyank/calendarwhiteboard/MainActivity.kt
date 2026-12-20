@@ -1777,7 +1777,7 @@ private fun CalendarWorkspace(
             }
             dirty=true
             saveStatus="Unsaved changes"
-            monthRenderCache.invalidate(YearMonth.from(d))
+            selectedDate?.let { monthRenderCache.invalidate(YearMonth.from(it)) }
             renderRevision++
             showDayOptions=false
         }){Text("Save")}},
