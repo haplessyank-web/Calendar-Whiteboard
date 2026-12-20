@@ -48,8 +48,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -1020,6 +1018,26 @@ private fun CalendarWorkspace(
         val minY=viewportSize.height-(top+gridH+bottomBorderY);val maxY=-(top-topBorderY)
         offset=Offset(if(gridW+2f*borderX<=viewportSize.width)(viewportSize.width-(gridW+2f*borderX))/2f-(left-borderX) else (offset.x+dx).coerceIn(minX,maxX),if(gridH+topBorderY+bottomBorderY<=viewportSize.height)(viewportSize.height-(gridH+topBorderY+bottomBorderY))/2f-(top-topBorderY) else (offset.y+dy).coerceIn(minY,maxY))
     }
+    fun zoomBoardAt(factor:Float, center:Offset) {
+        if (viewportSize.width <= 0 || viewportSize.height <= 0 || scale <= 0f) return
+        val oldScale=scale
+        val newScale=(oldScale*factor).coerceIn(0.75f,48f)
+        var next=center-(center-offset)*(newScale/oldScale)
+        val mw=44f*7f;val mh=38f*7f+34f;val gap=48f;val heading=72f
+        val rows=(count+columns-1)/columns
+        val sw=columns*(mw+gap)-gap;val sh=rows*(mh+24f)-24f
+        val vw=viewportSize.width.toFloat();val vh=viewportSize.height.toFloat()
+        val left=mw;val top=mh/2f+heading
+        val borderX=44f;val topBorderY=110f;val bottomBorderY=38f
+        next=Offset(
+            if((sw+2f*borderX)*newScale<=vw)(vw-(sw+2f*borderX)*newScale)/2f-(left-borderX)*newScale
+            else next.x.coerceIn(vw-(left+sw+borderX)*newScale,-(left-borderX)*newScale),
+            if((sh+topBorderY+bottomBorderY)*newScale<=vh)(vh-(sh+topBorderY+bottomBorderY)*newScale)/2f-(top-topBorderY)*newScale
+            else next.y.coerceIn(vh-(top+sh+bottomBorderY)*newScale,-(top-topBorderY)*newScale)
+        )
+        offset=next
+        scale=newScale
+    }
     BackHandler { requestLeave() }
     val boardBg = if(appTheme=="dark") Color(0xFF55585D) else Color.White
     val deadSpaceBg = if(appTheme=="dark") Color(0xFF35383D) else Color(0xFFE3E6E9)
@@ -1051,30 +1069,8 @@ private fun CalendarWorkspace(
                     offset=next;scale=s
                 }
             }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    var multiplePointers = false
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.changes.count { it.pressed } >= 2) {
-                            multiplePointers = true
-                            event.changes.forEach { it.consume() }
-                            while (event.changes.any { it.pressed }) {
-                                val nextEvent = awaitPointerEvent()
-                                nextEvent.changes.forEach { it.consume() }
-                            }
-                            break
-                        }
-                        if (event.changes.none { it.pressed }) break
-                    }
-                    // A two-finger contact consumes the gesture until every finger is lifted.
-                    // Single-finger gestures are left untouched for the tap/long-press detector.
-                    if (multiplePointers) Unit
-                }
-            }
             .pointerInput(scale,offset,columns,selectedDate,events){
-                detectTapGestures(onTap={tap->
+                detectTapGestures(onDoubleTap={tap->zoomBoardAt(1.5f,tap)},onTap={tap->
                     val xm=44f*7f;val ym=(38f*7f+34f)/2f;val heading=72f;val pt=(tap-offset)/scale-Offset(xm,ym)
                     if(pt.y in 0f..heading)return@detectTapGestures
                     val cw=44f;val ch=38f;val mw=cw*7;val mh=ch*7+34f;val gap=48f
@@ -1222,7 +1218,7 @@ private fun CalendarWorkspace(
                                                     if(shapeRaw!=null) runCatching {
                                                         val so=JSONObject(shapeRaw);val sh=so.optString("shape","none");val fill=so.optBoolean("fill",false);val color=so.optInt("color",0xFFD63B35.toInt())
                                                         val sc=android.graphics.Paint(3).apply{this.color=color;style=if(fill)android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE;strokeWidth=1.5f}
-                                                        val rr=when(sh){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f}
+                                                        val baseRadius=when(sh){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f};val rr=if(slot%7==0)maxOf(baseRadius,13.5f)else baseRadius
                                                         when(sh) {
                                                             "circle"->c.drawCircle(cx,cy,rr,sc)
                                                             "square"->c.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,sc)
@@ -1448,16 +1444,16 @@ private fun CalendarWorkspace(
                             val edgeSlot=edgeMonthOffset+edgeDay-1
                             val edgeX=l+(edgeSlot%7)*cw
                             val edgeY=t+34+(edgeSlot/7)*ch
-                            val leftBleed=edgeX<12f
-                            val rightBleed=edgeX+cw>mw-12f
-                            if(leftBleed || rightBleed) {
+                            val leftBleed=edgeSlot%7==0
+                             if(leftBleed) {
                                 val raw=prefs.getString("date_shape_${m.atDay(edgeDay)}",null)
                                 if(raw!=null) runCatching {
                                     val obj=JSONObject(raw)
                                     val kind=obj.optString("shape","none")
                                     val color=obj.optInt("color",0xFFD63B35.toInt())
                                     val filled=obj.optBoolean("fill",false)
-                                    val radius=when(kind){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f}
+                                    val baseRadius=when(kind){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f}
+                                     val radius=maxOf(baseRadius,13.5f)
                                     val paint=android.graphics.Paint(3).apply {
                                         this.color=color
                                         style=if(filled)android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE
@@ -1466,8 +1462,7 @@ private fun CalendarWorkspace(
                                     val sx=edgeX+7f
                                     val sy=edgeY+7f
                                     c.save()
-                                    if(leftBleed) c.clipRect(l-12f,t,l,t+mh)
-                                    else c.clipRect(l+mw,t,l+mw+12f,t+mh)
+                                    c.clipRect(l-12f,t,l,t+mh)
                                     when(kind) {
                                         "circle"->c.drawCircle(sx,sy,radius,paint)
                                         "square"->c.drawRect(sx-radius,sy-radius,sx+radius,sy+radius,paint)
@@ -1567,6 +1562,8 @@ private fun CalendarWorkspace(
             val coord=selectedDate?.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))?:selectedMonth?.let{it.month.getDisplayName(TextStyle.SHORT,Locale.getDefault())+" "+it.year}?:"No date selected"
             Text(coord,Modifier.width(104.dp),fontSize=13.sp,color=Color.White,maxLines=1)
             Text("⌕  x${"%.1f".format(scale)}",Modifier.padding(start=7.dp).width(62.dp),fontSize=12.sp,color=Color.White,maxLines=1)
+            Box(Modifier.padding(start=2.dp).size(32.dp).background(Color(0xFF526171),CircleShape).clickable{zoomBoardAt(1f/1.25f,Offset(viewportSize.width/2f,viewportSize.height/2f))},contentAlignment=Alignment.Center){Text("−",fontSize=22.sp,color=Color.White)}
+            Box(Modifier.padding(start=4.dp).size(32.dp).background(Color(0xFF526171),CircleShape).clickable{zoomBoardAt(1.25f,Offset(viewportSize.width/2f,viewportSize.height/2f))},contentAlignment=Alignment.Center){Text("+",fontSize=21.sp,color=Color.White)}
             Text("◀",fontSize=15.sp,color=Color.White,modifier=Modifier.clickable{shiftBoard(100f,0f)}.padding(horizontal=5.dp))
             Box(Modifier.weight(1f).fillMaxHeight().padding(vertical=9.dp).clipToBounds().onSizeChanged{scrollbarSize=it}.background(Color(0xFF607487),RoundedCornerShape(5.dp)).pointerInput(horizontalRange,viewportSize){
                 detectTapGestures{tap->if(size.width>0&&horizontalRange.isFinite()&&horizontalRange>0f){val raw=tap.x/size.width.toFloat();if(raw.isFinite()){val target=maxOffsetX-horizontalRange*raw.coerceIn(0f,1f);if(target.isFinite())offset=Offset(target,offset.y)}}}
