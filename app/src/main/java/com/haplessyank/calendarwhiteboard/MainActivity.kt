@@ -459,7 +459,7 @@ private fun TimelineHome(
                 }
                 Spacer(Modifier.width(16.dp))
             }
-            Surface(Modifier.size(width=252.dp,height=192.dp).clickable { name="";first="2026-01";last="2026-12";wholeYear=false;yearInput="2026";columns=3;createColor=randomTimelineColor();error="";showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,if(appTheme=="dark")Color(0xFFB0B4BA) else Color(0xFF777777))) {
+            Surface(Modifier.size(width=252.dp,height=192.dp).clickable { name="";first=TextFieldValue("2026-01");last=TextFieldValue("2026-12");wholeYear=false;yearInput="2026";columns=3;createColor=randomTimelineColor();error="";showCreateValidation=false;showCreateLimitWarning=false;showCreate=true },shape=RoundedCornerShape(18.dp),color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.5.dp,if(appTheme=="dark")Color(0xFFB0B4BA) else Color(0xFF777777))) {
                 Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                     Text("+",fontSize=36.sp,fontWeight=FontWeight.Light,color=if(appTheme=="dark")Color.White else Color(0xFF555555))
                     Text("Create New Timeline",fontSize=19.sp,fontWeight=FontWeight.SemiBold,color=if(appTheme=="dark")Color.White else Color(0xFF333333),textAlign=TextAlign.Center)
