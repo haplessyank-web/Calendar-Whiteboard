@@ -308,7 +308,7 @@ internal fun DayCellEditor(
                             val visibleHolidayLabels = holidayLabels.filterNot { it in disabledHolidays }
                             val holidayRowsNeeded = visibleHolidayLabels.fold(0) { total, label -> total + (if (label.contains(" · ")) 2 else 1) }
                             val holidayFit = if (holidayRowsNeeded > 2) (2f / holidayRowsNeeded).coerceAtLeast(0.2f) else 1f
-                            Row(Modifier.fillMaxWidth().height((unit * 16f).dp).clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().height((unit * 12f).dp).clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
                                 val shapeLuminance = 0.299 * android.graphics.Color.red(dateShapeColor) +
                                     0.587 * android.graphics.Color.green(dateShapeColor) +
                                     0.114 * android.graphics.Color.blue(dateShapeColor)
@@ -317,13 +317,13 @@ internal fun DayCellEditor(
                                 } else if (darkMode) Color.White else Color.Black
                                 val numberPreviewWidth = 12f
                                 Box(
-                                    Modifier.width((unit * numberPreviewWidth).dp).height((unit * 16f).dp)
+                                    Modifier.width((unit * numberPreviewWidth).dp).height((unit * 12f).dp)
                                         .pointerInput(date) { detectTapGestures(onLongPress = { onEditDateShape() }) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         date.dayOfMonth.toString().padStart(2, '0'),
-                                        modifier = Modifier.offset(x = unit.dp, y = (-unit).dp),
+                                        modifier = Modifier.offset(x = unit.dp, y = unit.dp),
                                         fontSize = (unit * 8.6f).sp,
                                         color = numberColor,
                                         fontWeight = FontWeight.Medium
@@ -359,7 +359,7 @@ internal fun DayCellEditor(
                                     }
                                 }
                             }
-                            // Match the calendar's fixed photo-zone top boundary: immediately after the 16-unit header.
+                            // Match the calendar's enlarged photo-zone top boundary: immediately after the 12-unit date/holiday header.
                             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 2f).dp)) {
                                 Column(
                                     Modifier.weight(0.40f).fillMaxHeight(),
