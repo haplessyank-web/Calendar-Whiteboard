@@ -1304,11 +1304,10 @@ private fun CalendarWorkspace(
                                                     // extend it to the event-lane boundary. Date decorations reserve
                                                     // the space they actually occupy, rather than forcing every photo
                                                     // to start at the same unnecessarily low position.
-                                                    val shapeBottom=if(shapeRaw==null)10f else runCatching {
-                                                        val sh=JSONObject(shapeRaw).optString("shape","none")
-                                                        7f+when(sh){"star"->11.2f;"square","hexagon"->8.1f;"circle"->8.8f;"triangle"->10.3f;else->3f}
-                                                    }.getOrDefault(18.2f)
-                                                    val contentTop=y+maxOf(13f,shapeBottom+1.5f,holidayHeight+4f)
+                                                    // Photos occupy a fixed zone below the date/holiday header.
+                                                    // The photo is drawn after the decoration, so a large sticker
+                                                    // never steals height from the thumbnail.
+                                                    val contentTop=y+maxOf(13f,holidayHeight+4f)
                                                     val contentBottom=y+diaryBottom
                                                     val photoBox=android.graphics.RectF(x+2f,contentTop,x+18f,contentBottom)
                                                     val bitmap=photoBitmaps[date]
