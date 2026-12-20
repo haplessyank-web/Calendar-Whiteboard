@@ -367,9 +367,13 @@ private fun TimelineHome(
             pendingOverwrite = collision
             pendingOverwriteData = candidate
             showOverwritePrompt = true
+        } else if (collision != null) {
+            skippedCount++
+            importReport = importReport + "Skipped: ${candidate.name} — the required copy title “(B)” is already in use."
+            pendingImportIndex++
         } else {
             importingBackup = true
-            val importedName = if (collision != null) uniqueImportedTimelineName(desiredImportedName, importWorkingTimelines) else desiredImportedName
+            val importedName = desiredImportedName
             try {
                 val newId = uniqueTimelineId(importWorkingTimelines)
                 val installed = withContext(Dispatchers.IO) {
@@ -379,6 +383,7 @@ private fun TimelineHome(
                 val newTimeline = Timeline(installed.id, installed.name, installed.first, installed.last, installed.columns, installed.color, installed.lastEdited, installed.createdAt, importedNow)
                 onImportTimeline(newTimeline, null)
                 importWorkingTimelines = importWorkingTimelines + newTimeline
+                importedThisBatch = importedThisBatch + newTimeline.id
                 importedCount++
             } catch (error: Exception) {
                 importErrorCount++
