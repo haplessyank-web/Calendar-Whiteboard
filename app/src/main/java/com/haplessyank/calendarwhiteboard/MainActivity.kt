@@ -109,7 +109,7 @@ private fun orderedEventsForDay(events: List<Event>, date: LocalDate): List<Even
         return active.sortedWith(compareBy<Event> { it.end }.thenBy { it.start }.thenBy { it.id })
     }
     val top = active.first { it.id != earliest.id && it.id != latest.id }
-    return listOf(top, earliest, latest)
+    return listOf(latest, earliest, top)
 }
 
 private fun firstEventCapacityViolation(events: List<Event>, start: LocalDate, end: LocalDate, editingId: Long?): LocalDate? {
@@ -1048,7 +1048,7 @@ private fun CalendarWorkspace(
                                 val tapEventCount=events.count{date>=it.start&&date<=it.end}
                                 val tapScale=when{scale<1.25f->1f;scale<2.4f->2f;scale<3f->3f;scale<=4f->4f;scale<=8f->8f;scale<=16f->16f;scale<=32f->32f;else->48f}
                                 val tapStroke=4.5f/tapScale.pow(.35f)
-                                val tapGap=tapStroke+0.45f/tapScale.pow(.15f)
+                                val tapGap=tapStroke+0.15f/tapScale.pow(.15f)
                                 val photoBottom=ch-tapStroke/2f-0.35f-(tapEventCount-1).coerceAtLeast(0)*tapGap-tapStroke-0.8f
                                 if(x%cw in 2f..18f&&tapCellY>=13f&&tapCellY<photoBottom&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
                             }
@@ -1067,7 +1067,7 @@ private fun CalendarWorkspace(
                             val activeEvents=orderedEventsForDay(events,date)
                             val eventRenderScale=when { scale<1.25f->1f; scale<2.4f->2f; scale<3f->3f; scale<=4f->4f; scale<=8f->8f; scale<=16f->16f; scale<=32f->32f; else->48f }
                             val eventStroke=4.5f/eventRenderScale.coerceAtLeast(1f).pow(.35f)
-                            val eventLaneGap=eventStroke+0.45f/eventRenderScale.coerceAtLeast(1f).pow(.15f)
+                            val eventLaneGap=eventStroke+0.15f/eventRenderScale.coerceAtLeast(1f).pow(.15f)
                             val eventDaySlot=(month.atDay(1).dayOfWeek.value%7)+day-1
                             val eventCellY=34f+(eventDaySlot/7)*ch
                             val hitLane=activeEvents.mapIndexed{lane,event->lane to (eventCellY+ch-eventStroke/2f-0.35f-lane*eventLaneGap)}
@@ -1315,7 +1315,7 @@ private fun CalendarWorkspace(
                                                     val y = t + 34 + (slot / 7) * ch
                                                     val activeEvents = orderedEventsForDay(events,date)
                                                     val stroke=4.5f/renderScale.coerceAtLeast(1f).pow(0.35f)
-                                                    val laneGap=stroke+0.45f/renderScale.coerceAtLeast(1f).pow(0.15f)
+                                                    val laneGap=stroke+0.15f/renderScale.coerceAtLeast(1f).pow(0.15f)
                                                     activeEvents.forEachIndexed { lane, event ->
                                                         val yy = y + ch - stroke/2f - 0.35f - lane * laneGap
                                                         eventPaint.color = event.color; eventPaint.strokeWidth = stroke
@@ -1346,7 +1346,7 @@ private fun CalendarWorkspace(
                                                 for(day in 1..m.lengthOfMonth()) {
                                                     val date=m.atDay(day);val slot=monthOff+day-1;val x=l+(slot%7)*cw;val y=t+34+(slot/7)*ch
                                                     val activeEvents=orderedEventsForDay(events,date)
-                                                    val stroke=4.5f/renderScale.coerceAtLeast(1f).pow(.35f);val laneGap=stroke+0.45f/renderScale.coerceAtLeast(1f).pow(.15f)
+                                                    val stroke=4.5f/renderScale.coerceAtLeast(1f).pow(.35f);val laneGap=stroke+0.15f/renderScale.coerceAtLeast(1f).pow(.15f)
                                                     activeEvents.forEachIndexed{lane,event->if(event.title.isNotBlank()&&date==maxOf(event.start,m.atDay(1))){val weekEnd=date.plusDays((6-slot%7).toLong());val end=minOf(event.end,m.atEndOfMonth(),weekEnd);val days=(end.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1);val width=(days*cw-4f).coerceAtLeast(5f);eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER;eventTitlePaint.color=android.graphics.Color.WHITE;var size=3.4f;eventTitlePaint.textSize=size;while(size>2.2f&&eventTitlePaint.measureText(event.title)>width-2f){size-=.2f;eventTitlePaint.textSize=size};val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(width-2f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString();val yy=y+ch-stroke/2f-0.35f-lane*laneGap;c.drawText(label,x+days*cw/2f,yy+size*.34f,eventTitlePaint)}}
                                                 }
                                             }
