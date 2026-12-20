@@ -108,6 +108,11 @@ private fun keyboardDialogMaxContentHeight(): androidx.compose.ui.unit.Dp {
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
 
+// Shared calendar-space geometry: 40% photo column, a narrow divider gap,
+// and 60% diary column. The photo bottom sits just above the highest event lane.
+internal fun photoZoneBottomOffset(cellHeight: Float, stroke: Float, laneGap: Float, eventCount: Int): Float =
+    (cellHeight - stroke - 0.35f - (eventCount - 1).coerceAtLeast(0) * laneGap - 0.8f).coerceAtLeast(16.5f)
+
 private fun orderedEventsForDay(events: List<Event>, date: LocalDate): List<Event> {
     val active = events.filter { date >= it.start && date <= it.end }
     if (active.size != 3) return active.sortedBy { it.id }
@@ -1089,8 +1094,8 @@ private fun CalendarWorkspace(
                                 val tapScale=when{scale<1.25f->1f;scale<2.4f->2f;scale<3f->3f;scale<=4f->4f;scale<=8f->8f;scale<=16f->16f;scale<=32f->32f;else->48f}
                                 val tapStroke=4.5f/tapScale.pow(.35f)
                                 val tapGap=tapStroke+0.15f/tapScale.pow(.15f)
-                                val photoBottom=ch-tapStroke/2f-0.35f-(tapEventCount-1).coerceAtLeast(0)*tapGap-tapStroke-0.8f
-                                if(x%cw in 2f..18f&&tapCellY>=16f&&tapCellY<photoBottom&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
+                                val photoBottom=photoZoneBottomOffset(ch,tapStroke,tapGap,tapEventCount)
+                                if(x%cw in 2f..17.2f&&tapCellY>=16f&&tapCellY<photoBottom&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
                             }
                         }
                     }
@@ -1302,7 +1307,7 @@ private fun CalendarWorkspace(
                                                     val activeCount=events.count{date>=it.start&&date<=it.end}
                                                     val es=4.5f/renderScale.coerceAtLeast(1f).pow(.35f)
                                                     val eg=es+0.45f/renderScale.coerceAtLeast(1f).pow(.15f)
-                                                    val diaryBottom=(ch-es/2f-0.35f-(activeCount-1).coerceAtLeast(0)*eg-es-0.8f).coerceAtLeast(17f)
+                                                    val diaryBottom=photoZoneBottomOffset(ch,es,eg,activeCount)
                                                     // Keep the photo immediately below the date/holiday header and
                                                     // extend it to the event-lane boundary. Date decorations reserve
                                                     // the space they actually occupy, rather than forcing every photo
@@ -1314,7 +1319,7 @@ private fun CalendarWorkspace(
                                                     val photoZoneBottom = y + diaryBottom
                                                     val contentTop = photoZoneTop
                                                     val contentBottom = photoZoneBottom
-                                                    val photoBox=android.graphics.RectF(x+2f,contentTop,x+18f,contentBottom)
+                                                    val photoBox=android.graphics.RectF(x+2f,contentTop,x+17.2f,contentBottom)
                                                     val bitmap=photoBitmaps[date]
                                                     if(bitmap!=null&&photoBox.height()>3f){
                                                         // Portrait images always remain whole. Landscape images are
@@ -1329,7 +1334,7 @@ private fun CalendarWorkspace(
                                                         c.save();c.clipRect(photoBox);c.drawBitmap(bitmap,null,dest,photoPaint);c.restore()
                                                     }
                                                     if(entries.isNotBlank()&&scale>=3f&&contentBottom>contentTop+1f){
-                                                        val diaryLeft=x+20f;val diaryRight=x+cw-2f
+                                                        val diaryLeft=x+19.2f;val diaryRight=x+cw-2f
                                                         val maxW=(diaryRight-diaryLeft).toInt().coerceAtLeast(4)
                                                         val maxH=(contentBottom-contentTop).toInt().coerceAtLeast(2)
                                                         var size=3.8f
@@ -1353,11 +1358,11 @@ private fun CalendarWorkspace(
                                                         notePaint.textScaleX=1f
                                                         notePaint.letterSpacing=0.015f
                                                         notePaint.textAlign=android.graphics.Paint.Align.LEFT
-                                                        val previewWidth=(cw-22f).toInt().coerceAtLeast(4)
+                                                        val previewWidth=(cw-21.2f).toInt().coerceAtLeast(4)
                                                         val fitted=android.text.TextUtils.ellipsize(preview,notePaint,previewWidth.toFloat(),android.text.TextUtils.TruncateAt.END).toString()
                                                         c.save()
-                                                        c.clipRect(x+20f,contentTop,x+cw-2f,contentBottom)
-                                                        c.drawText(fitted,x+20f,contentTop+4.2f,notePaint)
+                                                        c.clipRect(x+19.2f,contentTop,x+cw-2f,contentBottom)
+                                                        c.drawText(fitted,x+19.2f,contentTop+4.2f,notePaint)
                                                         c.restore()
                                                     }
                             
