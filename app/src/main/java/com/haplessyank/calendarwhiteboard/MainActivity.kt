@@ -355,15 +355,20 @@ private fun TimelineHome(
         }
         val candidate = bundle.timelines[pendingImportIndex]
         val desiredImportedName = "${candidate.name} (B)"
-        val collision = importWorkingTimelines.firstOrNull { it.name.equals(desiredImportedName, ignoreCase = true) }
-        if (collision != null && !importAllRemaining) {
-            pendingOverwrite = collision
+        val copyCollision = importWorkingTimelines.firstOrNull { it.name.equals(desiredImportedName, ignoreCase = true) }
+        val originalCollision = importWorkingTimelines.firstOrNull { it.name.equals(candidate.name, ignoreCase = true) }
+        if (copyCollision != null && !importAllRemaining) {
+            pendingOverwrite = copyCollision
             pendingOverwriteData = candidate
             showOverwritePrompt = true
-        } else if (collision != null) {
+        } else if (copyCollision != null) {
             skippedCount++
             importReport = importReport + "Skipped: ${candidate.name} — the required copy title “(B)” is already in use."
             pendingImportIndex++
+        } else if (originalCollision != null && !importAllRemaining) {
+            pendingOverwrite = originalCollision
+            pendingOverwriteData = candidate
+            showOverwritePrompt = true
         } else {
             importingBackup = true
             val importedName = desiredImportedName
