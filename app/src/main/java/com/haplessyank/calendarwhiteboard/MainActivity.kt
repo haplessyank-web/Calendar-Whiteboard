@@ -137,6 +137,7 @@ private fun uniqueTimelineId(existing: List<Timeline>): String {
 private fun randomTimelineColor(): Int = listOf(0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFF4D718A.toInt()).random()
 
 // Combined Group 1 final corrections and Group 2 validation/rotation test build.
+// Import duplicate handling is limited to one (B) copy; batch cancellation restores the pre-import list.
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
