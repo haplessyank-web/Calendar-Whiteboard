@@ -266,7 +266,10 @@ internal fun DayCellEditor(
                                     .border(1.dp, Color(0xFF9AA1A8), RoundedCornerShape(8.dp))
                                     .clip(RoundedCornerShape(8.dp)).background(if (dayBackgroundColor != 0) Color(dayBackgroundColor) else if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 2f).dp, top = (unit * 1.2f).dp, end = (unit * 2f).dp, bottom = (unit * 0.35f).dp)
                             ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            val visibleHolidayLabels = holidayLabels.filterNot { it in disabledHolidays }
+                            val holidayRowsNeeded = visibleHolidayLabels.sumOf { if (it.contains(" · ")) 2 else 1 }
+                            val holidayFit = if (holidayRowsNeeded > 2) (2f / holidayRowsNeeded).coerceAtLeast(0.2f) else 1f
+                            Row(Modifier.fillMaxWidth().height((unit * 16f).dp).clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
                                 val shapeLuminance = 0.299 * android.graphics.Color.red(dateShapeColor) +
                                     0.587 * android.graphics.Color.green(dateShapeColor) +
                                     0.114 * android.graphics.Color.blue(dateShapeColor)
@@ -326,8 +329,8 @@ internal fun DayCellEditor(
                                     )
                                 }
                                 Spacer(Modifier.width((unit * 0.5f).dp))
-                                Column(Modifier.weight(1f)) {
-                                    holidayLabels.filterNot { it in disabledHolidays }.forEach { label ->
+                                Column(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                                    visibleHolidayLabels.forEach { label ->
                                         if (label.contains(" · ")) {
                                             val parts = label.split(" · ", limit = 2)
                                             val first = parts[0].trim()
@@ -336,20 +339,20 @@ internal fun DayCellEditor(
                                             val fitted = (15f / (words.length.coerceAtLeast(1) * 0.58f * 3.5f)).coerceIn(0.18f, 1f)
                                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(emoji, fontSize = (unit * 4.7f).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
-                                                    Text(words, fontSize = (unit * 3.5f * fitted).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
+                                                    Text(emoji, fontSize = (unit * 4.7f * holidayFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
+                                                    Text(words, fontSize = (unit * 3.5f * fitted * holidayFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                                 }
                                                 val seasonText = parts.getOrElse(1) { "" }
                                                 val seasonFit = (15f / (seasonText.length.coerceAtLeast(1) * 0.58f * 3.2f)).coerceIn(0.18f, 1f)
-                                                Text(seasonText, fontSize = (unit * 3.2f * seasonFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
+                                                Text(seasonText, fontSize = (unit * 3.2f * seasonFit * holidayFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                             }
                                         } else {
                                             val emoji = label.substringBefore(" ")
                                             val words = label.substringAfter(" ", "")
                                             val fitted = (15f / (words.length.coerceAtLeast(1) * 0.58f * 3.7f)).coerceIn(0.25f, 1f)
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(emoji, fontSize = (unit * 4.7f).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
-                                                Text(words, fontSize = (unit * 3.7f * fitted).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
+                                                Text(emoji, fontSize = (unit * 4.7f * holidayFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
+                                                Text(words, fontSize = (unit * 3.7f * fitted * holidayFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                             }
                                         }
                                     }
