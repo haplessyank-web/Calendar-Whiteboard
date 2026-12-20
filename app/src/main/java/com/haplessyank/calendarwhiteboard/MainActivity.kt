@@ -616,52 +616,44 @@ private fun TimelineHome(
     )
 
     if(showOverwritePrompt) AlertDialog(
-        onDismissRequest={showOverwritePrompt=false;skippedCount++;importReport=importReport+"Skipped: ${pendingOverwriteData?.name ?: "Unknown timeline"} — an imported copy with the same “(B)” title already exists.";pendingImportIndex++;pendingOverwrite=null;pendingOverwriteData=null},
+        onDismissRequest={showCancelImportPrompt=true},
         title={Text("Imported timeline already exists")},
-        text={Text("A timeline named “${pendingOverwriteData?.name} (B)” already exists. Replace that timeline with the imported copy? Choosing Skip affects only this timeline; the rest of the backup will continue importing.")},
+        text={Text("A timeline with the required “(B)” copy title already exists. To prevent duplicate timeline names, this timeline cannot be imported again. Choose Skip this timeline, or tap outside and confirm if you want to cancel the entire import and undo all copies made during this import.")},
         confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             TextButton(onClick={showOverwritePrompt=false;importAllRemaining=true;pendingOverwrite=null;pendingOverwriteData=null}){Text("Import all")}
             TextButton(onClick={
-            val candidate=pendingOverwriteData
-            val target=pendingOverwrite
-            showOverwritePrompt=false
-            if(candidate!=null&&target!=null){
-                importingBackup=true
-                backupScope.launch {
-                    try {
-                        val newId=uniqueTimelineId(importWorkingTimelines)
-                        val installed=withContext(Dispatchers.IO){TimelineBackup.install(context,candidate,newId,"${candidate.name} (B)")}
-                        val importedNow=System.currentTimeMillis()
-                        val newTimeline=Timeline(installed.id,installed.name,installed.first,installed.last,installed.columns,installed.color,installed.lastEdited,installed.createdAt,importedNow)
-                        onImportTimeline(newTimeline,target)
-                        importWorkingTimelines=importWorkingTimelines.filterNot{it.id==target.id}+newTimeline
-                        importedCount++
-                    } catch (error: Exception) {
-                        importErrorCount++
-                        importReport = importReport + "Failed replacing ${candidate.name} — ${error.message ?: "Unknown installation error."}"
-                    } finally {
-                        pendingOverwrite=null
-                        pendingOverwriteData=null
-                        pendingImportIndex++
-                        importingBackup=false
-                    }
-                }
-            } else {
+                val name=pendingOverwriteData?.name ?: "Unknown timeline"
+                showOverwritePrompt=false
                 skippedCount++
+                importReport=importReport+"Skipped: $name — a timeline with the required “(B)” copy title already exists."
                 pendingImportIndex++
                 pendingOverwrite=null
                 pendingOverwriteData=null
-            }
-        }){Text("Replace timeline")}
+            }){Text("Skip this timeline")}
         }},
-        dismissButton={TextButton(onClick={
-            showOverwritePrompt=false
-            skippedCount++
-            importReport = importReport + "Skipped: ${pendingOverwriteData?.name ?: "Unknown timeline"} — an imported copy with the same “(B)” title already exists."
-            pendingImportIndex++
+        dismissButton={TextButton(onClick={showCancelImportPrompt=true}){Text("Cancel import")}}
+    )
+
+    if(showCancelImportPrompt) AlertDialog(
+        onDismissRequest={showCancelImportPrompt=false},
+        title={Text("Cancel entire import?")},
+        text={Text("Canceling will remove every timeline imported during this operation and restore the timeline list to exactly how it was before you selected the backup.")},
+        confirmButton={TextButton(onClick={
+            showCancelImportPrompt=false
+            val ids=importedThisBatch
+            ids.forEach { id -> runCatching { TimelineBackup.deleteTimelineStorage(context,id) } }
+            onReplaceOrder(importOriginalTimelines)
+            pendingBackup?.cleanUp()
+            pendingBackup=null
             pendingOverwrite=null
             pendingOverwriteData=null
-        }){Text("Skip this timeline")}}
+            showOverwritePrompt=false
+            importingBackup=false
+            importAllRemaining=false
+            backupNotice="Import cancelled. The original timeline list has been restored."
+            showBackupNotice=true
+        }){Text("Cancel import",color=MaterialTheme.colorScheme.error)}},
+        dismissButton={TextButton(onClick={showCancelImportPrompt=false}){Text("Continue importing")}}
     )
 
     if(showBackupNotice) AlertDialog(
