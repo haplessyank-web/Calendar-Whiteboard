@@ -355,7 +355,7 @@ private fun TimelineHome(
         }
         val candidate = bundle.timelines[pendingImportIndex]
         val desiredImportedName = "${candidate.name} (B)"
-        val collision = importWorkingTimelines.firstOrNull { it.name == desiredImportedName }
+        val collision = importWorkingTimelines.firstOrNull { it.name.equals(desiredImportedName, ignoreCase = true) }
         if (collision != null && !importAllRemaining) {
             pendingOverwrite = collision
             pendingOverwriteData = candidate
