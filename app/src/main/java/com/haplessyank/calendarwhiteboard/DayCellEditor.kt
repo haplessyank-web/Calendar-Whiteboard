@@ -619,7 +619,7 @@ internal fun DayCellEditor(
         AlertDialog(
             onDismissRequest = { showUnsavedPrompt = false },
             title = { Text("Save day-cell changes?") },
-            text = { Text("Your diary or photo changes have not been saved.") },
+            text = { Text("Your diary, photo, or holiday changes have not been saved.") },
             confirmButton = { TextButton(onClick = { showUnsavedPrompt = false; saveAndClose() }) { Text("Save") } },
             dismissButton = {
                 Row {
