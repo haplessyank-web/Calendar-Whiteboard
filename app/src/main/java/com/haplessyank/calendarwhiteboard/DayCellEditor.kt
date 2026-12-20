@@ -88,10 +88,14 @@ internal fun DayCellEditor(
     dateShape: String,
     dateShapeColor: Int,
     dateShapeFill: Boolean,
+    dayBackgroundColor: Int,
+    disabledHolidayLabels: List<String>,
+    onSaveDisabledHolidays: (List<String>) -> Unit,
     onEditDateShape: () -> Unit,
     onClose: () -> Unit
 ) {
     var diary by rememberSaveable(timelineId, date.toString()) { mutableStateOf(diaryText) }
+    var disabledHolidays by remember(timelineId, date.toString()) { mutableStateOf(disabledHolidayLabels.toSet()) }
     var diarySelection by remember(timelineId, date.toString()) { mutableStateOf(TextRange(diaryText.length)) }
     var photos by rememberSaveable(
         timelineId, date.toString(),
@@ -190,6 +194,7 @@ internal fun DayCellEditor(
             // Save the ordered URI list before allowing cleanup of unreferenced files.
             onSavePhotos(photos)
             onSaveDiary(diary)
+            onSaveDisabledHolidays(disabledHolidays.toList())
             dirty = false
             photoDirty = false
             photoSaveError = null
@@ -233,6 +238,24 @@ internal fun DayCellEditor(
                     }
                     Spacer(Modifier.height(8.dp))
                     if (!showGallery) {
+                        if (holidayLabels.isNotEmpty()) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
+                                Text("Disable holiday on this cell.", fontSize = 11.sp, color = if (darkMode) Color.LightGray else Color.DarkGray)
+                                holidayLabels.forEach { holiday ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Checkbox(
+                                            checked = holiday in disabledHolidays,
+                                            onCheckedChange = { checked ->
+                                                disabledHolidays = if (checked) disabledHolidays + holiday else disabledHolidays - holiday
+                                                dirty = true
+                                            },
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                        Text(holiday, fontSize = 11.sp, color = if (darkMode) Color.White else Color.DarkGray, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
                         // The preview preserves the day-cell's zones: date/holiday at top,
                         // photo column beside the diary, and event lanes at the bottom.
                         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -241,7 +264,7 @@ internal fun DayCellEditor(
                             Column(
                                 Modifier.width(cellWidth).aspectRatio(44f / 38f)
                                     .border(1.dp, Color(0xFF9AA1A8), RoundedCornerShape(8.dp))
-                                    .clip(RoundedCornerShape(8.dp)).background(if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 1.2f).dp, top = (unit * 1.2f).dp, end = (unit * 1.2f).dp, bottom = (unit * 3.2f).dp)
+                                    .clip(RoundedCornerShape(8.dp)).background(if (dayBackgroundColor != 0) Color(dayBackgroundColor) else if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 1.2f).dp, top = (unit * 1.2f).dp, end = (unit * 1.2f).dp, bottom = (unit * 3.2f).dp)
                             ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val shapeLuminance = 0.299 * android.graphics.Color.red(dateShapeColor) +
@@ -420,7 +443,7 @@ internal fun DayCellEditor(
                             Spacer(Modifier.height((unit * 1.2f).dp))
                             if (eventTitles.isNotEmpty()) {
                                 eventTitles.asReversed().forEach { (title, color) ->
-                                    Box(Modifier.fillMaxWidth().height((unit * 5f).dp), contentAlignment = Alignment.BottomCenter) {
+                                    Box(Modifier.fillMaxWidth().height((unit * 4.5f).dp), contentAlignment = Alignment.BottomCenter) {
                                         Box(Modifier.fillMaxWidth().height((unit * 0.6f).dp).background(Color(color)))
                                         Text(title, Modifier.align(Alignment.BottomCenter).offset(y = -(unit * 0.6f).dp) .background(if (darkMode) Color(0xFF55585D) else Color.White).padding(horizontal = 5.dp), color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 2.8f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false)
                                     }
