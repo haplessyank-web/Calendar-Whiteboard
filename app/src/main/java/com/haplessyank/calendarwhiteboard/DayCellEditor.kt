@@ -216,7 +216,7 @@ internal fun DayCellEditor(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(
-            Modifier.fillMaxSize().background(Color(0xE6000000)).padding(14.dp),
+            Modifier.fillMaxSize().imePadding().background(Color(0xE6000000)).padding(14.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
@@ -375,7 +375,7 @@ internal fun DayCellEditor(
                                             contentDescription = "Photo for $date",
                                             modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(5.dp))
                                                 .pointerInput(photos, selectedPhoto) { detectTapGestures(onTap = { if (photos.size > 1) selectedPhoto = (selectedPhoto + 1) % photos.size }) },
-                                            contentScale = if (isLandscape && eventTitles.isEmpty()) ContentScale.Crop else ContentScale.Fit
+                                            contentScale = if (isLandscape) ContentScale.Crop else ContentScale.Fit
                                         )
                                     } else {
                                         Box(Modifier.fillMaxWidth().weight(1f).border(1.dp, Color.LightGray, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
@@ -447,9 +447,9 @@ internal fun DayCellEditor(
                             Spacer(Modifier.height((unit * 1.2f).dp))
                             if (eventTitles.isNotEmpty()) {
                                 eventTitles.asReversed().forEach { (title, color) ->
-                                    Box(Modifier.fillMaxWidth().height((unit * 4.65f).dp), contentAlignment = Alignment.Center) {
-                                        Box(Modifier.fillMaxWidth().height((unit * 4.5f).dp).background(Color(color), RoundedCornerShape(50)))
-                                        Text(title, color = Color.White, fontSize = (unit * 3.4f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
+                                    Box(Modifier.fillMaxWidth().height((unit * 1.55f).dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.fillMaxWidth().height((unit * 1.5f).dp).background(Color(color), RoundedCornerShape(50)))
+                                        Text(title, color = Color.White, fontSize = (unit * 1.15f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
                                     }
                                 }
                             }
