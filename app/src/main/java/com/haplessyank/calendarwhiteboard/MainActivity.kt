@@ -1335,7 +1335,8 @@ private fun CalendarWorkspace(
                                                             holidayRow++
                                                         }
                                                     }
-                                                    c.restore()if(entries.isNotBlank()&&scale>=3f&&contentBottom>contentTop+1f){
+                                                    c.restore()
+                                                    if(entries.isNotBlank()&&scale>=3f&&contentBottom>contentTop+1f){
                                                         val diaryLeft=x+19.2f;val diaryRight=x+cw-2f
                                                         val maxW=(diaryRight-diaryLeft).toInt().coerceAtLeast(4)
                                                         val maxH=(contentBottom-contentTop).toInt().coerceAtLeast(2)
