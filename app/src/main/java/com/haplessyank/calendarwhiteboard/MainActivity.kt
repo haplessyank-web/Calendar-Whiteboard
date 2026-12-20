@@ -110,11 +110,16 @@ private data class Event(val id: Long, val title: String, val start: LocalDate, 
 
 // The photo zone is anchored to the fixed date/header boundary. Date-number
 // decorations are painted beneath it and never participate in its geometry.
-internal const val PHOTO_ZONE_TOP_OFFSET = 16f
+internal const val PHOTO_ZONE_TOP_OFFSET = 12f
 
 // Keep the photo bottom just above the highest event lane.
-internal fun photoZoneBottomOffset(cellHeight: Float, stroke: Float, laneGap: Float, eventCount: Int): Float =
-    (cellHeight - stroke - 0.35f - (eventCount - 1).coerceAtLeast(0) * laneGap - 0.8f).coerceAtLeast(PHOTO_ZONE_TOP_OFFSET + 0.5f)
+internal fun photoZoneBottomOffset(cellHeight: Float, stroke: Float, laneGap: Float, eventCount: Int): Float {
+    // With no event lane, use the space down to the bottom grid margin instead of
+    // reserving an invisible event line. With events, stop above the highest lane.
+    val eventReserve = if (eventCount <= 0) 0.8f
+        else stroke + 0.35f + (eventCount - 1).coerceAtLeast(0) * laneGap + 0.8f
+    return (cellHeight - eventReserve).coerceAtLeast(PHOTO_ZONE_TOP_OFFSET + 0.5f)
+}
 
 private fun orderedEventsForDay(events: List<Event>, date: LocalDate): List<Event> {
     val active = events.filter { date >= it.start && date <= it.end }
@@ -1241,6 +1246,31 @@ private fun CalendarWorkspace(
                                                     }.also { if(it.isFailure) numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK }
                                                     else numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
                                                     c.drawText("%02d".format(d),cx,baseline,numberPaint)
+                                                    val entries=noteContent[date].orEmpty().firstOrNull().orEmpty()
+                                                    val activeCount=events.count{date>=it.start&&date<=it.end}
+                                                    val es=4.5f/renderScale.coerceAtLeast(1f).pow(.35f)
+                                                    val eg=es+0.45f/renderScale.coerceAtLeast(1f).pow(.15f)
+                                                    val diaryBottom=photoZoneBottomOffset(ch,es,eg,activeCount)
+                                                    // Fixed photo boundary: date-number shapes have no effect on its
+                                                    // top, bottom, or size. The photo is drawn after the shape layer,
+                                                    // so it visually covers the decoration wherever they overlap.
+                                                    val photoZoneTop = y + PHOTO_ZONE_TOP_OFFSET
+                                                    val photoZoneBottom = y + diaryBottom
+                                                    val contentTop = photoZoneTop
+                                                    val contentBottom = photoZoneBottom
+                                                    val photoBox=android.graphics.RectF(x+2f,contentTop,x+17.2f,contentBottom)
+                                                    val bitmap=photoBitmaps[date]
+                                                    if(bitmap!=null&&photoBox.height()>3f){
+                                                        // Portrait images remain whole; landscape images are
+                                                        // center-cropped within the same photo-zone bounds.
+                                                        val showWholeImage=bitmap.width<=bitmap.height
+                                                        val widthRatio=photoBox.width()/bitmap.width.toFloat()
+                                                        val heightRatio=photoBox.height()/bitmap.height.toFloat()
+                                                        val ratio=if(showWholeImage) minOf(widthRatio,heightRatio) else maxOf(widthRatio,heightRatio)
+                                                        val dw=bitmap.width*ratio;val dh=bitmap.height*ratio
+                                                        val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
+                                                        c.save();c.clipRect(photoBox);c.drawBitmap(bitmap,null,dest,photoPaint);c.restore()
+                                                    }
                                                     val disabledHolidayJson=prefs.getString("disabled_holidays_$date","[]") ?: "[]"
                                                     val disabledHolidaySet=runCatching{val a=JSONArray(disabledHolidayJson);(0 until a.length()).map{a.getString(it)}.toSet()}.getOrDefault(emptySet())
                                                     val holidayLines=holidayCache[date].orEmpty().filterNot{it in disabledHolidaySet}
@@ -1305,33 +1335,7 @@ private fun CalendarWorkspace(
                                                             holidayRow++
                                                         }
                                                     }
-                                                    c.restore()
-                                                    val entries=noteContent[date].orEmpty().firstOrNull().orEmpty()
-                                                    val activeCount=events.count{date>=it.start&&date<=it.end}
-                                                    val es=4.5f/renderScale.coerceAtLeast(1f).pow(.35f)
-                                                    val eg=es+0.45f/renderScale.coerceAtLeast(1f).pow(.15f)
-                                                    val diaryBottom=photoZoneBottomOffset(ch,es,eg,activeCount)
-                                                    // Fixed photo boundary: date-number shapes have no effect on its
-                                                    // top, bottom, or size. The photo is drawn after the shape layer,
-                                                    // so it visually covers the decoration wherever they overlap.
-                                                    val photoZoneTop = y + PHOTO_ZONE_TOP_OFFSET
-                                                    val photoZoneBottom = y + diaryBottom
-                                                    val contentTop = photoZoneTop
-                                                    val contentBottom = photoZoneBottom
-                                                    val photoBox=android.graphics.RectF(x+2f,contentTop,x+17.2f,contentBottom)
-                                                    val bitmap=photoBitmaps[date]
-                                                    if(bitmap!=null&&photoBox.height()>3f){
-                                                        // Portrait images remain whole; landscape images are
-                                                        // center-cropped within the same photo-zone bounds.
-                                                        val showWholeImage=bitmap.width<=bitmap.height
-                                                        val widthRatio=photoBox.width()/bitmap.width.toFloat()
-                                                        val heightRatio=photoBox.height()/bitmap.height.toFloat()
-                                                        val ratio=if(showWholeImage) minOf(widthRatio,heightRatio) else maxOf(widthRatio,heightRatio)
-                                                        val dw=bitmap.width*ratio;val dh=bitmap.height*ratio
-                                                        val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
-                                                        c.save();c.clipRect(photoBox);c.drawBitmap(bitmap,null,dest,photoPaint);c.restore()
-                                                    }
-                                                    if(entries.isNotBlank()&&scale>=3f&&contentBottom>contentTop+1f){
+                                                    c.restore()if(entries.isNotBlank()&&scale>=3f&&contentBottom>contentTop+1f){
                                                         val diaryLeft=x+19.2f;val diaryRight=x+cw-2f
                                                         val maxW=(diaryRight-diaryLeft).toInt().coerceAtLeast(4)
                                                         val maxH=(contentBottom-contentTop).toInt().coerceAtLeast(2)
