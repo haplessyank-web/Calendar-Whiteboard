@@ -74,6 +74,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -682,7 +683,13 @@ private class DateInputTransformation:VisualTransformation {
 private val dateInputTransformation=DateInputTransformation()
 private fun dateFieldChange(value:TextFieldValue):TextFieldValue { val digits=value.text.filter{it.isDigit()}.take(8);val cursor=value.text.take(value.selection.start).count{it.isDigit()}.coerceIn(0,digits.length);return TextFieldValue(digits,selection=TextRange(cursor)) }
 
-private fun formatMonthDigits(value: String): String { val digits=value.filter{it.isDigit()}.take(6); return if(digits.length>4)digits.take(4)+"-"+digits.drop(4) else digits }
+private fun monthFieldChange(value: TextFieldValue): TextFieldValue {
+    val digits=value.text.filter{it.isDigit()}.take(6)
+    val cursorDigits=value.text.take(value.selection.start).count{it.isDigit()}.coerceIn(0,digits.length)
+    val formatted=if(digits.length>4)digits.take(4)+"-"+digits.drop(4) else digits
+    val cursor=(cursorDigits+if(cursorDigits>4)1 else 0).coerceIn(0,formatted.length)
+    return TextFieldValue(formatted,selection=TextRange(cursor))
+}
 private fun formatDateDigits(value: String): String { val digits=value.filter{it.isDigit()}.take(8); return when { digits.length>6->digits.take(4)+"-"+digits.substring(4,6)+"-"+digits.drop(6); digits.length>4->digits.take(4)+"-"+digits.drop(4); else->digits } }
 
 private fun formatEdited(millis: Long): String {
