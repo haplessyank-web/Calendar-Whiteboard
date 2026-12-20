@@ -1236,7 +1236,7 @@ private fun CalendarWorkspace(
                                                     val holidayLines=holidayCache[date].orEmpty().filterNot{it in disabledHolidaySet}
                                                     holidayPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
                                                     holidayEmojiPaint.color=holidayPaint.color
-                                                    val holidayRowsNeeded=holidayLines.sumOf { if(it.contains(" · ")) 2 else 1 }
+                                                    val holidayRowsNeeded=holidayLines.fold(0) { total, label -> total + (if(label.contains(" · ")) 2 else 1) }
                                                     val holidayScale=if(holidayRowsNeeded>0) minOf(1f,8f/(holidayRowsNeeded*5.3f)) else 1f
                                                     c.save()
                                                     c.clipRect(x,y+0.5f,x+cw,y+15f)
