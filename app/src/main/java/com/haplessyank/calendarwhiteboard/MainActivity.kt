@@ -1,6 +1,7 @@
 package com.haplessyank.calendarwhiteboard
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
@@ -146,6 +147,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { MaterialTheme { Surface(Modifier.fillMaxSize(), color = Color.Black) { AppRoot() } } }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
     }
 }
 
@@ -383,8 +388,8 @@ private fun TimelineHome(
     var themeChoice by remember { mutableStateOf(appTheme) }
     var editTarget by remember { mutableStateOf<Timeline?>(null) }
     var name by remember { mutableStateOf("") }
-    var first by remember { mutableStateOf("2026-01") }
-    var last by remember { mutableStateOf("2026-12") }
+    var first by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("2026-01")) }
+    var last by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("2026-12")) }
     var wholeYear by remember { mutableStateOf(false) }
     var yearInput by remember { mutableStateOf("2026") }
     var sortMode by remember { mutableStateOf(context.getSharedPreferences("calendar_home",Context.MODE_PRIVATE).getString("timeline_sort","manual") ?: "manual") }
