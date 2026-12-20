@@ -264,7 +264,7 @@ internal fun DayCellEditor(
                             Column(
                                 Modifier.width(cellWidth).aspectRatio(44f / 38f)
                                     .border(1.dp, Color(0xFF9AA1A8), RoundedCornerShape(8.dp))
-                                    .clip(RoundedCornerShape(8.dp)).background(if (dayBackgroundColor != 0) Color(dayBackgroundColor) else if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 1.2f).dp, top = (unit * 1.2f).dp, end = (unit * 1.2f).dp, bottom = (unit * 3.2f).dp)
+                                    .clip(RoundedCornerShape(8.dp)).background(if (dayBackgroundColor != 0) Color(dayBackgroundColor) else if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 2f).dp, top = (unit * 1.2f).dp, end = (unit * 2f).dp, bottom = (unit * 0.35f).dp)
                             ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val shapeLuminance = 0.299 * android.graphics.Color.red(dateShapeColor) +
@@ -356,9 +356,9 @@ internal fun DayCellEditor(
                                 }
                             }
                             Spacer(Modifier.height((unit * 2.5f).dp))
-                            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 1.5f).dp)) {
+                            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 2f).dp)) {
                                 Column(
-                                    Modifier.weight(0.40f).fillMaxHeight(),
+                                    Modifier.weight(0.42f).fillMaxHeight(),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     if (photos.isNotEmpty()) {
@@ -379,7 +379,7 @@ internal fun DayCellEditor(
                                         }
                                     }
                                 }
-                                BoxWithConstraints(Modifier.weight(0.60f).fillMaxHeight()) {
+                                BoxWithConstraints(Modifier.weight(0.58f).fillMaxHeight()) {
                                     val density = LocalDensity.current
                                     val maxTextWidth = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
                                     val maxTextHeight = with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
@@ -443,9 +443,9 @@ internal fun DayCellEditor(
                             Spacer(Modifier.height((unit * 1.2f).dp))
                             if (eventTitles.isNotEmpty()) {
                                 eventTitles.asReversed().forEach { (title, color) ->
-                                    Box(Modifier.fillMaxWidth().height((unit * 4.5f).dp), contentAlignment = Alignment.BottomCenter) {
-                                        Box(Modifier.fillMaxWidth().height((unit * 0.6f).dp).background(Color(color)))
-                                        Text(title, Modifier.align(Alignment.BottomCenter).offset(y = -(unit * 0.6f).dp) .background(if (darkMode) Color(0xFF55585D) else Color.White).padding(horizontal = 5.dp), color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 3.4f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false)
+                                    Box(Modifier.fillMaxWidth().height((unit * 4.65f).dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.fillMaxWidth().height((unit * 4.5f).dp).background(Color(color), RoundedCornerShape(50)))
+                                        Text(title, color = Color.White, fontSize = (unit * 3.4f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
                                     }
                                 }
                             }
