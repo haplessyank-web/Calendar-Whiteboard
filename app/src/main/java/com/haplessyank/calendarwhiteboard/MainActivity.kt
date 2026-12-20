@@ -297,6 +297,9 @@ private fun TimelineHome(
     var importErrorCount by remember { mutableIntStateOf(0) }
     var importReport by remember { mutableStateOf(listOf<String>()) }
     var importAllRemaining by remember { mutableStateOf(false) }
+    var importOriginalTimelines by remember { mutableStateOf(timelines) }
+    var importedThisBatch by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showCancelImportPrompt by remember { mutableStateOf(false) }
     var backupNotice by remember { mutableStateOf<String?>(null) }
     var showBackupNotice by remember { mutableStateOf(false) }
 
@@ -313,6 +316,8 @@ private fun TimelineHome(
                     pendingBackup = bundle
                     pendingImportIndex = 0
                     importWorkingTimelines = timelines
+                    importOriginalTimelines = timelines
+                    importedThisBatch = emptyList()
                     importedCount = 0
                     skippedCount = 0
                     importErrorCount = 0
