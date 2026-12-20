@@ -445,7 +445,7 @@ internal fun DayCellEditor(
                                 eventTitles.asReversed().forEach { (title, color) ->
                                     Box(Modifier.fillMaxWidth().height((unit * 4.5f).dp), contentAlignment = Alignment.BottomCenter) {
                                         Box(Modifier.fillMaxWidth().height((unit * 0.6f).dp).background(Color(color)))
-                                        Text(title, Modifier.align(Alignment.BottomCenter).offset(y = -(unit * 0.6f).dp) .background(if (darkMode) Color(0xFF55585D) else Color.White).padding(horizontal = 5.dp), color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 2.8f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false)
+                                        Text(title, Modifier.align(Alignment.BottomCenter).offset(y = -(unit * 0.6f).dp) .background(if (darkMode) Color(0xFF55585D) else Color.White).padding(horizontal = 5.dp), color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 3.4f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
