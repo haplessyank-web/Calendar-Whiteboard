@@ -327,7 +327,7 @@ internal fun DayCellEditor(
                                 }
                                 Spacer(Modifier.width((unit * 0.5f).dp))
                                 Column(Modifier.weight(1f)) {
-                                    holidayLabels.forEach { label ->
+                                    holidayLabels.filterNot { it in disabledHolidays }.forEach { label ->
                                         if (label.contains(" · ")) {
                                             val parts = label.split(" · ", limit = 2)
                                             val first = parts[0].trim()
