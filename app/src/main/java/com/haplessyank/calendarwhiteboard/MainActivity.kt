@@ -1218,7 +1218,7 @@ private fun CalendarWorkspace(
                                                     if(shapeRaw!=null) runCatching {
                                                         val so=JSONObject(shapeRaw);val sh=so.optString("shape","none");val fill=so.optBoolean("fill",false);val color=so.optInt("color",0xFFD63B35.toInt())
                                                         val sc=android.graphics.Paint(3).apply{this.color=color;style=if(fill)android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE;strokeWidth=1.5f}
-                                                        val baseRadius=when(sh){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f};val rr=if(slot%7==0)maxOf(baseRadius,13.5f)else baseRadius
+                                                        val rr=when(sh){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f}
                                                         when(sh) {
                                                             "circle"->c.drawCircle(cx,cy,rr,sc)
                                                             "square"->c.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,sc)
@@ -1236,6 +1236,11 @@ private fun CalendarWorkspace(
                                                     val holidayLines=holidayCache[date].orEmpty().filterNot{it in disabledHolidaySet}
                                                     holidayPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
                                                     holidayEmojiPaint.color=holidayPaint.color
+                                                    val holidayRowsNeeded=holidayLines.sumOf { if(it.contains(" · ")) 2 else 1 }
+                                                    val holidayScale=if(holidayRowsNeeded>0) minOf(1f,8f/(holidayRowsNeeded*5.3f)) else 1f
+                                                    c.save()
+                                                    c.clipRect(x,y+0.5f,x+cw,y+15f)
+                                                    c.scale(holidayScale,holidayScale,x,y+7f)
                                                     var holidayRow=0
                                                     holidayLines.forEach { label ->
                                                         // All holiday and seasonal labels share one anchor immediately
@@ -1290,7 +1295,7 @@ private fun CalendarWorkspace(
                                                             holidayRow++
                                                         }
                                                     }
-                                                    val holidayHeight=if(holidayRow==0)0f else holidayRow*5.3f
+                                                    c.restore()
                                                     val entries=noteContent[date].orEmpty().firstOrNull().orEmpty()
                                                     val activeCount=events.count{date>=it.start&&date<=it.end}
                                                     val es=4.5f/renderScale.coerceAtLeast(1f).pow(.35f)
@@ -1303,7 +1308,7 @@ private fun CalendarWorkspace(
                                                     // Photos occupy a fixed zone below the date/holiday header.
                                                     // The photo is drawn after the decoration, so a large sticker
                                                     // never steals height from the thumbnail.
-                                                    val contentTop=y+maxOf(13f,holidayHeight+4f)
+                                                    val contentTop=y+16f
                                                     val contentBottom=y+diaryBottom
                                                     val photoBox=android.graphics.RectF(x+2f,contentTop,x+18f,contentBottom)
                                                     val bitmap=photoBitmaps[date]
@@ -1452,8 +1457,7 @@ private fun CalendarWorkspace(
                                     val kind=obj.optString("shape","none")
                                     val color=obj.optInt("color",0xFFD63B35.toInt())
                                     val filled=obj.optBoolean("fill",false)
-                                    val baseRadius=when(kind){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f}
-                                     val radius=maxOf(baseRadius,13.5f)
+                                    val radius=when(kind){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f}
                                     val paint=android.graphics.Paint(3).apply {
                                         this.color=color
                                         style=if(filled)android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE
