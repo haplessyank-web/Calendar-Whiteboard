@@ -268,7 +268,7 @@ internal fun DayCellEditor(
                                     .clip(RoundedCornerShape(8.dp)).background(if (dayBackgroundColor != 0) Color(dayBackgroundColor) else if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 2f).dp, top = 0.dp, end = (unit * 2f).dp, bottom = (unit * 0.35f).dp)
                             ) {
                             val visibleHolidayLabels = holidayLabels.filterNot { it in disabledHolidays }
-                            val holidayRowsNeeded = visibleHolidayLabels.sumOf { if (it.contains(" · ")) 2 else 1 }
+                            val holidayRowsNeeded = visibleHolidayLabels.fold(0) { total, label -> total + (if (label.contains(" · ")) 2 else 1) }
                             val holidayFit = if (holidayRowsNeeded > 2) (2f / holidayRowsNeeded).coerceAtLeast(0.2f) else 1f
                             Row(Modifier.fillMaxWidth().height((unit * 16f).dp).clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
                                 val shapeLuminance = 0.299 * android.graphics.Color.red(dateShapeColor) +
