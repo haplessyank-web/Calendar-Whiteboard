@@ -48,6 +48,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -76,6 +78,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,6 +97,15 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
 import java.util.UUID
+
+
+@Composable
+private fun keyboardDialogMaxContentHeight(): androidx.compose.ui.unit.Dp {
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val density = LocalDensity.current
+    val keyboardHeight = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+    return (screenHeight - keyboardHeight - 144.dp).coerceAtLeast(120.dp)
+}
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
 
@@ -569,7 +581,7 @@ private fun TimelineHome(
         showSortWarning=false;pendingSortMode=null
     }){Text("Switch sort")}},dismissButton={TextButton(onClick={showSortWarning=false;pendingSortMode=null}){Text("Keep manual order")}})
     if(showCreate) AlertDialog(onDismissRequest={showCreate=false},properties=DialogProperties(usePlatformDefaultWidth=false),title={Text("Create New Timeline")},text={
-        Column(Modifier.fillMaxWidth(0.94f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.fillMaxWidth(0.94f).heightIn(max=keyboardDialogMaxContentHeight()).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)) {
             OutlinedTextField(name,{name=it},label={Text("Timeline name")},singleLine=true)
             Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=wholeYear,onCheckedChange={wholeYear=it});Text("Create whole year")}
             if(wholeYear) OutlinedTextField(yearInput,{yearInput=it.filter{ch->ch.isDigit()}.take(4)},label={Text("Year (YYYY)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
@@ -602,7 +614,7 @@ private fun TimelineHome(
     if(showCreateLimitWarning) AlertDialog(onDismissRequest={showCreateLimitWarning=false},title={Text("Timeline too long")},text={Text("A timeline can contain no more than 24 months. Shorten the date range before creating it.")},confirmButton={TextButton(onClick={showCreateLimitWarning=false}){Text("OK")}})
     if(showCreateValidation) AlertDialog(onDismissRequest={showCreateValidation=false},title={Text("Check required information")},text={Text(error)},confirmButton={TextButton(onClick={showCreateValidation=false}){Text("OK")}})
     if(editTarget!=null) AlertDialog(onDismissRequest={editTarget=null},properties=DialogProperties(usePlatformDefaultWidth=false),title={Text("Edit Timeline")},text={
-        Column(Modifier.fillMaxWidth(0.94f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(0.94f).heightIn(max=keyboardDialogMaxContentHeight()).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(editName,{editName=it},label={Text("Timeline title")},singleLine=true,modifier=Modifier.fillMaxWidth().focusRequester(editTitleFocusRequester))
             Text(formatCreated(editTarget?.createdAt),fontSize=12.sp,color=Color.Gray)
             Text(formatEdited(editTarget?.lastEdited ?: 0L),fontSize=12.sp,color=Color.Gray)
@@ -1027,6 +1039,28 @@ private fun CalendarWorkspace(
                     val borderX=44f;val topBorderY=110f;val bottomBorderY=38f
                     next=Offset(if((sw+2f*borderX)*s<=vw)(vw-(sw+2f*borderX)*s)/2f-(left-borderX)*s else next.x.coerceIn(vw-(left+sw+borderX)*s,-(left-borderX)*s),if((sh+topBorderY+bottomBorderY)*s<=vh)(vh-(sh+topBorderY+bottomBorderY)*s)/2f-(top-topBorderY)*s else next.y.coerceIn(vh-(top+sh+bottomBorderY)*s,-(top-topBorderY)*s))
                     offset=next;scale=s
+                }
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var multiplePointers = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.changes.count { it.pressed } >= 2) {
+                            multiplePointers = true
+                            event.changes.forEach { it.consume() }
+                            while (event.changes.any { it.pressed }) {
+                                val nextEvent = awaitPointerEvent()
+                                nextEvent.changes.forEach { it.consume() }
+                            }
+                            break
+                        }
+                        if (event.changes.none { it.pressed }) break
+                    }
+                    // A two-finger contact consumes the gesture until every finger is lifted.
+                    // Single-finger gestures are left untouched for the tap/long-press detector.
+                    if (multiplePointers) Unit
                 }
             }
             .pointerInput(scale,offset,columns,selectedDate,events){
@@ -1482,7 +1516,7 @@ private fun CalendarWorkspace(
         }
     }
 
-    if(showTitleOptions) AlertDialog(onDismissRequest={showTitleOptions=false},properties=DialogProperties(usePlatformDefaultWidth=false),title={Text("Timeline title")},text={Column(Modifier.fillMaxWidth(0.94f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    if(showTitleOptions) AlertDialog(onDismissRequest={showTitleOptions=false},properties=DialogProperties(usePlatformDefaultWidth=false),title={Text("Timeline title")},text={Column(Modifier.fillMaxWidth(0.94f).heightIn(max=keyboardDialogMaxContentHeight()).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
         OutlinedTextField(renameDraft,{renameDraft=it},label={Text("Timeline name")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Text("Title font size")
         Box{OutlinedButton(onClick={titleSizeMenu=true}){Text(when(titleSize){30f->"Small (current)";34f->"Medium";38f->"Large";44f->"Extra large";else->"Largest"})};DropdownMenu(expanded=titleSizeMenu,onDismissRequest={titleSizeMenu=false}){listOf(30f,34f,38f,44f,50f).forEachIndexed{i,v->DropdownMenuItem(text={Text(listOf("Small (current)","Medium","Large","Extra large","Largest")[i])},onClick={titleSize=v;titleSizeMenu=false})}}}
@@ -1502,7 +1536,7 @@ private fun CalendarWorkspace(
         properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Row(verticalAlignment=Alignment.CenterVertically){Text("Calendar Settings",fontWeight=FontWeight.SemiBold);Spacer(Modifier.weight(1f));Button(onClick={val n=cfgCols.toIntOrNull();if(n!=null&&n in 1..6){onThemeChange(themeChoice);if(n!=columns){columns=n;prefs.edit().putInt("months_per_row",n).commit();onColumnsChanged(n);offset=Offset.Zero;scale=1f};saveNow();context.findActivity()?.finish()}},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB3261E),contentColor=Color.White),contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){Text("Save and exit app",fontSize=11.sp,maxLines=1)}} },
         text = {
-            Column(Modifier.fillMaxWidth(0.94f),verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.fillMaxWidth(0.94f).heightIn(max=keyboardDialogMaxContentHeight()).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("App theme")
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=themeChoice=="light",onClick={themeChoice="light"},label={Text(if(themeChoice=="light")"✓ Light" else "Light")},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF1565C0),selectedLabelColor=Color.White));FilterChip(selected=themeChoice=="dark",onClick={themeChoice="dark"},label={Text(if(themeChoice=="dark")"✓ Dark" else "Dark")},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF1565C0),selectedLabelColor=Color.White))}
                 Divider()
@@ -1557,7 +1591,7 @@ private fun CalendarWorkspace(
     )
 
     if(showEvent)AlertDialog(onDismissRequest={showEvent=false;editingEventId=null},properties=DialogProperties(usePlatformDefaultWidth=false),title={Text(if(editingEventId==null)"Create event" else "Edit event")},text={
-        Column(Modifier.fillMaxWidth(0.94f),verticalArrangement=Arrangement.spacedBy(7.dp)){
+        Column(Modifier.fillMaxWidth(0.94f).heightIn(max=keyboardDialogMaxContentHeight()).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
             OutlinedTextField(eventName,{eventName=it},label={Text("Event title")},singleLine=true)
             OutlinedTextField(eventStartField,{v->eventStartField=dateFieldChange(v);eventStart=formatDateDigits(eventStartField.text)},label={Text("Start date (YYYY-MM-DD)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),visualTransformation=dateInputTransformation)
             OutlinedTextField(eventEndField,{v->eventEndField=dateFieldChange(v);eventEnd=formatDateDigits(eventEndField.text)},label={Text("End date (YYYY-MM-DD)")},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),visualTransformation=dateInputTransformation)
