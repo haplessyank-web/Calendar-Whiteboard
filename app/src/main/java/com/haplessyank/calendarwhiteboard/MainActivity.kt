@@ -96,6 +96,31 @@ import kotlin.math.roundToInt
 import java.util.UUID
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
+
+private fun orderedEventsForDay(events: List<Event>, date: LocalDate): List<Event> {
+    val active = events.filter { date >= it.start && date <= it.end }
+    if (active.size != 3) return active.sortedBy { it.id }
+
+    // With three simultaneous events: earliest start is the middle lane,
+    // latest end is the bottom lane, and the remaining event is at the top.
+    val earliest = active.minWithOrNull(compareBy<Event> { it.start }.thenBy { it.id })!!
+    val latest = active.maxWithOrNull(compareBy<Event> { it.end }.thenByDescending { it.id })!!
+    if (earliest.id == latest.id) {
+        return active.sortedWith(compareBy<Event> { it.end }.thenBy { it.start }.thenBy { it.id })
+    }
+    val top = active.first { it.id != earliest.id && it.id != latest.id }
+    return listOf(top, earliest, latest)
+}
+
+private fun firstEventCapacityViolation(events: List<Event>, start: LocalDate, end: LocalDate, editingId: Long?): LocalDate? {
+    var date = start
+    while (!date.isAfter(end)) {
+        val count = events.count { it.id != editingId && date >= it.start && date <= it.end }
+        if (count >= 3) return date
+        date = date.plusDays(1)
+    }
+    return null
+}
 private data class MonthPictureKey(val month: YearMonth, val contentLevel: Int)
 private data class MonthTileKey(val month: YearMonth, val lod: Int, val x: Int, val y: Int)
 
@@ -1019,7 +1044,13 @@ private fun CalendarWorkspace(
                                 selectedDateText=date.toString();selectedMonthText=null
                                 renderRevision++
                                 val dayPhotos=photoContent[date].orEmpty()
-                                if(x%cw<12f&&gy%ch>=20f&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
+                                val tapCellY=gy%ch
+                                val tapEventCount=events.count{date>=it.start&&date<=it.end}
+                                val tapScale=when{scale<1.25f->1f;scale<2.4f->2f;scale<3f->3f;scale<=4f->4f;scale<=8f->8f;scale<=16f->16f;scale<=32f->32f;else->48f}
+                                val tapStroke=4.5f/tapScale.pow(.35f)
+                                val tapGap=tapStroke+0.45f/tapScale.pow(.15f)
+                                val photoBottom=ch-tapStroke/2f-0.35f-(tapEventCount-1).coerceAtLeast(0)*tapGap-tapStroke-0.8f
+                                if(x%cw in 2f..18f&&tapCellY>=13f&&tapCellY<photoBottom&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
                             }
                         }
                     }
@@ -1033,13 +1064,13 @@ private fun CalendarWorkspace(
                         val day=floor(gy/ch).toInt()*7+floor(x/cw).toInt()-(month.atDay(1).dayOfWeek.value%7)+1
                         if(x>=0&&x<mw&&gy>=0&&gy<ch*6&&day in 1..month.lengthOfMonth()){
                             val date=month.atDay(day)
-                            val activeEvents=events.filter{date>=it.start&&date<=it.end}.sortedBy{it.id}
+                            val activeEvents=orderedEventsForDay(events,date)
                             val eventRenderScale=when { scale<1.25f->1f; scale<2.4f->2f; scale<3f->3f; scale<=4f->4f; scale<=8f->8f; scale<=16f->16f; scale<=32f->32f; else->48f }
-                            val eventStroke=6f/eventRenderScale.coerceAtLeast(1f).pow(.35f)
-                            val eventLaneGap=maxOf(eventStroke*1.55f,5f/eventRenderScale.coerceAtLeast(1f).pow(.15f))
+                            val eventStroke=4.5f/eventRenderScale.coerceAtLeast(1f).pow(.35f)
+                            val eventLaneGap=eventStroke+0.45f/eventRenderScale.coerceAtLeast(1f).pow(.15f)
                             val eventDaySlot=(month.atDay(1).dayOfWeek.value%7)+day-1
                             val eventCellY=34f+(eventDaySlot/7)*ch
-                            val hitLane=activeEvents.mapIndexed{lane,event->lane to (eventCellY+ch-3.2f-lane*eventLaneGap)}
+                            val hitLane=activeEvents.mapIndexed{lane,event->lane to (eventCellY+ch-eventStroke/2f-0.35f-lane*eventLaneGap)}
                                 .minByOrNull{ kotlin.math.abs(y-it.second) }
                             val matchedEvent=hitLane?.takeIf{ kotlin.math.abs(y-it.second)<=maxOf(eventStroke*1.7f,3.5f) }?.let{activeEvents.getOrNull(it.first)}
                             if(matchedEvent!=null){
@@ -1213,9 +1244,9 @@ private fun CalendarWorkspace(
                                                     val holidayHeight=if(holidayRow==0)0f else holidayRow*5.3f
                                                     val entries=noteContent[date].orEmpty().firstOrNull().orEmpty()
                                                     val activeCount=events.count{date>=it.start&&date<=it.end}
-                                                    val es=6f/renderScale.coerceAtLeast(1f).pow(.35f)
-                                                    val eg=maxOf(es*1.55f,5f/renderScale.coerceAtLeast(1f).pow(.15f))
-                                                    val diaryBottom=(ch-3.2f-activeCount*eg-es*.2f).coerceAtLeast(17f)
+                                                    val es=4.5f/renderScale.coerceAtLeast(1f).pow(.35f)
+                                                    val eg=es+0.45f/renderScale.coerceAtLeast(1f).pow(.15f)
+                                                    val diaryBottom=(ch-es/2f-0.35f-(activeCount-1).coerceAtLeast(0)*eg-es-0.8f).coerceAtLeast(17f)
                                                     // Keep the photo immediately below the date/holiday header and
                                                     // extend it to the event-lane boundary. Date decorations reserve
                                                     // the space they actually occupy, rather than forcing every photo
@@ -1282,11 +1313,11 @@ private fun CalendarWorkspace(
                                                     val slot = off + d - 1
                                                     val x = l + (slot % 7) * cw
                                                     val y = t + 34 + (slot / 7) * ch
-                                                    val activeEvents = events.filter { date >= it.start && date <= it.end }.sortedBy { it.id }
-                                                    val stroke=6.0f/renderScale.coerceAtLeast(1f).pow(0.35f)
-                                                    val laneGap=maxOf(stroke*1.55f,5.0f/renderScale.coerceAtLeast(1f).pow(0.15f))
+                                                    val activeEvents = orderedEventsForDay(events,date)
+                                                    val stroke=4.5f/renderScale.coerceAtLeast(1f).pow(0.35f)
+                                                    val laneGap=stroke+0.45f/renderScale.coerceAtLeast(1f).pow(0.15f)
                                                     activeEvents.forEachIndexed { lane, event ->
-                                                        val yy = y + ch - 3.2f - lane * laneGap
+                                                        val yy = y + ch - stroke/2f - 0.35f - lane * laneGap
                                                         eventPaint.color = event.color; eventPaint.strokeWidth = stroke
                                                         c.drawLine(x, yy, x + cw, yy, eventPaint)
                                                         val firstVisibleDate=maxOf(event.start,m.atDay(1))
@@ -1314,9 +1345,9 @@ private fun CalendarWorkspace(
                                                 val monthOff=m.atDay(1).dayOfWeek.value%7
                                                 for(day in 1..m.lengthOfMonth()) {
                                                     val date=m.atDay(day);val slot=monthOff+day-1;val x=l+(slot%7)*cw;val y=t+34+(slot/7)*ch
-                                                    val activeEvents=events.filter{date>=it.start&&date<=it.end}.sortedBy{it.id}
-                                                    val stroke=6f/renderScale.coerceAtLeast(1f).pow(.35f);val laneGap=maxOf(stroke*1.55f,5f/renderScale.coerceAtLeast(1f).pow(.15f))
-                                                    activeEvents.forEachIndexed{lane,event->if(event.title.isNotBlank()&&date==maxOf(event.start,m.atDay(1))){val weekEnd=date.plusDays((6-slot%7).toLong());val end=minOf(event.end,m.atEndOfMonth(),weekEnd);val days=(end.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1);val width=(days*cw-4f).coerceAtLeast(5f);eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER;eventTitlePaint.color=android.graphics.Color.WHITE;var size=3.4f;eventTitlePaint.textSize=size;while(size>2.2f&&eventTitlePaint.measureText(event.title)>width-2f){size-=.2f;eventTitlePaint.textSize=size};val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(width-2f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString();val yy=y+ch-3.2f-lane*laneGap;c.drawText(label,x+days*cw/2f,yy+size*.34f,eventTitlePaint)}}
+                                                    val activeEvents=orderedEventsForDay(events,date)
+                                                    val stroke=4.5f/renderScale.coerceAtLeast(1f).pow(.35f);val laneGap=stroke+0.45f/renderScale.coerceAtLeast(1f).pow(.15f)
+                                                    activeEvents.forEachIndexed{lane,event->if(event.title.isNotBlank()&&date==maxOf(event.start,m.atDay(1))){val weekEnd=date.plusDays((6-slot%7).toLong());val end=minOf(event.end,m.atEndOfMonth(),weekEnd);val days=(end.toEpochDay()-date.toEpochDay()+1).toInt().coerceAtLeast(1);val width=(days*cw-4f).coerceAtLeast(5f);eventTitlePaint.textAlign=android.graphics.Paint.Align.CENTER;eventTitlePaint.color=android.graphics.Color.WHITE;var size=3.4f;eventTitlePaint.textSize=size;while(size>2.2f&&eventTitlePaint.measureText(event.title)>width-2f){size-=.2f;eventTitlePaint.textSize=size};val label=android.text.TextUtils.ellipsize(event.title,android.text.TextPaint(eventTitlePaint),(width-2f).coerceAtLeast(2f),android.text.TextUtils.TruncateAt.END).toString();val yy=y+ch-stroke/2f-0.35f-lane*laneGap;c.drawText(label,x+days*cw/2f,yy+size*.34f,eventTitlePaint)}}
                                                 }
                                             }
                             
@@ -1542,6 +1573,10 @@ private fun CalendarWorkspace(
             b == null -> "End date is invalid. Enter a valid date using YYYY-MM-DD."
             b.isBefore(a) -> "End date must be the same as or later than the start date."
             else -> ""
+        }
+        if(eventValidationMessage.isBlank()) {
+            val violation=firstEventCapacityViolation(events,a!!,b!!,editingEventId)
+            if(violation!=null) eventValidationMessage="This event would create more than three events on ${violation.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))}. Please change the date range."
         }
         if(eventValidationMessage.isNotBlank()) showEventValidation=true else {
             val startDate=a!!
