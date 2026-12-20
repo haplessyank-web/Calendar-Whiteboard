@@ -359,7 +359,7 @@ internal fun DayCellEditor(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height((unit * 0.3f).dp))
+                            // Match the calendar's fixed photo-zone top boundary: immediately after the 16-unit header.
                             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 2f).dp)) {
                                 Column(
                                     Modifier.weight(0.40f).fillMaxHeight(),
