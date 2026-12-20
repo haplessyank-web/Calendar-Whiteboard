@@ -613,24 +613,54 @@ private fun TimelineHome(
         confirmButton = {}
     )
 
-    if(showOverwritePrompt) AlertDialog(
-        onDismissRequest={showCancelImportPrompt=true},
-        title={Text("Imported timeline already exists")},
-        text={Text("A timeline with the required “(B)” copy title already exists. To prevent duplicate timeline names, this timeline cannot be imported again. Choose Skip this timeline, or tap outside and confirm if you want to cancel the entire import and undo all copies made during this import.")},
-        confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick={showOverwritePrompt=false;importAllRemaining=true;pendingOverwrite=null;pendingOverwriteData=null}){Text("Import all")}
-            TextButton(onClick={
-                val name=pendingOverwriteData?.name ?: "Unknown timeline"
-                showOverwritePrompt=false
-                skippedCount++
-                importReport=importReport+"Skipped: $name — a timeline with the required “(B)” copy title already exists."
-                pendingImportIndex++
-                pendingOverwrite=null
-                pendingOverwriteData=null
-            }){Text("Skip this timeline")}
-        }},
-        dismissButton={TextButton(onClick={showCancelImportPrompt=true}){Text("Cancel import")}}
-    )
+    if(showOverwritePrompt) {
+        val candidate=pendingOverwriteData
+        val copyAlreadyExists=candidate!=null && importWorkingTimelines.any { it.name.equals("${candidate.name} (B)",ignoreCase=true) }
+        AlertDialog(
+            onDismissRequest={showCancelImportPrompt=true},
+            title={Text("Imported timeline already exists")},
+            text={Text(if(copyAlreadyExists) "The required copy title “${candidate?.name} (B)” is already in use. Importing another timeline with that title would create a duplicate, so this one must be skipped." else "A timeline named “${candidate?.name}” already exists. You can import a separate copy named “${candidate?.name} (B)” or skip this timeline.")},
+            confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick={showOverwritePrompt=false;importAllRemaining=true;pendingOverwrite=null;pendingOverwriteData=null}){Text("Import all")}
+                if(!copyAlreadyExists) TextButton(onClick={
+                    val item=pendingOverwriteData
+                    showOverwritePrompt=false
+                    if(item!=null){
+                        importingBackup=true
+                        backupScope.launch {
+                            try {
+                                val newId=uniqueTimelineId(importWorkingTimelines)
+                                val installed=withContext(Dispatchers.IO){TimelineBackup.install(context,item,newId,"${item.name} (B)")}
+                                val importedNow=System.currentTimeMillis()
+                                val newTimeline=Timeline(installed.id,installed.name,installed.first,installed.last,installed.columns,installed.color,installed.lastEdited,installed.createdAt,importedNow)
+                                onImportTimeline(newTimeline,null)
+                                importWorkingTimelines=importWorkingTimelines+newTimeline
+                                importedThisBatch=importedThisBatch+newTimeline.id
+                                importedCount++
+                            } catch(error:Exception) {
+                                importErrorCount++
+                                importReport=importReport+"Failed: ${item.name} — ${error.message ?: "Unknown installation error."}"
+                            } finally {
+                                pendingImportIndex++
+                                pendingOverwrite=null
+                                pendingOverwriteData=null
+                                importingBackup=false
+                            }
+                        }
+                    }
+                }){Text("Import as copy")}
+                TextButton(onClick={
+                    val name=pendingOverwriteData?.name ?: "Unknown timeline"
+                    showOverwritePrompt=false
+                    skippedCount++
+                    importReport=importReport+"Skipped: $name — a duplicate title or “(B)” copy already exists."
+                    pendingImportIndex++
+                    pendingOverwrite=null
+                    pendingOverwriteData=null
+                }){Text("Skip this timeline")}
+            }}
+        )
+    }
 
     if(showCancelImportPrompt) AlertDialog(
         onDismissRequest={showCancelImportPrompt=false},
