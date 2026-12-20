@@ -134,14 +134,6 @@ private fun uniqueTimelineId(existing: List<Timeline>): String {
     while (candidate.toString() in used) candidate++
     return candidate.toString()
 }
-private fun uniqueImportedTimelineName(base: String, existing: List<Timeline>): String {
-    val names = existing.map { it.name }.toHashSet()
-    if (base !in names) return base
-    val root = base.removeSuffix(" (B)")
-    var suffix = 2
-    while ("$root (B$suffix)" in names || "$base $suffix" in names) suffix++
-    return "$root (B$suffix)"
-}
 private fun randomTimelineColor(): Int = listOf(0xFF2878B8.toInt(),0xFF27845A.toInt(),0xFFB96B27.toInt(),0xFFB94350.toInt(),0xFF454B57.toInt(),0xFFE05A5A.toInt(),0xFFFF8A65.toInt(),0xFF8BC34A.toInt(),0xFF4DB6AC.toInt(),0xFF4FC3F7.toInt(),0xFF7986CB.toInt(),0xFFBA68C8.toInt(),0xFFF48FB1.toInt(),0xFF4D718A.toInt()).random()
 
 // Combined Group 1 final corrections and Group 2 validation/rotation test build.
