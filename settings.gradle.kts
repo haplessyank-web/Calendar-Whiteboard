@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CalendarWhiteboard"
+rootProject.name = "Virtual Calendar Diary 2"
 include(":app")

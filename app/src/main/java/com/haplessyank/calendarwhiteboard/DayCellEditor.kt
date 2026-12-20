@@ -3,7 +3,6 @@ package com.haplessyank.calendarwhiteboard
 import kotlin.math.roundToInt
 import kotlin.math.cos
 import kotlin.math.sin
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,11 +25,18 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -83,10 +89,14 @@ internal fun DayCellEditor(
     dateShape: String,
     dateShapeColor: Int,
     dateShapeFill: Boolean,
+    dayBackgroundColor: Int,
+    disabledHolidayLabels: List<String>,
+    onSaveDisabledHolidays: (List<String>) -> Unit,
     onEditDateShape: () -> Unit,
     onClose: () -> Unit
 ) {
     var diary by rememberSaveable(timelineId, date.toString()) { mutableStateOf(diaryText) }
+    var disabledHolidays by remember(timelineId, date.toString()) { mutableStateOf(disabledHolidayLabels.toSet()) }
     var diarySelection by remember(timelineId, date.toString()) { mutableStateOf(TextRange(diaryText.length)) }
     var photos by rememberSaveable(
         timelineId, date.toString(),
@@ -95,6 +105,9 @@ internal fun DayCellEditor(
     var showGallery by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var showPhotoFullscreen by remember { mutableStateOf(false) }
     var showPhotoLimitNotice by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
+    var photoImportError by remember { mutableStateOf(false) }
+    var photoSaveError by remember { mutableStateOf<String?>(null) }
+    var importingPhotos by remember { mutableStateOf(false) }
     var selectedPhoto by rememberSaveable(timelineId, date.toString()) { mutableIntStateOf(0) }
     var unlocked by rememberSaveable(timelineId, date.toString()) { mutableStateOf(false) }
     var deleteIndex by rememberSaveable(timelineId, date.toString()) { mutableIntStateOf(-1) }
@@ -110,6 +123,7 @@ internal fun DayCellEditor(
     val editorScale by animateFloatAsState(if (editorEntered) 1f else 0.82f, animationSpec = tween(220), label = "day-cell-zoom")
     LaunchedEffect(Unit) { editorEntered = true }
     val context = LocalContext.current
+    val importScope = rememberCoroutineScope()
     val diaryFocusRequester = remember { FocusRequester() }
     LaunchedEffect(diaryEditing) {
         if (diaryEditing) {
@@ -134,31 +148,67 @@ internal fun DayCellEditor(
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
     ) { selected ->
-        if (selected.isNotEmpty()) {
-            val remaining = (10 - photos.size).coerceAtLeast(0)
-            val unique = selected.map { it.toString() }.distinct().filterNot { it in photos }
+        if (selected.isNotEmpty() && !importingPhotos) {
+            val currentPhotos = photos.toList()
+            val remaining = (10 - currentPhotos.size).coerceAtLeast(0)
+            val unique = selected.map { it.toString() }.distinct().filterNot { it in currentPhotos }
             val additions = unique.take(remaining)
-            additions.forEach { uri ->
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (unique.size > remaining) showPhotoLimitNotice = true
+            if (additions.isNotEmpty()) {
+                importingPhotos = true
+                importScope.launch {
+                    val copied = withContext(Dispatchers.IO) {
+                        additions.mapIndexedNotNull { offset, sourceText ->
+                            runCatching {
+                                val sourceUri = Uri.parse(sourceText)
+                                val directory = File(context.filesDir, "timeline_photos/$timelineId/$date")
+                                if (!directory.exists() && !directory.mkdirs()) error("Unable to create private photo storage.")
+                                val target = File(directory, "${UUID.randomUUID()}.img")
+                                try {
+                                    val source = context.contentResolver.openInputStream(sourceUri)
+                                        ?: error("Unable to open selected photo.")
+                                    source.use { input -> FileOutputStream(target).use { output -> input.copyTo(output); output.fd.sync() } }
+                                    if (!target.isFile || target.length() == 0L) error("Selected photo could not be copied.")
+                                    Uri.fromFile(target).toString()
+                                } catch (error: Exception) {
+                                    target.delete()
+                                    throw error
+                                }
+                            }.getOrNull()
+                        }
+                    }
+                    if (copied.isNotEmpty()) {
+                        photos = ArrayList((currentPhotos + copied).take(10))
+                        selectedPhoto = (photos.size - copied.size).coerceAtLeast(0)
+                        dirty = true
+                        photoDirty = true
+                    }
+                    if (copied.size != additions.size) photoImportError = true
+                    importingPhotos = false
                 }
             }
-            photos = ArrayList((photos + additions).take(10))
-            if (unique.size > remaining) showPhotoLimitNotice = true
-            if (photos.isNotEmpty()) selectedPhoto = selectedPhoto.coerceIn(0, photos.lastIndex)
-            if (additions.isNotEmpty()) { dirty = true; photoDirty = true }
         }
     }
 
     fun saveAndClose() {
-        onSaveDiary(diary)
-        onSavePhotos(photos)
-        dirty = false
-        photoDirty = false
-        onClose()
+        try {
+            // Save the ordered URI list before allowing cleanup of unreferenced files.
+            onSavePhotos(photos)
+            onSaveDiary(diary)
+            onSaveDisabledHolidays(disabledHolidays.toList())
+            dirty = false
+            photoDirty = false
+            photoSaveError = null
+            onClose()
+        } catch (error: Exception) {
+            photoSaveError = error.message ?: "The photo list could not be saved. Copied photos were left in place."
+        }
     }
     fun requestClose() {
-        if (dirty) showUnsavedPrompt = true else onClose()
+        // Do not dismiss the editor while selected photos are being copied privately.
+        if (importingPhotos) return
+        // Keep the day-editor Save / Discard / Cancel prompt for unsaved edits.
+        if (dirty || photoDirty) showUnsavedPrompt = true else onClose()
     }
 
     Dialog(
@@ -182,13 +232,31 @@ internal fun DayCellEditor(
                             Text(date.toString(), fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Color(0xFF202020))
                         }
                         if (!showGallery) {
-                            Button(onClick = { requestClose() }, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
+                            Button(onClick = { requestClose() }, enabled = !importingPhotos, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)) {
                                 Text("Finish editing day", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     if (!showGallery) {
+                        if (holidayLabels.isNotEmpty()) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
+                                Text("Disable holiday on this cell.", fontSize = 11.sp, color = if (darkMode) Color.LightGray else Color.DarkGray)
+                                holidayLabels.forEach { holiday ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Checkbox(
+                                            checked = holiday in disabledHolidays,
+                                            onCheckedChange = { checked ->
+                                                disabledHolidays = if (checked) disabledHolidays + holiday else disabledHolidays - holiday
+                                                dirty = true
+                                            },
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                        Text(holiday, fontSize = 11.sp, color = if (darkMode) Color.White else Color.DarkGray, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
                         // The preview preserves the day-cell's zones: date/holiday at top,
                         // photo column beside the diary, and event lanes at the bottom.
                         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -197,9 +265,12 @@ internal fun DayCellEditor(
                             Column(
                                 Modifier.width(cellWidth).aspectRatio(44f / 38f)
                                     .border(1.dp, Color(0xFF9AA1A8), RoundedCornerShape(8.dp))
-                                    .clip(RoundedCornerShape(8.dp)).background(if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 1.2f).dp, top = (unit * 1.2f).dp, end = (unit * 1.2f).dp, bottom = (unit * 3.2f).dp)
+                                    .clip(RoundedCornerShape(8.dp)).background(if (dayBackgroundColor != 0) Color(dayBackgroundColor) else if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 2f).dp, top = 0.dp, end = (unit * 2f).dp, bottom = (unit * 0.35f).dp)
                             ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            val visibleHolidayLabels = holidayLabels.filterNot { it in disabledHolidays }
+                            val holidayRowsNeeded = visibleHolidayLabels.fold(0) { total, label -> total + (if (label.contains(" · ")) 2 else 1) }
+                            val holidayFit = if (holidayRowsNeeded > 2) (2f / holidayRowsNeeded).coerceAtLeast(0.2f) else 1f
+                            Row(Modifier.fillMaxWidth().height((unit * 16f).dp).clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
                                 val shapeLuminance = 0.299 * android.graphics.Color.red(dateShapeColor) +
                                     0.587 * android.graphics.Color.green(dateShapeColor) +
                                     0.114 * android.graphics.Color.blue(dateShapeColor)
@@ -259,8 +330,8 @@ internal fun DayCellEditor(
                                     )
                                 }
                                 Spacer(Modifier.width((unit * 0.5f).dp))
-                                Column(Modifier.weight(1f)) {
-                                    holidayLabels.forEach { label ->
+                                Column(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                                    visibleHolidayLabels.forEach { label ->
                                         if (label.contains(" · ")) {
                                             val parts = label.split(" · ", limit = 2)
                                             val first = parts[0].trim()
@@ -269,29 +340,29 @@ internal fun DayCellEditor(
                                             val fitted = (15f / (words.length.coerceAtLeast(1) * 0.58f * 3.5f)).coerceIn(0.18f, 1f)
                                             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(emoji, fontSize = (unit * 4.7f).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
-                                                    Text(words, fontSize = (unit * 3.5f * fitted).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
+                                                    Text(emoji, fontSize = (unit * 4.7f * holidayFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
+                                                    Text(words, fontSize = (unit * 3.5f * fitted * holidayFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                                 }
                                                 val seasonText = parts.getOrElse(1) { "" }
                                                 val seasonFit = (15f / (seasonText.length.coerceAtLeast(1) * 0.58f * 3.2f)).coerceIn(0.18f, 1f)
-                                                Text(seasonText, fontSize = (unit * 3.2f * seasonFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
+                                                Text(seasonText, fontSize = (unit * 3.2f * seasonFit * holidayFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                             }
                                         } else {
                                             val emoji = label.substringBefore(" ")
                                             val words = label.substringAfter(" ", "")
                                             val fitted = (15f / (words.length.coerceAtLeast(1) * 0.58f * 3.7f)).coerceIn(0.25f, 1f)
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(emoji, fontSize = (unit * 4.7f).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
-                                                Text(words, fontSize = (unit * 3.7f * fitted).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
+                                                Text(emoji, fontSize = (unit * 4.7f * holidayFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1)
+                                                Text(words, fontSize = (unit * 3.7f * fitted * holidayFit).sp, color = if (darkMode) Color.White else Color.Black, maxLines = 1, softWrap = false)
                                             }
                                         }
                                     }
                                 }
                             }
-                            Spacer(Modifier.height((unit * 2.5f).dp))
-                            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 1.5f).dp)) {
+                            Spacer(Modifier.height((unit * 0.3f).dp))
+                            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 2f).dp)) {
                                 Column(
-                                    Modifier.weight(0.40f).fillMaxHeight(),
+                                    Modifier.weight(0.42f).fillMaxHeight(),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     if (photos.isNotEmpty()) {
@@ -312,7 +383,7 @@ internal fun DayCellEditor(
                                         }
                                     }
                                 }
-                                BoxWithConstraints(Modifier.weight(0.60f).fillMaxHeight()) {
+                                BoxWithConstraints(Modifier.weight(0.58f).fillMaxHeight()) {
                                     val density = LocalDensity.current
                                     val maxTextWidth = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
                                     val maxTextHeight = with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
@@ -376,9 +447,9 @@ internal fun DayCellEditor(
                             Spacer(Modifier.height((unit * 1.2f).dp))
                             if (eventTitles.isNotEmpty()) {
                                 eventTitles.asReversed().forEach { (title, color) ->
-                                    Box(Modifier.fillMaxWidth().height((unit * 5f).dp), contentAlignment = Alignment.BottomCenter) {
-                                        Box(Modifier.fillMaxWidth().height((unit * 0.6f).dp).background(Color(color)))
-                                        Text(title, Modifier.align(Alignment.BottomCenter).offset(y = -(unit * 0.6f).dp) .background(if (darkMode) Color(0xFF55585D) else Color.White).padding(horizontal = 5.dp), color = if (darkMode) Color.White else Color(0xFF28323C), fontSize = (unit * 2.8f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false)
+                                    Box(Modifier.fillMaxWidth().height((unit * 4.65f).dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.fillMaxWidth().height((unit * 4.5f).dp).background(Color(color), RoundedCornerShape(50)))
+                                        Text(title, color = Color.White, fontSize = (unit * 3.4f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
                                     }
                                 }
                             }
@@ -386,8 +457,8 @@ internal fun DayCellEditor(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f), enabled = photos.size < 10) {
-                                Text("＋ Add photo")
+                            OutlinedButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f), enabled = photos.size < 10 && !importingPhotos) {
+                                Text(if (importingPhotos) "Copying…" else "＋ Add photo")
                             }
                             OutlinedButton(onClick = { showGallery = true }, modifier = Modifier.weight(1f), enabled = photos.isNotEmpty()) {
                                 Text("Gallery · ${photos.size}")
@@ -552,14 +623,32 @@ internal fun DayCellEditor(
         AlertDialog(
             onDismissRequest = { showUnsavedPrompt = false },
             title = { Text("Save day-cell changes?") },
-            text = { Text("Your diary or photo changes have not been saved.") },
+            text = { Text("Your diary, photo, or holiday changes have not been saved.") },
             confirmButton = { TextButton(onClick = { showUnsavedPrompt = false; saveAndClose() }) { Text("Save") } },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { showUnsavedPrompt = false; onClose() }) { Text("Discard") }
+                    TextButton(onClick = { showUnsavedPrompt = false; TimelineBackup.cleanupDatePhotos(context, timelineId, date.toString(), photoUris); onClose() }) { Text("Discard") }
                     TextButton(onClick = { showUnsavedPrompt = false }) { Text("Cancel") }
                 }
             }
+        )
+    }
+
+    if (photoSaveError != null) {
+        AlertDialog(
+            onDismissRequest = { photoSaveError = null },
+            title = { Text("Photos were not saved") },
+            text = { Text(photoSaveError ?: "The ordered photo list could not be saved. Copied photos were left in place.") },
+            confirmButton = { TextButton(onClick = { photoSaveError = null }) { Text("OK") } }
+        )
+    }
+
+    if (photoImportError) {
+        AlertDialog(
+            onDismissRequest = { photoImportError = false },
+            title = { Text("Some photos could not be copied") },
+            text = { Text("The photos that were copied successfully have been added. Try selecting the missing photos again.") },
+            confirmButton = { TextButton(onClick = { photoImportError = false }) { Text("OK") } }
         )
     }
 
