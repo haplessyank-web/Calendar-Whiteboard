@@ -1,22 +1,24 @@
-# Calendar Whiteboard
+# Virtual Calendar Diary
 
-A lightweight Android calendar-and-diary built as one continuous, pannable and zoomable calendar workspace.
+An offline Android calendar and diary built as one continuous, pannable and zoomable workspace.
 
 ## Project status
 
-The product requirements are recorded in [PROJECT_SPEC.md](PROJECT_SPEC.md). The first implementation milestone is the calendar foundation: month-grid layout, date-cell geometry, pan/zoom, and date selection.
+The bitmap-rendering version is the primary product and the active path toward version 1.0. The earlier pre-bitmap implementation is obsolete and retained only in Git history for reference; it is not the release baseline.
 
-## Development approach
+The app is in final development and device-testing. It is not yet version 1.0 and no public release has been made.
 
-- Android app, initially targeting the user's Android 13 tablet.
-- Keep rendering and storage lightweight.
-- Build and test through GitHub Actions so development does not require a desktop computer.
-- Do not treat unconfirmed ideas in the specification as requirements.
+## Development
+
+- Android application; currently tested on an Android 13 Lenovo tablet.
+- Designed to work offline.
+- Source changes are developed on the active development branch and promoted to main when ready.
+- GitHub Actions builds the debug APK. Workflow artifacts are for development/testing and expire automatically.
+
+## Release policy
+
+A public APK release will be created only after the project owner explicitly confirms that version 1.0 is finished. Until then, builds remain development artifacts and the repository remains private.
 
 ## Build
 
-The repository will include a GitHub Actions workflow to build a debug APK on hosted runners. Once the first build succeeds, the APK will be available as a workflow artifact for download and installation on an Android device.
-
-## Design references
-
-The initial hand-drawn date-cell layout and color/shape inspiration were shared in the project conversation. Their key details are transcribed in PROJECT_SPEC.md. Image files can be added to this repository later.
+The Android project uses Gradle. Run gradle assembleDebug from the repository root, or use the GitHub Actions workflow to build and retrieve the debug APK.
