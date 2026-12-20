@@ -108,10 +108,13 @@ private fun keyboardDialogMaxContentHeight(): androidx.compose.ui.unit.Dp {
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
 
-// Shared calendar-space geometry: 40% photo column, a narrow divider gap,
-// and 60% diary column. The photo bottom sits just above the highest event lane.
+// The photo zone is anchored to the fixed date/header boundary. Date-number
+// decorations are painted beneath it and never participate in its geometry.
+internal const val PHOTO_ZONE_TOP_OFFSET = 16f
+
+// Keep the photo bottom just above the highest event lane.
 internal fun photoZoneBottomOffset(cellHeight: Float, stroke: Float, laneGap: Float, eventCount: Int): Float =
-    (cellHeight - stroke - 0.35f - (eventCount - 1).coerceAtLeast(0) * laneGap - 0.8f).coerceAtLeast(16.5f)
+    (cellHeight - stroke - 0.35f - (eventCount - 1).coerceAtLeast(0) * laneGap - 0.8f).coerceAtLeast(PHOTO_ZONE_TOP_OFFSET + 0.5f)
 
 private fun orderedEventsForDay(events: List<Event>, date: LocalDate): List<Event> {
     val active = events.filter { date >= it.start && date <= it.end }
@@ -1095,7 +1098,7 @@ private fun CalendarWorkspace(
                                 val tapStroke=4.5f/tapScale.pow(.35f)
                                 val tapGap=tapStroke+0.15f/tapScale.pow(.15f)
                                 val photoBottom=photoZoneBottomOffset(ch,tapStroke,tapGap,tapEventCount)
-                                if(x%cw in 2f..17.2f&&tapCellY>=16f&&tapCellY<photoBottom&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
+                                if(x%cw in 2f..17.2f&&tapCellY>=PHOTO_ZONE_TOP_OFFSET&&tapCellY<photoBottom&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
                             }
                         }
                     }
@@ -1308,14 +1311,10 @@ private fun CalendarWorkspace(
                                                     val es=4.5f/renderScale.coerceAtLeast(1f).pow(.35f)
                                                     val eg=es+0.45f/renderScale.coerceAtLeast(1f).pow(.15f)
                                                     val diaryBottom=photoZoneBottomOffset(ch,es,eg,activeCount)
-                                                    // Keep the photo immediately below the date/holiday header and
-                                                    // extend it to the event-lane boundary. Date decorations reserve
-                                                    // the space they actually occupy, rather than forcing every photo
-                                                    // to start at the same unnecessarily low position.
-                                                    // Photos occupy a fixed zone below the date/holiday header.
-                                                    // The photo is drawn after the decoration, so a large sticker
-                                                    // never steals height from the thumbnail.
-                                                    val photoZoneTop = y + 16f
+                                                    // Fixed photo boundary: date-number shapes have no effect on its
+                                                    // top, bottom, or size. The photo is drawn after the shape layer,
+                                                    // so it visually covers the decoration wherever they overlap.
+                                                    val photoZoneTop = y + PHOTO_ZONE_TOP_OFFSET
                                                     val photoZoneBottom = y + diaryBottom
                                                     val contentTop = photoZoneTop
                                                     val contentBottom = photoZoneBottom
