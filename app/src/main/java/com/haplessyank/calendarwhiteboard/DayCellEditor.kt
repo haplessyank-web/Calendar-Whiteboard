@@ -362,7 +362,7 @@ internal fun DayCellEditor(
                             Spacer(Modifier.height((unit * 0.3f).dp))
                             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 2f).dp)) {
                                 Column(
-                                    Modifier.weight(0.42f).fillMaxHeight(),
+                                    Modifier.weight(0.40f).fillMaxHeight(),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     if (photos.isNotEmpty()) {
@@ -383,7 +383,7 @@ internal fun DayCellEditor(
                                         }
                                     }
                                 }
-                                BoxWithConstraints(Modifier.weight(0.58f).fillMaxHeight()) {
+                                BoxWithConstraints(Modifier.weight(0.60f).fillMaxHeight()) {
                                     val density = LocalDensity.current
                                     val maxTextWidth = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
                                     val maxTextHeight = with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
