@@ -1504,7 +1504,7 @@ private fun CalendarWorkspace(
         timelineId=timeline.id,
         date=selectedDate!!,
         holidayLabels=holidayCache[selectedDate!!].orEmpty(),
-        eventTitles=events.filter{selectedDate!!>=it.start&&selectedDate!!<=it.end}.sortedBy{it.id}.map{it.title to it.color},
+        eventTitles=orderedEventsForDay(events,selectedDate!!).map{it.title to it.color},
         darkMode=appTheme=="dark",
         diaryText=readDiaryText(prefs,selectedDate!!),
         photoUris=readPhotoUris(prefs,selectedDate!!),
