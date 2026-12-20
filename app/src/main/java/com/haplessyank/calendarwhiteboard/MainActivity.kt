@@ -853,6 +853,8 @@ private fun CalendarWorkspace(
     var dateShapeFill by remember { mutableStateOf(false) }
     var cfgCols by remember { mutableStateOf(columns.toString()) }
     var renameDraft by remember { mutableStateOf(timeline.name) }
+    var showRenameValidation by remember { mutableStateOf(false) }
+    var renameValidationMessage by remember { mutableStateOf("") }
     var events by remember(timeline.id) { mutableStateOf(readEvents(prefs.getString("events", "[]") ?: "[]")) }
     var showEvent by rememberSaveable(timeline.id) { mutableStateOf(false) }
     var eventName by rememberSaveable(timeline.id) { mutableStateOf("") }
@@ -860,6 +862,8 @@ private fun CalendarWorkspace(
     var eventEnd by remember { mutableStateOf("") }
     var eventStartField by remember { mutableStateOf(TextFieldValue("")) }
     var eventEndField by remember { mutableStateOf(TextFieldValue("")) }
+    var showEventValidation by remember { mutableStateOf(false) }
+    var eventValidationMessage by remember { mutableStateOf("") }
     fun setEventDates(start:String,end:String) { val sd=start.filter{it.isDigit()}.take(8);val ed=end.filter{it.isDigit()}.take(8);eventStart=formatDateDigits(sd);eventEnd=formatDateDigits(ed);eventStartField=TextFieldValue(sd,selection=TextRange(sd.length));eventEndField=TextFieldValue(ed,selection=TextRange(ed.length)) }
     var eventColor by remember { mutableIntStateOf(0) }
     LaunchedEffect(noteContent,noteDates,photoContent,photoBitmaps,events,appTheme,dateShape,dateShapeColor,dateShapeFill) {
@@ -1401,11 +1405,19 @@ private fun CalendarWorkspace(
         }
     }
 
-    if(showTitleOptions) AlertDialog(onDismissRequest={showTitleOptions=false},title={Text("Timeline title")},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    if(showTitleOptions) AlertDialog(onDismissRequest={showTitleOptions=false},title={Text("Timeline title")},text={Column(Modifier.heightIn(max=LocalConfiguration.current.screenHeightDp.dp * 0.62f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
         OutlinedTextField(renameDraft,{renameDraft=it},label={Text("Timeline name")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Text("Title font size")
         Box{OutlinedButton(onClick={titleSizeMenu=true}){Text(when(titleSize){30f->"Small (current)";34f->"Medium";38f->"Large";44f->"Extra large";else->"Largest"})};DropdownMenu(expanded=titleSizeMenu,onDismissRequest={titleSizeMenu=false}){listOf(30f,34f,38f,44f,50f).forEachIndexed{i,v->DropdownMenuItem(text={Text(listOf("Small (current)","Medium","Large","Extra large","Largest")[i])},onClick={titleSize=v;titleSizeMenu=false})}}}
-    }},confirmButton={TextButton(onClick={if(renameDraft.isNotBlank()&&renameDraft.trim()!=timeline.name)onRename(renameDraft.trim());prefs.edit().putFloat("title_size",titleSize).apply();dirty=true;saveStatus="Unsaved changes";showTitleOptions=false}){Text("Save")}},dismissButton={TextButton(onClick={showTitleOptions=false}){Text("Cancel")}})
+    }},confirmButton={TextButton(onClick={
+        val cleaned=renameDraft.trim()
+        when {
+            cleaned.isBlank() -> {renameValidationMessage="Timeline title is required.";showRenameValidation=true}
+            cleaned!=timeline.name && existingTimelineNames.any { it.equals(cleaned,ignoreCase=true) } -> {renameValidationMessage="A timeline with this name already exists. Choose a different name.";showRenameValidation=true}
+            else -> {if(cleaned!=timeline.name)onRename(cleaned);prefs.edit().putFloat("title_size",titleSize).apply();dirty=true;saveStatus="Unsaved changes";showTitleOptions=false}
+        }
+    }){Text("Save")}},dismissButton={TextButton(onClick={showTitleOptions=false}){Text("Cancel")}})
+    if(showRenameValidation) AlertDialog(onDismissRequest={showRenameValidation=false},title={Text("Invalid timeline title")},text={Text(renameValidationMessage)},confirmButton={TextButton(onClick={showRenameValidation=false}){Text("Continue editing")}})
 
 
     if (showSettings) AlertDialog(
