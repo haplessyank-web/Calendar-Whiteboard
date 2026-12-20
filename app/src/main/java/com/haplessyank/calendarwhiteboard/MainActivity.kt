@@ -1435,6 +1435,39 @@ private fun CalendarWorkspace(
                                 c.restore()
                             }
                         }
+                        // Redraw edge decorations on the board canvas rather than inside the
+                        // month picture. This gives their strokes a bleed area into the outer
+                        // margin and the inter-month gutter without clipping the photo layer.
+                        val edgeMonthOffset=m.atDay(1).dayOfWeek.value%7
+                        for(edgeDay in 1..m.lengthOfMonth()) {
+                            val edgeSlot=edgeMonthOffset+edgeDay-1
+                            val edgeX=l+(edgeSlot%7)*cw
+                            val edgeY=t+34+(edgeSlot/7)*ch
+                            if(edgeX<12f || edgeX+cw>mw-12f) {
+                                val raw=prefs.getString("date_shape_${m.atDay(edgeDay)}",null)
+                                if(raw!=null) runCatching {
+                                    val obj=JSONObject(raw)
+                                    val kind=obj.optString("shape","none")
+                                    val color=obj.optInt("color",0xFFD63B35.toInt())
+                                    val filled=obj.optBoolean("fill",false)
+                                    val radius=when(kind){"star"->11.2f;"square","hexagon"->8.1f;else->8.8f}
+                                    val paint=android.graphics.Paint(3).apply {
+                                        this.color=color
+                                        style=if(filled)android.graphics.Paint.Style.FILL else android.graphics.Paint.Style.STROKE
+                                        strokeWidth=1.5f
+                                    }
+                                    val sx=edgeX+7f
+                                    val sy=edgeY+7f
+                                    when(kind) {
+                                        "circle"->c.drawCircle(sx,sy,radius,paint)
+                                        "square"->c.drawRect(sx-radius,sy-radius,sx+radius,sy+radius,paint)
+                                        "triangle"->{val path=android.graphics.Path().apply{moveTo(sx,sy-radius-1.5f);lineTo(sx+radius,sy+radius-1.5f);lineTo(sx-radius,sy+radius-1.5f);close()};c.drawPath(path,paint)}
+                                        "hexagon"->{val path=android.graphics.Path();for(k in 0..5){val angle=Math.PI/3*k;val px=sx+(radius*cos(angle)).toFloat();val py=sy+(radius*sin(angle)).toFloat();if(k==0)path.moveTo(px,py)else path.lineTo(px,py)};path.close();c.drawPath(path,paint)}
+                                        "star"->{val path=android.graphics.Path();for(k in 0..9){val angle=Math.PI/5*k-Math.PI/2;val r=if(k%2==0)radius else radius*.45f;val px=sx+(r*cos(angle)).toFloat();val py=sy+(r*sin(angle)).toFloat();if(k==0)path.moveTo(px,py)else path.lineTo(px,py)};path.close();c.drawPath(path,paint)}
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 // Draw selection as a separate overlay, outside the cell's grid border.
