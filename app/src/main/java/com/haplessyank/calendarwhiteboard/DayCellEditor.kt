@@ -216,7 +216,7 @@ internal fun DayCellEditor(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(
-            Modifier.fillMaxSize().background(Color(0xE6000000)).padding(14.dp),
+            Modifier.fillMaxSize().imePadding().background(Color(0xE6000000)).padding(14.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
@@ -266,22 +266,8 @@ internal fun DayCellEditor(
                                 Modifier.width(cellWidth).aspectRatio(44f / 38f)
                                     .border(1.dp, Color(0xFF9AA1A8), RoundedCornerShape(8.dp))
                                     .clip(RoundedCornerShape(8.dp)).background(if (dayBackgroundColor != 0) Color(dayBackgroundColor) else if (darkMode) Color(0xFF55585D) else Color.White).padding(start = (unit * 2f).dp, top = 0.dp, end = (unit * 2f).dp, bottom = (unit * 0.35f).dp)
-                            ) {
-                            val visibleHolidayLabels = holidayLabels.filterNot { it in disabledHolidays }
-                            val holidayRowsNeeded = visibleHolidayLabels.fold(0) { total, label -> total + (if (label.contains(" · ")) 2 else 1) }
-                            val holidayFit = if (holidayRowsNeeded > 2) (2f / holidayRowsNeeded).coerceAtLeast(0.2f) else 1f
-                            Row(Modifier.fillMaxWidth().height((unit * 16f).dp).clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
-                                val shapeLuminance = 0.299 * android.graphics.Color.red(dateShapeColor) +
-                                    0.587 * android.graphics.Color.green(dateShapeColor) +
-                                    0.114 * android.graphics.Color.blue(dateShapeColor)
-                                val numberColor = if (dateShape != "none" && dateShapeFill) {
-                                    if (shapeLuminance < 145) Color.White else Color.Black
-                                } else if (darkMode) Color.White else Color.Black
-                                val numberPreviewWidth = if (dateShape == "none") 12f else 16f
-                                Box(
-                                    Modifier.width((unit * numberPreviewWidth).dp).height((unit * 16f).dp)
-                                        .drawBehind {
-                                            val cx = unit * 7f.dp.toPx()
+                                    .drawBehind {
+                                            val cx = unit * 5f.dp.toPx()
                                             val cy = unit * 7f.dp.toPx()
                                             val radius = unit * (if (dateShape == "star") 11.2f else when (dateShape) {
                                                 "square", "hexagon" -> 8.1f
@@ -317,13 +303,27 @@ internal fun DayCellEditor(
                                                     drawPath(path, shapeColor, style = style)
                                                 }
                                             }
-                                        }
+                                    }
+                            ) {
+                            val visibleHolidayLabels = holidayLabels.filterNot { it in disabledHolidays }
+                            val holidayRowsNeeded = visibleHolidayLabels.fold(0) { total, label -> total + (if (label.contains(" · ")) 2 else 1) }
+                            val holidayFit = if (holidayRowsNeeded > 2) (2f / holidayRowsNeeded).coerceAtLeast(0.2f) else 1f
+                            Row(Modifier.fillMaxWidth().height((unit * 12f).dp).clipToBounds(), verticalAlignment = Alignment.CenterVertically) {
+                                val shapeLuminance = 0.299 * android.graphics.Color.red(dateShapeColor) +
+                                    0.587 * android.graphics.Color.green(dateShapeColor) +
+                                    0.114 * android.graphics.Color.blue(dateShapeColor)
+                                val numberColor = if (dateShape != "none" && dateShapeFill) {
+                                    if (shapeLuminance < 145) Color.White else Color.Black
+                                } else if (darkMode) Color.White else Color.Black
+                                val numberPreviewWidth = 12f
+                                Box(
+                                    Modifier.width((unit * numberPreviewWidth).dp).height((unit * 12f).dp)
                                         .pointerInput(date) { detectTapGestures(onLongPress = { onEditDateShape() }) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         date.dayOfMonth.toString().padStart(2, '0'),
-                                        modifier = Modifier.offset(x = (if (dateShape == "none") unit else -unit).dp, y = (-unit).dp),
+                                        modifier = Modifier.offset(x = unit.dp, y = unit.dp),
                                         fontSize = (unit * 8.6f).sp,
                                         color = numberColor,
                                         fontWeight = FontWeight.Medium
@@ -359,10 +359,10 @@ internal fun DayCellEditor(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height((unit * 0.3f).dp))
+                            // Match the calendar's enlarged photo-zone top boundary: immediately after the 12-unit date/holiday header.
                             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((unit * 2f).dp)) {
                                 Column(
-                                    Modifier.weight(0.42f).fillMaxHeight(),
+                                    Modifier.weight(0.40f).fillMaxHeight(),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     if (photos.isNotEmpty()) {
@@ -375,7 +375,7 @@ internal fun DayCellEditor(
                                             contentDescription = "Photo for $date",
                                             modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(5.dp))
                                                 .pointerInput(photos, selectedPhoto) { detectTapGestures(onTap = { if (photos.size > 1) selectedPhoto = (selectedPhoto + 1) % photos.size }) },
-                                            contentScale = if (isLandscape && eventTitles.isEmpty()) ContentScale.Crop else ContentScale.Fit
+                                            contentScale = if (isLandscape) ContentScale.Crop else ContentScale.Fit
                                         )
                                     } else {
                                         Box(Modifier.fillMaxWidth().weight(1f).border(1.dp, Color.LightGray, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
@@ -383,7 +383,7 @@ internal fun DayCellEditor(
                                         }
                                     }
                                 }
-                                BoxWithConstraints(Modifier.weight(0.58f).fillMaxHeight()) {
+                                BoxWithConstraints(Modifier.weight(0.60f).fillMaxHeight()) {
                                     val density = LocalDensity.current
                                     val maxTextWidth = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
                                     val maxTextHeight = with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
@@ -447,9 +447,9 @@ internal fun DayCellEditor(
                             Spacer(Modifier.height((unit * 1.2f).dp))
                             if (eventTitles.isNotEmpty()) {
                                 eventTitles.asReversed().forEach { (title, color) ->
-                                    Box(Modifier.fillMaxWidth().height((unit * 4.65f).dp), contentAlignment = Alignment.Center) {
-                                        Box(Modifier.fillMaxWidth().height((unit * 4.5f).dp).background(Color(color), RoundedCornerShape(50)))
-                                        Text(title, color = Color.White, fontSize = (unit * 3.4f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
+                                    Box(Modifier.fillMaxWidth().height((unit * 1.55f).dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.fillMaxWidth().height((unit * 1.5f).dp).background(Color(color), RoundedCornerShape(50)))
+                                        Text(title, color = Color.White, fontSize = (unit * 1.15f).sp, letterSpacing = (unit * 0.025f).sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
                                     }
                                 }
                             }

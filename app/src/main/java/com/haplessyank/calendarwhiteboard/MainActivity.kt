@@ -103,10 +103,23 @@ private fun keyboardDialogMaxContentHeight(): androidx.compose.ui.unit.Dp {
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val density = LocalDensity.current
     val keyboardHeight = with(density) { WindowInsets.ime.getBottom(this).toDp() }
-    return (screenHeight - keyboardHeight - 144.dp).coerceAtLeast(120.dp)
+    return (screenHeight - keyboardHeight - 200.dp).coerceAtLeast(120.dp)
 }
 
 private data class Event(val id: Long, val title: String, val start: LocalDate, val end: LocalDate, val color: Int)
+
+// The photo zone is anchored to the fixed date/header boundary. Date-number
+// decorations are painted beneath it and never participate in its geometry.
+internal const val PHOTO_ZONE_TOP_OFFSET = 12f
+
+// Keep the photo bottom just above the highest event lane.
+internal fun photoZoneBottomOffset(cellHeight: Float, stroke: Float, laneGap: Float, eventCount: Int): Float {
+    // With no event lane, use the space down to the bottom grid margin instead of
+    // reserving an invisible event line. With events, stop above the highest lane.
+    val eventReserve = if (eventCount <= 0) 0.8f
+        else stroke + 0.35f + (eventCount - 1).coerceAtLeast(0) * laneGap + 0.8f
+    return (cellHeight - eventReserve).coerceAtLeast(PHOTO_ZONE_TOP_OFFSET + 0.5f)
+}
 
 private fun orderedEventsForDay(events: List<Event>, date: LocalDate): List<Event> {
     val active = events.filter { date >= it.start && date <= it.end }
@@ -1089,8 +1102,8 @@ private fun CalendarWorkspace(
                                 val tapScale=when{scale<1.25f->1f;scale<2.4f->2f;scale<3f->3f;scale<=4f->4f;scale<=8f->8f;scale<=16f->16f;scale<=32f->32f;else->48f}
                                 val tapStroke=4.5f/tapScale.pow(.35f)
                                 val tapGap=tapStroke+0.15f/tapScale.pow(.15f)
-                                val photoBottom=ch-tapStroke/2f-0.35f-(tapEventCount-1).coerceAtLeast(0)*tapGap-tapStroke-0.8f
-                                if(x%cw in 2f..18f&&tapCellY>=13f&&tapCellY<photoBottom&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
+                                val photoBottom=photoZoneBottomOffset(ch,tapStroke,tapGap,tapEventCount)
+                                if(x%cw in 2f..17.2f&&tapCellY>=PHOTO_ZONE_TOP_OFFSET&&tapCellY<photoBottom&&dayPhotos.size>1){val current=photoIndexByDate[date]?:0;val next=(current+1)%dayPhotos.size;photoIndexByDate=photoIndexByDate+(date to next);photoRefreshRequest=date to next}
                             }
                         }
                     }
@@ -1213,7 +1226,9 @@ private fun CalendarWorkspace(
                                                     }
                                                     val shapeRaw=prefs.getString("date_shape_$date",null)
                                                     val numberPaint=dateNumberPaint
-                                                    // Number and shape share a centre tucked close to the upper-left grid corner.
+                                                    // The decorative shape is painted first on its own lower layer. It may
+                                                     // extend beyond the number's small text area; later calendar content
+                                                     // (number, holidays, photo, diary) is drawn above it.
                                                      val cx=x+7f;val cy=y+7f;val baseline=cy+3.0f
                                                     if(shapeRaw!=null) runCatching {
                                                         val so=JSONObject(shapeRaw);val sh=so.optString("shape","none");val fill=so.optBoolean("fill",false);val color=so.optInt("color",0xFFD63B35.toInt())
@@ -1231,6 +1246,31 @@ private fun CalendarWorkspace(
                                                     }.also { if(it.isFailure) numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK }
                                                     else numberPaint.color=if(appTheme=="dark")android.graphics.Color.WHITE else android.graphics.Color.BLACK
                                                     c.drawText("%02d".format(d),cx,baseline,numberPaint)
+                                                    val entries=noteContent[date].orEmpty().firstOrNull().orEmpty()
+                                                    val activeCount=events.count{date>=it.start&&date<=it.end}
+                                                    val es=4.5f/renderScale.coerceAtLeast(1f).pow(.35f)
+                                                    val eg=es+0.45f/renderScale.coerceAtLeast(1f).pow(.15f)
+                                                    val diaryBottom=photoZoneBottomOffset(ch,es,eg,activeCount)
+                                                    // Fixed photo boundary: date-number shapes have no effect on its
+                                                    // top, bottom, or size. The photo is drawn after the shape layer,
+                                                    // so it visually covers the decoration wherever they overlap.
+                                                    val photoZoneTop = y + PHOTO_ZONE_TOP_OFFSET
+                                                    val photoZoneBottom = y + diaryBottom
+                                                    val contentTop = photoZoneTop
+                                                    val contentBottom = photoZoneBottom
+                                                    val photoBox=android.graphics.RectF(x+2f,contentTop,x+17.2f,contentBottom)
+                                                    val bitmap=photoBitmaps[date]
+                                                    if(bitmap!=null&&photoBox.height()>3f){
+                                                        // Portrait images remain whole; landscape images are
+                                                        // center-cropped within the same photo-zone bounds.
+                                                        val showWholeImage=bitmap.width<=bitmap.height
+                                                        val widthRatio=photoBox.width()/bitmap.width.toFloat()
+                                                        val heightRatio=photoBox.height()/bitmap.height.toFloat()
+                                                        val ratio=if(showWholeImage) minOf(widthRatio,heightRatio) else maxOf(widthRatio,heightRatio)
+                                                        val dw=bitmap.width*ratio;val dh=bitmap.height*ratio
+                                                        val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
+                                                        c.save();c.clipRect(photoBox);c.drawBitmap(bitmap,null,dest,photoPaint);c.restore()
+                                                    }
                                                     val disabledHolidayJson=prefs.getString("disabled_holidays_$date","[]") ?: "[]"
                                                     val disabledHolidaySet=runCatching{val a=JSONArray(disabledHolidayJson);(0 until a.length()).map{a.getString(it)}.toSet()}.getOrDefault(emptySet())
                                                     val holidayLines=holidayCache[date].orEmpty().filterNot{it in disabledHolidaySet}
@@ -1240,7 +1280,7 @@ private fun CalendarWorkspace(
                                                     val holidayScale=if(holidayRowsNeeded>0) minOf(1f,8f/(holidayRowsNeeded*5.3f)) else 1f
                                                     c.save()
                                                     c.clipRect(x,y+0.5f,x+cw,y+15f)
-                                                    c.scale(holidayScale,holidayScale,x,y+7f)
+                                                    c.scale(holidayScale,holidayScale,x+12f,y+7f)
                                                     var holidayRow=0
                                                     holidayLines.forEach { label ->
                                                         // All holiday and seasonal labels share one anchor immediately
@@ -1296,36 +1336,8 @@ private fun CalendarWorkspace(
                                                         }
                                                     }
                                                     c.restore()
-                                                    val entries=noteContent[date].orEmpty().firstOrNull().orEmpty()
-                                                    val activeCount=events.count{date>=it.start&&date<=it.end}
-                                                    val es=4.5f/renderScale.coerceAtLeast(1f).pow(.35f)
-                                                    val eg=es+0.45f/renderScale.coerceAtLeast(1f).pow(.15f)
-                                                    val diaryBottom=(ch-es/2f-0.35f-(activeCount-1).coerceAtLeast(0)*eg-es-0.8f).coerceAtLeast(17f)
-                                                    // Keep the photo immediately below the date/holiday header and
-                                                    // extend it to the event-lane boundary. Date decorations reserve
-                                                    // the space they actually occupy, rather than forcing every photo
-                                                    // to start at the same unnecessarily low position.
-                                                    // Photos occupy a fixed zone below the date/holiday header.
-                                                    // The photo is drawn after the decoration, so a large sticker
-                                                    // never steals height from the thumbnail.
-                                                    val contentTop=y+16f
-                                                    val contentBottom=y+diaryBottom
-                                                    val photoBox=android.graphics.RectF(x+2f,contentTop,x+18f,contentBottom)
-                                                    val bitmap=photoBitmaps[date]
-                                                    if(bitmap!=null&&photoBox.height()>3f){
-                                                        // Portrait images always remain whole. Landscape images are
-                                                        // cropped only when there is no event lane; with event lanes
-                                                        // the reduced zone shows the complete image top-to-bottom.
-                                                        val showWholeImage=activeCount>0||bitmap.width<=bitmap.height
-                                                        val widthRatio=photoBox.width()/bitmap.width.toFloat()
-                                                        val heightRatio=photoBox.height()/bitmap.height.toFloat()
-                                                        val ratio=if(showWholeImage) minOf(widthRatio,heightRatio) else maxOf(widthRatio,heightRatio)
-                                                        val dw=bitmap.width*ratio;val dh=bitmap.height*ratio
-                                                        val dest=android.graphics.RectF(photoBox.centerX()-dw/2f,photoBox.centerY()-dh/2f,photoBox.centerX()+dw/2f,photoBox.centerY()+dh/2f)
-                                                        c.save();c.clipRect(photoBox);c.drawBitmap(bitmap,null,dest,photoPaint);c.restore()
-                                                    }
                                                     if(entries.isNotBlank()&&scale>=3f&&contentBottom>contentTop+1f){
-                                                        val diaryLeft=x+20f;val diaryRight=x+cw-2f
+                                                        val diaryLeft=x+19.2f;val diaryRight=x+cw-2f
                                                         val maxW=(diaryRight-diaryLeft).toInt().coerceAtLeast(4)
                                                         val maxH=(contentBottom-contentTop).toInt().coerceAtLeast(2)
                                                         var size=3.8f
@@ -1349,11 +1361,11 @@ private fun CalendarWorkspace(
                                                         notePaint.textScaleX=1f
                                                         notePaint.letterSpacing=0.015f
                                                         notePaint.textAlign=android.graphics.Paint.Align.LEFT
-                                                        val previewWidth=(cw-22f).toInt().coerceAtLeast(4)
+                                                        val previewWidth=(cw-21.2f).toInt().coerceAtLeast(4)
                                                         val fitted=android.text.TextUtils.ellipsize(preview,notePaint,previewWidth.toFloat(),android.text.TextUtils.TruncateAt.END).toString()
                                                         c.save()
-                                                        c.clipRect(x+20f,contentTop,x+cw-2f,contentBottom)
-                                                        c.drawText(fitted,x+20f,contentTop+4.2f,notePaint)
+                                                        c.clipRect(x+19.2f,contentTop,x+cw-2f,contentBottom)
+                                                        c.drawText(fitted,x+19.2f,contentTop+4.2f,notePaint)
                                                         c.restore()
                                                     }
                             
