@@ -1,24 +1,19 @@
 # Virtual Calendar Diary
 
-An offline Android calendar and diary built as one continuous, pannable and zoomable workspace.
+A personal-use Android calendar and diary app for creating visual timelines of past events. Built with AI-assisted coding.
 
 ## Project status
 
-The bitmap-rendering version is the primary product and the active path toward version 1.0. The earlier pre-bitmap implementation is obsolete and retained only in Git history for reference; it is not the release baseline.
+**Version 1.0 — final release.** This project was created for personal use and is being shared publicly as-is. The author does not intend to continue development or provide further updates, maintenance, or support.
 
-The app is in final development and device-testing. It is not yet version 1.0 and no public release has been made.
+The app is designed to work offline.
 
-## Development
+## Download
 
-- Android application; currently tested on an Android 13 Lenovo tablet.
-- Designed to work offline.
-- Source changes are developed on the active development branch and promoted to main when ready.
-- GitHub Actions builds the debug APK. Workflow artifacts are for development/testing and expire automatically.
+The version 1.0 APK is available from the GitHub Releases page.
 
-## Release policy
+## Licence
 
-A public APK release will be created only after the project owner explicitly confirms that version 1.0 is finished. Until then, builds remain development artifacts and the repository remains private.
+This project is released under the MIT Licence. See [LICENSE](LICENSE) for details.
 
-## Build
-
-The Android project uses Gradle. Run gradle assembleDebug from the repository root, or use the GitHub Actions workflow to build and retrieve the debug APK.
+The software is provided "as is", without warranty of any kind. See the licence for the full terms.
